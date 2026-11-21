@@ -1,0 +1,53 @@
+# QlikView 平替迁移至帆软（FineReport）—— 四角色全景交付总览
+
+> **项目背景**：Southern Motion Inc. (`SMI`) & Fusion Furniture Inc. (`FFI`) 双公司销售与在手订单 BI 分析系统，从遗留 **QlikView (`Southern Motion v3.qvw`)** 平滑迁移至 **SQL Server 数仓 + 帆软（FineReport）** 架构。  
+> **数据快照基准**：基于当前仓库 `0831_Origin_Qlikview_Qvw(面向开发)`（数据截至 `2026-08-29`）、根目录 6 套 QVD/QVW 抽取脚本及全部 `SMI_Qlikview_Map` 物理血缘图全量逆向分析而成。
+
+---
+
+## 一、交付物目录导航（按 4 大核心角色）
+
+本项目在仓库根目录按 **4 个专业角色** 拆分为完整可落地的 Markdown 交付体系，实现 **“管理可把控、架构可落地、开发傻瓜化、数据可对平”**：
+
+| 角色目录 | 核心职责定位 | 交付文档清单 | 核心受众 |
+| :--- | :--- | :--- | :--- |
+| **`/01_项目经理/`** | 迁移可行性评估、缺失资产追讨、WBS排期、风险治理、端到端逆向推理与切换验收 | 1. [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md)<br>2. [02_完整业务与技术迁移推理图.md](./01_项目经理/02_完整业务与技术迁移推理图.md) | 管理层、PMO、客户IT负责人 |
+| **`/02_DBA架构师/`** | 迁移架构图、数仓分层设计、完整 ER 图与 QVW 血缘图、可执行建表 DDL、ETL 存储过程与帆软宽表 SQL | 1. [01_总体迁移架构图与数仓分层设计.md](./02_DBA架构师/01_总体迁移架构图与数仓分层设计.md)<br>2. [02_完整ER图与QVW血缘表关系图.md](./02_DBA架构师/02_完整ER图与QVW血缘表关系图.md)<br>3. [03_数仓建表DDL与帆软宽表查询SQL交付包.md](./02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md) | DBA、数据仓库架构师、ETL工程师 |
+| **`/03_高级程序员/`** | 帆软傻瓜式开发手册（SQL模板/参数/公式/权限/图表）、QlikView 脚本转 SQL 对照表与 ETL 落地代码 | 1. [01_帆软傻瓜式开发手册.md](./03_高级程序员/01_帆软傻瓜式开发手册.md)<br>2. [02_QlikView脚本转SQL与ETL落地开发指南.md](./03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md) | 帆软报表开发工程师、后端/ETL开发 |
+| **`/04_数据分析师/`** | SMI/FFI 双公司家具制造业务手册、全量指标口径字典、全量字段映射表、真实数据黄金对账基准与 UAT 脚本 | 1. [01_家具制造业务手册与指标口径说明书.md](./04_数据分析师/01_家具制造业务手册与指标口径说明书.md)<br>2. [02_全量字段映射字典与黄金对账验收手册.md](./04_数据分析师/02_全量字段映射字典与黄金对账验收手册.md) | 业务分析师、财务对账、QA验收团队 |
+
+---
+
+## 二、核心逆向审计发现（一页纸速览）
+
+通过对仓库全量脚本（`factsInvoices`、`factsInvoices_FFI`、`dimCalendar`、`dimCustomer`、`dimSalesReps`、`factOpenOrders`）、XML 布局对象、8 张 `SMI_Qlikview_Map` 架构截图以及 16 份真实业务 CSV 的深度剖析，发现以下 **6 个决定迁移成败的关键事实**：
+
+1. **前端展示层完整结构已锁定（源自 `Full_map.png`）**：  
+   原 QlikView 终端应用 `Southern Motion v3.qvw` 采用 **LinkTable（中央桥接表）+ 双事实表 + 8 张维度表 + 权限/动态看板孤岛表** 共 13 张逻辑表；通过 `TABACCESS` 表确认前端精确包含 **4 大业务页签**：`SALES`、`FISCALSALES`、`OPENORDERS`、`INVOICESEARCH`，并附带自助分析切换器（`MetricsOptions` / `AdhocDimensions`）与行级数据权限（`Authorization` -> `Customers.AuthID`）。
+2. **发票抬头与明细 `Outer Join` 导致 5.87x ~ 9.78x 金额扇出陷阱（已实测验证）**：  
+   原脚本 `factsInvoices` 与 `factsInvoices_FFI` 将 `InvoiceHeader` 与 `InvoiceDetail` 按 `(InvoiceNo, OrderNo)` 直接 `Outer Join` 拼成一张表。实测 2022–2026 年 FFI 真实数据：若在帆软中直接 `SUM(InvHdrNetSales)`，2022 年会从真实 `$100,425,154.38` 虚增至 `$982,207,895.82`（**9.78 倍**），2026 年从 `$41,169,219.73` 虚增至 `$262,315,208.99`（**6.37 倍**）。**解法**：在 SQL Server 中严格拆分为 `dw.Fact_InvoiceHeader`（发票粒度）与 `dw.Fact_InvoiceDetail`（行粒度），分别向帆软暴露独立宽表视图。
+3. **抬头净销售额（`InvHdrNetSales`）与明细净销售额（`NetSaleAmt`）存在真实业务差异（已对平至 `$0.00`）**：  
+   以 2026 年 FFI 为例，抬头总净额 `$41,169,219.73` 比明细净额 `$40,282,715.86` 高出 `$886,503.87`：精确拆解为 **明细订单折扣 `OrderDiscountAmt`（`$485,182.68`，抬头未扣减）+ 抬头与明细毛额差（`$401,321.19`，非库存行/杂项调整）**，残差为 `$0.00`。另存在 111 笔 `$0.00` 无明细孤儿抬头单。
+4. **`FFI_Style.csv` 主键存在严重一对多重复（689 个 Style 重复高达 13 次）**：  
+   同一款号（如 `100 BARCLAY COSMO | NONE | NA`）归属多达 13 个 `StyleGroup`（含大量 `XXX` 开头停产系列），直接 `LEFT JOIN` 会导致报表销售额翻倍！数仓必须去重生成唯一 `Dim_Product` 并拆出桥接表 `Bridge_Product_StyleGroup`。
+5. **源数据中存在 4 类隐蔽脏数据必须在 ETL 层拦截**：
+   - `OpenOrders.csv`（SMI）存在 **`2066-03-02`** 异常未来订单日期（两位年份解析陷阱），若不拦截会撑爆 `Dim_Calendar` 40 年。
+   - `OpenOrders.csv` 中 `OrderCode` 存在大小写混用（`'QS'` 815 行 vs `'qs'` 584 行，合计 1,399 行恰好对应 `STKOO='Stk'`），以及 16 组 `(OrderNo, OrderLineNo)` 按不同排产日期拆成多行。
+   - `FFI_OpenOrders.csv` 存在 20 行 **`QtyScheduled < 0`** 异常（疑似 ERP 公式 `QtyOpen - QtyComplete` 超产所致）。
+   - 源 CSV 存在列名拼写不一致：`COnfigList`（大写 O）、`CustDiscAmt`（缩写）、`CommisionAmt`（少一个 s）。
+6. **待补齐缺失资产清单（需立即从服务器 `10.1.1.56` 提取）**：  
+   当前仓库包含 FFI 全量示例及核心脚本，但仍缺少 SMI 历史发票 CSV、SMI `Customers.csv`/`SalesReps.csv`、手工 Excel 维表（`FiscalCalendar.xls`、`SalesManagers.xls`、`SalesManagers_SalesReps.xls`）、`FFI_InvoiceDetail2023.csv`、以及 `Southern Motion v3.qvw` 的最终加载脚本与权限配置表。详见 [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md) 第三章。
+
+---
+
+## 三、团队协同执行顺序（Recommended Reading & Execution Order）
+
+```mermaid
+flowchart LR
+    A[1. 项目经理<br/>立项评估 & 追齐10.1.1.56缺失文件] --> B[2. DBA架构师<br/>执行DDL建表 & ETL入仓 & 发布6张宽表视图]
+    B --> C[3. 数据分析师<br/>运行UAT对账SQL & 锁定黄金基准数据]
+    C --> D[4. 高级程序员<br/>复制宽表SQL & 按傻瓜手册开发4+1张帆软报表]
+    D --> E[5. 联合并行期<br/>与QlikView双轨核对30天 -> 正式割接下线]
+```
+
+> **安全红线声明**：原仓库 `0831_Origin_Qlikview_Qvw(面向开发)/账户IP路径相关.md` 包含内网服务器明文凭据。本交付体系所有文档均已做**脱敏处理**（仅保留拓扑 IP 与路径规范，严禁复制明文密码），生产环境请通过运维凭据库（Vault/Secrets Manager）注入连接串。
