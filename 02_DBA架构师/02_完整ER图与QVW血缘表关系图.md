@@ -176,31 +176,30 @@ erDiagram
 
 ---
 
-## 二、QVW 端到端数据血缘图（CSV/XLS -> QVD 脚本 -> SAP HANA 列存数仓 -> 帆软宽表）
+## 二、QVW 端到端数据血缘图（`MANWAHCRM` 14 张贴源表 → `ODS.V_SRC_*` → `DW` 列存数仓 → `ADS` 宽表 → 帆软 CPT）
 
 ```mermaid
 flowchart LR
-    subgraph L1["1. 原始文件源 (ERP CSV & Excel)"]
-        F_SMI_INV["SMI InvoiceHeader/Detail 2018-2025<br/>(+2008-2017 历史QVD)"]
-        F_FFI_INV["FFI_InvoiceHeader/Detail 2019-2026<br/>(+2014-2018 历史QVD)<br/>[注: 仓库缺 Detail2023]"]
-        F_OO_SMI["OpenOrders.csv<br/>(SMI, 13,325 行)"]
-        F_OO_FFI["FFI_OpenOrders.csv<br/>(FFI, 9,066 行)"]
-        F_CUST["Customers.csv (待补)<br/>+ FFI_Customer.csv (3,901 行)"]
-        F_REP["SalesReps / SalesManagers*.xls (待补)<br/>+ FFI_SalesRep (68 行)"]
-        F_PROD["FFI_Style.csv (29,661 行 / 689 重复)<br/>+ FFI_Category (105 行)"]
-        F_CAL["FiscalCalendar.xls (待补)"]
+    subgraph L1["1. SAP HANA MANWAHCRM 已建贴源表 (14张 · Java后端)"]
+        F_SMI_INV["MANWAHCRM.INVOICEHEADER<br/>MANWAHCRM.INVOICEDETAIL<br/>MANWAHCRM.BOLCODES (物流承运)"]
+        F_FFI_INV["MANWAHCRM.FFI_INVOICEHEADER<br/>MANWAHCRM.FFI_INVOICEDETAIL"]
+        F_OO["MANWAHCRM.OPENORDERS (SMI)<br/>MANWAHCRM.FFI_OPENORDERS (FFI)"]
+        F_CUST["MANWAHCRM.CUSTOMERS (SMI)<br/>MANWAHCRM.FFI_CUSTOMER (FFI)"]
+        F_REP["MANWAHCRM.SALESREPS (SMI)<br/>MANWAHCRM.FFI_SALESREP (FFI)"]
+        F_PROD["MANWAHCRM.STYLES (SMI)<br/>MANWAHCRM.FFI_STYLE (29,661行/689重复)<br/>MANWAHCRM.FFI_CATEGORY (105行)"]
+        F_CFG["ODS.EXCEL_FISCAL_CALENDAR<br/>ODS.EXCEL_SALES_MANAGERS*<br/>(由 06_MasterData_Entry.cpt 维护)"]
     end
 
-    subgraph L2["2. 原 QlikView ETL 脚本"]
-        Q_INV_S["/factsInvoices<br/>(1,570 行)"]
-        Q_INV_F["/factsInvoices_FFI<br/>(1,018 行)"]
-        Q_OO["/factOpenOrders<br/>LoadScript.txt"]
-        Q_CUST["/dimCustomer<br/>LoadScript.txt"]
-        Q_REP["/dimSalesReps<br/>LoadScript.txt"]
-        Q_CAL["/dimCalendar<br/>LoadScript.txt"]
+    subgraph L2["2. ODS 零拷贝适配视图 (映射原 QVW 逻辑)"]
+        Q_INV_S["ODS.V_SRC_SMI_INVOICE_*<br/>ODS.V_SRC_BOLCODES<br/>(对标 /factsInvoices)"]
+        Q_INV_F["ODS.V_SRC_FFI_INVOICE_*<br/>(对标 /factsInvoices_FFI)"]
+        Q_OO["ODS.V_SRC_SMI_OPEN_ORDERS<br/>ODS.V_SRC_FFI_OPEN_ORDERS<br/>(对标 /factOpenOrders)"]
+        Q_CUST["ODS.V_SRC_SMI_CUSTOMER<br/>ODS.V_SRC_FFI_CUSTOMER<br/>(对标 /dimCustomer)"]
+        Q_REP["ODS.V_SRC_SMI_SALES_REP<br/>ODS.V_SRC_FFI_SALES_REP<br/>(对标 /dimSalesReps)"]
+        Q_PROD["ODS.V_SRC_SMI_STYLE<br/>ODS.V_SRC_FFI_STYLE / CATEGORY"]
     end
 
-    subgraph L3["3. SAP HANA 核心列存表 (COLUMN TABLE)"]
+    subgraph L3["3. SAP HANA 核心列存表 (DW.SP_RUN_DAILY_ETL)"]
         DW_HDR["DW.FACT_INVOICE_HEADER<br/>(RANGE 分区 + 冷数据 NSE)"]
         DW_DTL["DW.FACT_INVOICE_DETAIL<br/>(RANGE 分区 + 冷数据 NSE)"]
         DW_OO["DW.FACT_OPEN_ORDERS<br/>(每日全刷列存表)"]
@@ -210,27 +209,27 @@ flowchart LR
         DW_CAL["DW.DIM_CALENDAR<br/>(SERIES_GENERATE_DATE)"]
     end
 
-    subgraph L4["4. 帆软宽表服务层 (ADS SQL View)"]
-        VW1["ADS.V_FR_SALES_LINE_DETAIL"]
-        VW2["ADS.V_FR_SALES_INVOICE_HEADER"]
-        VW3["ADS.V_FR_FISCAL_SALES_SUMMARY"]
-        VW4["ADS.V_FR_OPEN_ORDERS_DETAIL"]
-        VW5["ADS.V_FR_INVOICE_SEARCH"]
+    subgraph L4["4. 帆软宽表与 CPT 模板 (6 张视图 -> 6 套 CPT)"]
+        VW1["ADS.V_FR_SALES_LINE_DETAIL<br/>-> 01_Sales / 05_Adhoc"]
+        VW2["ADS.V_FR_SALES_INVOICE_HEADER<br/>-> 01_Sales / 04_InvoiceSearch"]
+        VW3["ADS.V_FR_FISCAL_SALES_SUMMARY<br/>-> 02_FiscalSales"]
+        VW4["ADS.V_FR_OPEN_ORDERS_DETAIL<br/>-> 03_OpenOrders"]
+        VW5["ADS.V_FR_INVOICE_SEARCH<br/>-> 04_InvoiceSearch"]
     end
 
     F_SMI_INV --> Q_INV_S
     F_FFI_INV --> Q_INV_F
-    F_OO_SMI & F_OO_FFI --> Q_OO
+    F_OO --> Q_OO
     F_CUST --> Q_CUST
     F_REP --> Q_REP
-    F_CAL --> Q_CAL
+    F_PROD --> Q_PROD
 
-    Q_INV_S & Q_INV_F -.SQLScript 重构拆表.-> DW_HDR & DW_DTL
-    Q_OO -.SQLScript 清洗.-> DW_OO
-    Q_CUST -.SQLScript 重构.-> DW_CUST
-    Q_REP -.SQLScript 重构.-> DW_REP
-    F_PROD -.去重建模.-> DW_PROD
-    Q_CAL -.SERIES_GENERATE_DATE.-> DW_CAL
+    Q_INV_S & Q_INV_F -.SP_LOAD_FACT_INVOICES_*.-> DW_HDR & DW_DTL
+    Q_OO -.SP_LOAD_FACT_OPEN_ORDERS.-> DW_OO
+    Q_CUST -.SP_LOAD_DIM_CUSTOMER.-> DW_CUST
+    Q_REP -.SP_LOAD_DIM_SALES_REP.-> DW_REP
+    Q_PROD -.SP_LOAD_DIM_PRODUCT_*.-> DW_PROD
+    F_CFG -.SP_BUILD_DIM_CALENDAR.-> DW_CAL & DW_REP
 
     DW_DTL & DW_HDR & DW_CUST & DW_REP & DW_PROD & DW_CAL --> VW1
     DW_HDR & DW_CUST & DW_REP & DW_CAL --> VW2

@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkBook xmlVersion="20170720" releaseVersion="10.0.0">
+  <TableDataMap>
+    <TableData name="ds_dict_company" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
+    </TableData>
+
+    <!-- 发票抬头极速检索数据集 (1:1 发票粒度, LIMIT 2000 防全表拖垮内存) -->
+    <TableData name="ds_invoice_search" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_StartDate"/><O><![CDATA[2026-01-01]]></O></Parameter>
+        <Parameter><Attributes name="p_EndDate"/><O><![CDATA[2026-12-31]]></O></Parameter>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_InvoiceNo"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_OrderNo"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_CustomerPO"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_ShipName"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    S.COMPANY_CODE,
+    S.INVOICE_NO,
+    S.ORDER_NO,
+    S.INVOICE_DATE,
+    S.ORDER_DATE,
+    S.CUSTOMER_CODE,
+    S.CUSTOMER_NAME,
+    S.CUSTOMER_GROUP_SFI,
+    S.SALES_REP_NAME,
+    S.CUSTOMER_PO,
+    S.SHIP_NAME,
+    S.SHIP_CITY,
+    S.SHIP_STATE,
+    S.SHIP_METHOD,
+    S.DETAIL_LINE_COUNT,
+    S.TOTAL_QTY_SHIPPED,
+    S.INV_HDR_NET_SALES,
+    S.FUEL_SURCHARGE,
+    S.TAX_AMT,
+    S.DETAIL_GROSS_SALES,
+    S.DETAIL_ORDER_DISCOUNT_AMT,
+    S.DETAIL_NET_SALE_AMT,
+    S.DETAIL_TOTAL_COST,
+    S.DETAIL_GROSS_MARGIN_AMT,
+    S.HDR_VS_DETAIL_DIFF_AMT,
+    S.HAS_DETAIL_LINES
+FROM ADS.V_FR_INVOICE_SEARCH S
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = S.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE 1 = 1
+  ${if(len(p_StartDate) == 0, "", " AND S.INVOICE_DATE >= TO_DATE('" + replace(p_StartDate, "'", "") + "', 'YYYY-MM-DD')")}
+  ${if(len(p_EndDate) == 0, "", " AND S.INVOICE_DATE <= TO_DATE('" + replace(p_EndDate, "'", "") + "', 'YYYY-MM-DD')")}
+  ${if(len(p_Company) == 0, "", " AND S.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_InvoiceNo) == 0, "", " AND UPPER(S.INVOICE_NO) LIKE UPPER('%" + replace(p_InvoiceNo, "'", "''") + "%')")}
+  ${if(len(p_OrderNo) == 0, "", " AND UPPER(S.ORDER_NO) LIKE UPPER('%" + replace(p_OrderNo, "'", "''") + "%')")}
+  ${if(len(p_CustomerPO) == 0, "", " AND UPPER(S.CUSTOMER_PO) LIKE UPPER('%" + replace(p_CustomerPO, "'", "''") + "%')")}
+  ${if(len(p_ShipName) == 0, "", " AND UPPER(S.SHIP_NAME) LIKE UPPER('%" + replace(p_ShipName, "'", "''") + "%')")}
+ORDER BY S.INVOICE_DATE DESC, S.INVOICE_NO DESC
+LIMIT 2000]]></Query>
+    </TableData>
+
+    <!-- 联动子表: 查看选定单张发票的完整 SKU 行明细 (同样受行级权限约束) -->
+    <TableData name="ds_invoice_lines" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_SelCompany"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_SelInvoiceNo"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_SelOrderNo"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    V.INVOICE_LINE_NO,
+    V.ORDER_LINE_NO,
+    V.STYLE,
+    V.STYLE_FUSION_FULL,
+    V.STYLE_GROUP,
+    V.PRODUCT_TYPE_NAME,
+    V.COVER_TYPE_NAME,
+    V.CONFIG_LIST,
+    V.COVERS,
+    V.UNIT_PRICE,
+    V.QTY_SHIPPED,
+    V.GROSS_SALES,
+    V.CUST_DISCOUNT_AMT,
+    V.ORDER_DISCOUNT_AMT,
+    V.NET_SALE_AMT,
+    V.TOTAL_COST,
+    V.GROSS_MARGIN_AMT,
+    V.SHIPPED_ITEM_VOLUME,
+    V.LINE_BUSINESS_TYPE
+FROM ADS.V_FR_SALES_LINE_DETAIL V
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = V.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE V.COMPANY_CODE = '${replace(p_SelCompany, "'", "''")}'
+  AND V.INVOICE_NO   = '${replace(p_SelInvoiceNo, "'", "''")}'
+  AND V.ORDER_NO     = '${replace(p_SelOrderNo, "'", "''")}'
+ORDER BY V.INVOICE_LINE_NO]]></Query>
+    </TableData>
+  </TableDataMap>
+
+  <Report class="com.fr.report.worksheet.WorkSheet" name="InvoiceHeaderList">
+    <ReportPageAttr>
+      <HR F="0" T="2"/>
+      <FR/>
+      <HC/>
+      <FC/>
+    </ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="723900">
+      <RowHeight index="0" height="1295400"/>
+      <RowHeight index="1" height="457200"/>
+      <RowHeight index="2" height="990600"/>
+      <RowHeight index="3" height="838200"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="3048000">
+      <ColumnWidth index="0" width="2095500"/>
+      <ColumnWidth index="1" width="3238500"/>
+      <ColumnWidth index="2" width="3238500"/>
+      <ColumnWidth index="3" width="2857500"/>
+      <ColumnWidth index="4" width="4572000"/>
+      <ColumnWidth index="5" width="3429000"/>
+      <ColumnWidth index="6" width="4572000"/>
+      <ColumnWidth index="7" width="3048000"/>
+      <ColumnWidth index="8" width="2286000"/>
+      <ColumnWidth index="9" width="3619500"/>
+      <ColumnWidth index="10" width="3619500"/>
+      <ColumnWidth index="11" width="3238500"/>
+      <ColumnWidth index="12" width="2857500"/>
+      <ColumnWidth index="13" width="2667000"/>
+    </ColumnWidth>
+    <CellElementList>
+      <C c="0" r="0" cs="14" s="0">
+        <O><![CDATA[SMI & FFI 发票双口径综合检索台 (M4: INVOICESEARCH — 上限 2,000 笔)]]></O>
+      </C>
+
+      <C c="0" r="2" s="1"><O><![CDATA[公司]]></O></C>
+      <C c="1" r="2" s="1"><O><![CDATA[发票号 (点击钻取明细)]]></O></C>
+      <C c="2" r="2" s="1"><O><![CDATA[订单号]]></O></C>
+      <C c="3" r="2" s="1"><O><![CDATA[开票日期]]></O></C>
+      <C c="4" r="2" s="1"><O><![CDATA[大客户组 (SFI)]]></O></C>
+      <C c="5" r="2" s="1"><O><![CDATA[客户 PO]]></O></C>
+      <C c="6" r="2" s="1"><O><![CDATA[收货抬头 (ShipName)]]></O></C>
+      <C c="7" r="2" s="1"><O><![CDATA[承运方式]]></O></C>
+      <C c="8" r="2" s="1"><O><![CDATA[明细行数]]></O></C>
+      <C c="9" r="2" s="1"><O><![CDATA[抬头净额 ($)]]></O></C>
+      <C c="10" r="2" s="1"><O><![CDATA[明细净额 ($)]]></O></C>
+      <C c="11" r="2" s="1"><O><![CDATA[抬头-明细差额]]></O></C>
+      <C c="12" r="2" s="1"><O><![CDATA[燃油附加费]]></O></C>
+      <C c="13" r="2" s="1"><O><![CDATA[税费]]></O></C>
+
+      <C c="0" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="1" r="3" s="5">
+        <O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INVOICE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <NameJavaScriptGroup>
+          <NameJavaScript name="钻取发票行明细">
+            <JavaScript class="com.fr.js.ReportletHyperlink">
+              <Parameters>
+                <Parameter><Attributes name="p_SelCompany"/><O t="Formula" class="Formula"><Attributes><![CDATA[=A4]]></Attributes></O></Parameter>
+                <Parameter><Attributes name="p_SelInvoiceNo"/><O t="Formula" class="Formula"><Attributes><![CDATA[=B4]]></Attributes></O></Parameter>
+                <Parameter><Attributes name="p_SelOrderNo"/><O t="Formula" class="Formula"><Attributes><![CDATA[=C4]]></Attributes></O></Parameter>
+              </Parameters>
+              <TargetFrame><![CDATA[_self]]></TargetFrame>
+              <ReportletName><![CDATA[/SM_FFI/04_Invoice_Search.cpt]]></ReportletName>
+            </JavaScript>
+          </NameJavaScript>
+        </NameJavaScriptGroup>
+      </C>
+      <C c="2" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="ORDER_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="3" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INVOICE_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="4" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="CUSTOMER_GROUP_SFI"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="5" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="CUSTOMER_PO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="6" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="SHIP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="7" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="SHIP_METHOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="8" r="3" s="3"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="DETAIL_LINE_COUNT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="9" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INV_HDR_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="10" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="DETAIL_NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="11" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="HDR_VS_DETAIL_DIFF_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="12" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="FUEL_SURCHARGE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="13" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="TAX_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+    </CellElementList>
+    <ReportAttrSet>
+      <ReportSettings headerHeight="0" footerHeight="0"><PaperSetting orientation="1"/></ReportSettings>
+    </ReportAttrSet>
+  </Report>
+
+  <!-- Sheet 2: 单张发票行项目明细钻取 -->
+  <Report class="com.fr.report.worksheet.WorkSheet" name="InvoiceLineDetail">
+    <ReportPageAttr><HR F="0" T="2"/><FR/><HC/><FC/></ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="723900">
+      <RowHeight index="0" height="1143000"/>
+      <RowHeight index="1" height="381000"/>
+      <RowHeight index="2" height="914400"/>
+      <RowHeight index="3" height="838200"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="3048000"/>
+    <CellElementList>
+      <C c="0" r="0" cs="11" s="0">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[="发票行明细钻取: " + $p_SelCompany + " / " + $p_SelInvoiceNo + " (订单: " + $p_SelOrderNo + ")"]]></Attributes></O>
+      </C>
+      <C c="0" r="2" s="1"><O><![CDATA[行号]]></O></C>
+      <C c="1" r="2" s="1"><O><![CDATA[款号]]></O></C>
+      <C c="2" r="2" s="1"><O><![CDATA[系列组]]></O></C>
+      <C c="3" r="2" s="1"><O><![CDATA[产品大类]]></O></C>
+      <C c="4" r="2" s="1"><O><![CDATA[配置/面料]]></O></C>
+      <C c="5" r="2" s="1"><O><![CDATA[单价]]></O></C>
+      <C c="6" r="2" s="1"><O><![CDATA[数量]]></O></C>
+      <C c="7" r="2" s="1"><O><![CDATA[毛销售额]]></O></C>
+      <C c="8" r="2" s="1"><O><![CDATA[订单折扣]]></O></C>
+      <C c="9" r="2" s="1"><O><![CDATA[净销售额]]></O></C>
+      <C c="10" r="2" s="1"><O><![CDATA[行类型]]></O></C>
+
+      <C c="0" r="3" s="3"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_LINE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand dir="0"/></C>
+      <C c="1" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="2" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE_GROUP"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="3" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="PRODUCT_TYPE_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="4" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CONFIG_LIST"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="5" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="UNIT_PRICE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="6" r="3" s="3"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="QTY_SHIPPED"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="7" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="GROSS_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="8" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="ORDER_DISCOUNT_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="9" r="3" s="4"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="10" r="3" s="2"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="LINE_BUSINESS_TYPE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+    </CellElementList>
+    <ReportAttrSet><ReportSettings headerHeight="0" footerHeight="0"><PaperSetting orientation="1"/></ReportSettings></ReportAttrSet>
+  </Report>
+
+  <ReportParameterAttr>
+    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0"/>
+    <PWTitle><![CDATA[发票多条件检索]]></PWTitle>
+    <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
+      <Parameters/>
+      <Layout class="com.fr.form.ui.container.WParameterLayout">
+        <WidgetName name="para"/>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_inv"/><WidgetValue><O><![CDATA[发票号:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="20" y="15" width="60" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_InvoiceNo"/></InnerWidget>
+          <BoundsAttr x="85" y="15" width="130" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ord"/><WidgetValue><O><![CDATA[订单号:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="230" y="15" width="60" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_OrderNo"/></InnerWidget>
+          <BoundsAttr x="295" y="15" width="130" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_po"/><WidgetValue><O><![CDATA[客户 PO:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="440" y="15" width="65" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_CustomerPO"/></InnerWidget>
+          <BoundsAttr x="510" y="15" width="130" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ship"/><WidgetValue><O><![CDATA[收货抬头:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="655" y="15" width="70" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_ShipName"/></InnerWidget>
+          <BoundsAttr x="730" y="15" width="150" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sd"/><WidgetValue><O><![CDATA[起期:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="20" y="50" width="60" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.DateEditor">
+            <WidgetName name="p_StartDate"/><DirectEdit>false</DirectEdit>
+            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=DATEINYEAR(TODAY(), 1)]]></Attributes></O></WidgetValue>
+            <DateAttr format="yyyy-MM-dd"/>
+          </InnerWidget>
+          <BoundsAttr x="85" y="50" width="130" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ed"/><WidgetValue><O><![CDATA[止期:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="230" y="50" width="60" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.DateEditor">
+            <WidgetName name="p_EndDate"/><DirectEdit>false</DirectEdit>
+            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=TODAY()]]></Attributes></O></WidgetValue>
+            <DateAttr format="yyyy-MM-dd"/>
+          </InnerWidget>
+          <BoundsAttr x="295" y="50" width="130" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[公司:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="440" y="50" width="65" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Company"/><Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_SHORT_CN"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="510" y="50" width="140" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton"><WidgetName name="btn_search"/><Text><![CDATA[检索发票]]></Text></InnerWidget>
+          <BoundsAttr x="670" y="50" width="90" height="24"/>
+        </Widget>
+      </Layout>
+    </ParameterUI>
+  </ReportParameterAttr>
+
+  <StyleList>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="112" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="0" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-15786966"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Consolas" style="4" size="76" foreground="-14855496"/></Style>
+  </StyleList>
+</WorkBook>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ShieldAlert, ArrowRight } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Database, ShieldAlert, ArrowRight } from 'lucide-react';
 import {
   FFI_INVOICE_BENCHMARKS,
+  MANWAHCRM_READY_TABLES,
   MISSING_ASSETS,
   OPEN_ORDERS_BENCHMARKS,
 } from '../utils/migrationData';
@@ -370,19 +371,66 @@ export function AuditWorkbench({ onOpenDeliverable }: AuditWorkbenchProps) {
         </div>
       </section>
 
-      {/* Section 3: Interactive Missing Asset Checklist from 10.1.1.56 */}
+      {/* Section 3: SAP HANA MANWAHCRM 14 Ready Source Tables */}
+      <section className="rounded-lg border border-slate-200 bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Database className="h-4 w-4 text-blue-700" />
+              03. SAP HANA <code className="font-mono text-sm">MANWAHCRM</code> 14 张已建源表与零拷贝适配映射（Java 后端已就绪）
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              全部 14 张 ERP 贴源表均已由 Java 后端建表，数仓通过 <code className="font-mono">ODS.V_SRC_*</code> 视图直连读取并执行 <code className="font-mono">UAT-00</code> 前置查数核验。
+            </p>
+          </div>
+          <div className="text-xs font-medium text-emerald-700 tabular-nums">
+            已就绪 {MANWAHCRM_READY_TABLES.length} / 14 张（SMI 7 张 · FFI 7 张）
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                <th className="px-3.5 py-2 text-left font-semibold">公司域</th>
+                <th className="px-3.5 py-2 text-left font-semibold">MANWAHCRM 物理表名</th>
+                <th className="px-3.5 py-2 text-left font-semibold">数仓零拷贝适配视图</th>
+                <th className="px-3.5 py-2 text-left font-semibold">业务职责</th>
+                <th className="px-3.5 py-2 text-left font-semibold">状态</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {MANWAHCRM_READY_TABLES.map((t) => (
+                <tr key={t.tableName} className="hover:bg-slate-50/80">
+                  <td className="px-3.5 py-2 font-mono font-semibold text-slate-700">{t.domain}</td>
+                  <td className="px-3.5 py-2 font-mono font-semibold text-slate-900">
+                    MANWAHCRM.{t.tableName}
+                  </td>
+                  <td className="px-3.5 py-2 font-mono text-blue-700">{t.adapterView}</td>
+                  <td className="px-3.5 py-2 text-slate-600">{t.roleDesc}</td>
+                  <td className="px-3.5 py-2 text-emerald-700 font-medium whitespace-nowrap">
+                    已建表就绪
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Section 4: Remaining 4 Non-ERP Items Checklist */}
       <section className="rounded-lg border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              03. 服务器 10.1.1.56 待追讨缺失资产清单（PM 交互式进度跟踪）
+              04. 剩余待补与待核验清单（4 项非 ERP 配置及历史年份核查）
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              项目启动第 1 周阻塞项：每从内网服务器提取并验收入仓一项，即可勾选记录进度（本地持久化保存）。
+              14 张核心 ERP 源表已就绪；仅需完成以下 4 项手工配置导入与历史年份核验即可全链路切换（本地自动保存勾选进度）。
             </p>
           </div>
           <div className="text-xs font-medium text-slate-700 tabular-nums">
-            已补齐 <span className="font-mono font-bold text-blue-700">{completedAssetCount}</span> / {MISSING_ASSETS.length} 项
+            已完成 <span className="font-mono font-bold text-blue-700">{completedAssetCount}</span> / {MISSING_ASSETS.length} 项
           </div>
         </div>
 

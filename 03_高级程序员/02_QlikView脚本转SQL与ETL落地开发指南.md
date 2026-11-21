@@ -3,8 +3,9 @@
 > **角色视角**：高级程序员（ETL / SAP HANA Data Engineering）  
 > **文档范围**：
 > 1. 逐条对照本仓库 6 份 QlikView LoadScript -> **SAP HANA SQLScript** / 帆软的精准语法转译；
-> 2. 提供基于 SAP 官方 **`hdbcli`** 驱动的 **Python 每日 CSV 自动入仓脚本（`etl_ingest_hana.py`）**；
-> 3. 提供在 `10.1.1.56` 执行的 **历史 QVD（2008–2018）一次性导出脚本**。
+> 2. 提供 **Java 后端 `MANWAHCRM` 14 表同步完成后的推荐编排方式**（直调 `CALL DW.SP_RUN_DAILY_ETL(NULL)`）；
+> 3. 保留基于 SAP 官方 **`hdbcli`** 的 **Python 补录脚本（`etl_backfill_hana.py`）**，用于手工 Excel 或历史归档 CSV 的应急补数；
+> 4. 提供在 `10.1.1.56` 执行的 **历史 QVD（2008–2018）一次性导出脚本**。
 
 ---
 
@@ -40,18 +41,35 @@
 
 ---
 
-## 三、生产级 Python + SAP 官方 `hdbcli` 自动入仓脚本（`etl_ingest_hana.py`）
+## 三、主推调度方式（Java 写入 `MANWAHCRM` 后触发 `DW.SP_RUN_DAILY_ETL`）与可选补录脚本
 
-> **运行依赖**：`pip install hdbcli`（SAP 官方原生 C 扩展驱动，比 ODBC 快 5–10 倍！）  
-> **安全规范**：HANA 主机、端口、账号、密码全部从环境变量读取，代码零硬编码密钥。
+### 3.1 生产主推：Java 后端同步完 14 张 `MANWAHCRM` 表后一步触发数仓刷新
+
+由于 Java 后端已在 SAP HANA `MANWAHCRM` Schema 下建好全部 14 张贴源表（`BOLCODES`、`CUSTOMERS`、`SALESREPS`、`STYLES`、`INVOICEHEADER`、`INVOICEDETAIL`、`OPENORDERS` 及 7 张 `FFI_*` 表），**每日定时作业无需再用 Python 二次搬运 CSV**！只需在 Java 同步作业结束后的回调中，通过 HANA JDBC 执行以下 1 行存储过程调用即可完成全量维度与事实刷新：
+
+```java
+// Java Spring Boot / JDBC 定时作业结尾触发 SAP HANA 库内清洗编排
+try (CallableStatement cs = hanaConn.prepareCall("{CALL DW.SP_RUN_DAILY_ETL(?)}")) {
+    // 传入当年年份（如 2026）做增量重刷，传入 null 则全量重刷
+    cs.setInt(1, LocalDate.now().getYear());
+    cs.execute();
+}
+```
+
+> **零拷贝适配保障**：数仓 `ODS.V_SRC_*` 视图直连 `MANWAHCRM.*` 14 张物理表；如 Java 后端任一字段名采用下划线或驼峰差异，仅需微调对应 `ODS.V_SRC_*` 视图投影列名，`DW` 存储过程与 6 套 `.cpt` 报表零改动。
+
+### 3.2 可选应急/历史补录脚本：Python + SAP 官方 `hdbcli`（`etl_backfill_hana.py`）
+
+> **适用场景**：仅用于一次性回灌历史 CSV 归档或人工补录 Excel 配置（日常生产走 3.1 Java 链路）。  
+> **运行依赖**：`pip install hdbcli`；HANA 连接参数全部从环境变量读取，严禁硬编码凭据。
 
 ```python
 """
-etl_ingest_hana.py — SMI & FFI 每日 ERP CSV 自动化写入 SAP HANA ODS 并调用 SQLScript 存储过程
+etl_backfill_hana.py — 可选应急补录工具：将历史 CSV 写入 MANWAHCRM 贴源表后触发 DW.SP_RUN_DAILY_ETL
 依赖: pip install hdbcli
 环境变量:
   HANA_HOST, HANA_PORT (如 30015 / 30041 / 443), HANA_USER, HANA_PASSWORD, HANA_ENCRYPT (true/false)
-  ERP_EXPORT_DIR (CSV 所在共享目录)
+  ERP_EXPORT_DIR (CSV 所在目录)
 """
 import csv
 import glob
@@ -218,19 +236,10 @@ def main():
         for table, pattern, col_pairs, no_quotes, is_yearly in LOAD_JOBS:
             load_table(cursor, table, pattern, col_pairs, no_quotes, is_yearly)
         conn.commit()
-        logging.info("HANA ODS 装载完成，开始调用 SQLScript 清洗存储过程...")
-
-        for proc in [
-            "CALL DW.SP_BUILD_DIM_CALENDAR()",
-            "CALL DW.SP_LOAD_DIM_CUSTOMER()",
-            "CALL DW.SP_LOAD_DIM_PRODUCT_FFI()",
-            "CALL DW.SP_LOAD_FACT_INVOICES_FFI(NULL)",
-            "CALL DW.SP_LOAD_FACT_OPEN_ORDERS()",
-        ]:
-            logging.info("执行: %s", proc)
-            cursor.execute(proc)
-            conn.commit()
-        logging.info("SAP HANA 全链路每日 ETL 执行成功！")
+        logging.info("补录写入完成，开始调用总控编排存储过程 DW.SP_RUN_DAILY_ETL(NULL)...")
+        cursor.execute("CALL DW.SP_RUN_DAILY_ETL(NULL)")
+        conn.commit()
+        logging.info("SAP HANA 全链路 ETL 执行成功！")
     except Exception as ex:
         conn.rollback()
         logging.exception("SAP HANA ETL 失败已回滚: %s", ex)

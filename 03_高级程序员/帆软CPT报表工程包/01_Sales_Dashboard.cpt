@@ -1,0 +1,548 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkBook xmlVersion="20170720" releaseVersion="10.0.0">
+  <TableDataMap>
+    <TableData name="ds_dict_company" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN
+FROM DW.DIM_COMPANY
+ORDER BY COMPANY_CODE]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_manager" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter>
+          <Attributes name="p_Company"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT SM.SALES_MANAGER_ID, SM.SALES_MANAGER_NAME
+FROM DW.DIM_CUSTOMER C
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+LEFT OUTER JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = C.SALES_REP_KEY
+LEFT OUTER JOIN DW.DIM_SALES_MANAGER SM ON SM.SALES_MANAGER_ID = SR.SALES_MANAGER_ID
+WHERE SM.SALES_MANAGER_ID IS NOT NULL
+  ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+ORDER BY SM.SALES_MANAGER_NAME]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_rep" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter>
+          <Attributes name="p_Company"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Manager"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT
+    SR.SALES_REP_KEY,
+    SR.SALES_REP_NAME || ' (' || SR.COMPANY_CODE || '-' || SR.SALES_REP_CODE || ')' AS REP_DISPLAY
+FROM DW.DIM_CUSTOMER C
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+INNER JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = C.SALES_REP_KEY
+WHERE 1 = 1
+  ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Manager) == 0, "", " AND SR.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
+ORDER BY REP_DISPLAY]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_groupsfi" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter>
+          <Attributes name="p_Company"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Rep"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT C.CUSTOMER_GROUP_SFI
+FROM DW.DIM_CUSTOMER C
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE 1 = 1
+  ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Rep) == 0, "", " AND C.SALES_REP_KEY IN ('" + replace(replace(p_Rep, "'", "''"), ",", "','") + "')")}
+ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
+    </TableData>
+
+    <TableData name="ds_user_perm" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT COALESCE(MAX(CAN_VIEW_COST_AND_MARGIN), 0) AS CAN_VIEW_COST
+FROM SEC.USER_TAB_ACCESS
+WHERE FINE_USERNAME = '${replace(fine_username, "'", "''")}']]></Query>
+    </TableData>
+
+    <!-- 明细行粒度销售聚合数据集 (严禁在此数据集汇总任何 InvHdr* 抬头金额!) -->
+    <TableData name="ds_sales_detail" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter>
+          <Attributes name="p_StartDate"/>
+          <O><![CDATA[2026-01-01]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_EndDate"/>
+          <O><![CDATA[2026-12-31]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Company"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Manager"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Rep"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_GroupSFI"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_ExcludeZero"/>
+          <O t="I">0</O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_IncludeCredit"/>
+          <O t="I">1</O>
+        </Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    V.COMPANY_CODE,
+    V.YEAR_MONTH,
+    V.SALES_MANAGER_NAME,
+    V.SALES_REP_NAME,
+    V.CUSTOMER_GROUP_SFI,
+    V.CUSTOMER_NAME_NUMBER,
+    V.PRODUCT_TYPE_NAME,
+    V.COVER_TYPE_NAME,
+    V.STYLE_GROUP,
+    COUNT(DISTINCT V.INVOICE_NO)     AS INVOICE_COUNT,
+    SUM(V.QTY_SHIPPED)               AS QTY_SHIPPED,
+    SUM(V.GROSS_SALES)               AS GROSS_SALES,
+    SUM(V.CUST_DISCOUNT_AMT)         AS CUST_DISCOUNT_AMT,
+    SUM(V.ORDER_DISCOUNT_AMT)        AS ORDER_DISCOUNT_AMT,
+    SUM(V.NET_SALE_AMT)              AS NET_SALE_AMT,
+    SUM(V.MATERIAL_COST)             AS MATERIAL_COST,
+    SUM(V.LABOR_COST)                AS LABOR_COST,
+    SUM(V.OTHER_COST)                AS OTHER_COST,
+    SUM(V.SGA_COST)                  AS SGA_COST,
+    SUM(V.TOTAL_COST)                AS TOTAL_COST,
+    SUM(V.GROSS_MARGIN_AMT)          AS GROSS_MARGIN_AMT,
+    SUM(V.COMMISSION_AMT)            AS COMMISSION_AMT,
+    SUM(V.SHIPPED_ITEM_VOLUME)       AS SHIPPED_ITEM_VOLUME
+FROM ADS.V_FR_SALES_LINE_DETAIL V
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = V.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE V.INVOICE_DATE >= TO_DATE('${replace(p_StartDate, "'", "")}', 'YYYY-MM-DD')
+  AND V.INVOICE_DATE <= TO_DATE('${replace(p_EndDate, "'", "")}', 'YYYY-MM-DD')
+  ${if(len(p_Company) == 0, "", " AND V.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Manager) == 0, "", " AND V.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Rep) == 0, "", " AND V.SALES_REP_KEY IN ('" + replace(replace(p_Rep, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_GroupSFI) == 0, "", " AND V.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+  ${if(p_ExcludeZero == 1, " AND V.IS_ZERO_DOLLAR_LINE = 0", "")}
+  ${if(p_IncludeCredit == 0, " AND V.IS_CREDIT_MEMO = 0", "")}
+GROUP BY
+    V.COMPANY_CODE, V.YEAR_MONTH, V.SALES_MANAGER_NAME, V.SALES_REP_NAME,
+    V.CUSTOMER_GROUP_SFI, V.CUSTOMER_NAME_NUMBER, V.PRODUCT_TYPE_NAME, V.COVER_TYPE_NAME, V.STYLE_GROUP
+ORDER BY V.COMPANY_CODE, V.YEAR_MONTH, SUM(V.NET_SALE_AMT) DESC]]></Query>
+    </TableData>
+
+    <!-- 发票抬头汇总 KPI 数据集 (独立发票粒度, 彻底杜绝 5.87x~9.78x 扇出!) -->
+    <TableData name="ds_sales_header_kpi" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter>
+          <Attributes name="p_StartDate"/>
+          <O><![CDATA[2026-01-01]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_EndDate"/>
+          <O><![CDATA[2026-12-31]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Company"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Manager"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_Rep"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+        <Parameter>
+          <Attributes name="p_GroupSFI"/>
+          <O><![CDATA[]]></O>
+        </Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    H.COMPANY_CODE,
+    COUNT(*)                         AS HEADER_INVOICE_COUNT,
+    SUM(H.INV_HDR_NET_SALES)         AS INV_HDR_NET_SALES,
+    SUM(H.MATERIAL_SURCHARGE)        AS MATERIAL_SURCHARGE,
+    SUM(H.FUEL_SURCHARGE)            AS FUEL_SURCHARGE,
+    SUM(H.OTHER_CHARGES)             AS OTHER_CHARGES,
+    SUM(H.TAX_AMT)                   AS TAX_AMT,
+    SUM(H.INVOICE_TOTAL_BILLED_AMT)  AS INVOICE_TOTAL_BILLED_AMT
+FROM ADS.V_FR_SALES_INVOICE_HEADER H
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = H.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE H.INVOICE_DATE >= TO_DATE('${replace(p_StartDate, "'", "")}', 'YYYY-MM-DD')
+  AND H.INVOICE_DATE <= TO_DATE('${replace(p_EndDate, "'", "")}', 'YYYY-MM-DD')
+  ${if(len(p_Company) == 0, "", " AND H.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Manager) == 0, "", " AND H.SALES_MANAGER_NAME IN (SELECT SALES_MANAGER_NAME FROM DW.DIM_SALES_MANAGER WHERE SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "'))")}
+  ${if(len(p_Rep) == 0, "", " AND H.CUSTOMER_KEY IN (SELECT CUSTOMER_KEY FROM DW.DIM_CUSTOMER WHERE SALES_REP_KEY IN ('" + replace(replace(p_Rep, "'", "''"), ",", "','") + "'))")}
+  ${if(len(p_GroupSFI) == 0, "", " AND H.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+GROUP BY H.COMPANY_CODE
+ORDER BY H.COMPANY_CODE]]></Query>
+    </TableData>
+  </TableDataMap>
+
+  <Report class="com.fr.report.worksheet.WorkSheet" name="sheet1">
+    <ReportPageAttr>
+      <HR F="0" T="4"/>
+      <FR/>
+      <HC/>
+      <FC/>
+    </ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="723900">
+      <RowHeight index="0" height="1295400"/>
+      <RowHeight index="1" height="838200"/>
+      <RowHeight index="2" height="990600"/>
+      <RowHeight index="3" height="457200"/>
+      <RowHeight index="4" height="990600"/>
+      <RowHeight index="5" height="838200"/>
+      <RowHeight index="6" height="914400"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="3429000">
+      <ColumnWidth index="0" width="2286000"/>
+      <ColumnWidth index="1" width="3429000"/>
+      <ColumnWidth index="2" width="4953000"/>
+      <ColumnWidth index="3" width="3810000"/>
+      <ColumnWidth index="4" width="3048000"/>
+      <ColumnWidth index="5" width="3810000"/>
+      <ColumnWidth index="6" width="3429000"/>
+      <ColumnWidth index="7" width="3810000"/>
+      <ColumnWidth index="8" width="3810000"/>
+      <ColumnWidth index="9" width="3810000"/>
+      <ColumnWidth index="10" width="2857500"/>
+      <ColumnWidth index="11" width="3429000"/>
+    </ColumnWidth>
+    <CellElementList>
+      <!-- Row 0: 报表标题 -->
+      <C c="0" r="0" cs="12" s="0">
+        <O><![CDATA[SMI & FFI 常规销售与毛利分析看板 (M1: SALES — SAP HANA 列存直连)]]></O>
+      </C>
+
+      <!-- Row 1-2: 顶部双口径 KPI 摘要区 (明细口径 vs 抬头口径严格物理分离) -->
+      <C c="0" r="1" cs="2" s="1"><O><![CDATA[商品行净销售额 (NetSaleAmt)]]></O></C>
+      <C c="2" r="1" cs="2" s="1"><O><![CDATA[发票抬头总净额 (InvHdrNetSales·零扇出)]]></O></C>
+      <C c="4" r="1" cs="2" s="1"><O><![CDATA[燃油与材料附加费 (Header)]]></O></C>
+      <C c="6" r="1" cs="2" s="1"><O><![CDATA[总发货件数 (QtyShipped)]]></O></C>
+      <C c="8" r="1" cs="2" s="1"><O><![CDATA[总毛利额 (GrossMarginAmt)]]></O></C>
+      <C c="10" r="1" cs="2" s="1"><O><![CDATA[加权毛利率 (GrossMargin%)]]></O></C>
+
+      <C c="0" r="2" cs="2" s="2">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(H6)]]></Attributes></O>
+      </C>
+      <C c="2" r="2" cs="2" s="2">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=ds_sales_header_kpi.sum(INV_HDR_NET_SALES)]]></Attributes></O>
+      </C>
+      <C c="4" r="2" cs="2" s="2">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=ds_sales_header_kpi.sum(FUEL_SURCHARGE) + ds_sales_header_kpi.sum(MATERIAL_SURCHARGE)]]></Attributes></O>
+      </C>
+      <C c="6" r="2" cs="2" s="3">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(E6)]]></Attributes></O>
+      </C>
+      <C c="8" r="2" cs="2" s="2">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(J6)]]></Attributes></O>
+      </C>
+      <C c="10" r="2" cs="2" s="4">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(SUM(H6)=0, 0, SUM(J6)/SUM(H6))]]></Attributes></O>
+      </C>
+
+      <!-- Row 4: 主分析表头 -->
+      <C c="0" r="4" s="5"><O><![CDATA[公司]]></O></C>
+      <C c="1" r="4" s="5"><O><![CDATA[销售经理]]></O></C>
+      <C c="2" r="4" s="5"><O><![CDATA[跨公司大客户组 (SFI)]]></O></C>
+      <C c="3" r="4" s="5"><O><![CDATA[产品大类]]></O></C>
+      <C c="4" r="4" s="5"><O><![CDATA[发货件数]]></O></C>
+      <C c="5" r="4" s="5"><O><![CDATA[毛销售额 ($)]]></O></C>
+      <C c="6" r="4" s="5"><O><![CDATA[总折扣额 ($)]]></O></C>
+      <C c="7" r="4" s="5"><O><![CDATA[净销售额 ($)]]></O></C>
+      <C c="8" r="4" s="5"><O><![CDATA[总成本 ($)]]></O></C>
+      <C c="9" r="4" s="5"><O><![CDATA[毛利额 ($)]]></O></C>
+      <C c="10" r="4" s="5"><O><![CDATA[加权毛利率]]></O></C>
+      <C c="11" r="4" s="5"><O><![CDATA[发货体积]]></O></C>
+
+      <!-- Row 5: 数据展开行 (纵向分组汇总) -->
+      <C c="0" r="5" s="6">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="1" r="5" s="6">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="SALES_MANAGER_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="2" r="5" s="6">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="CUSTOMER_GROUP_SFI"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="3" r="5" s="6">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="PRODUCT_TYPE_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="4" r="5" s="7">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="QTY_SHIPPED"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+      <C c="5" r="5" s="8">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="GROSS_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+      <C c="6" r="5" s="8">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=ds_sales_detail.sum(CUST_DISCOUNT_AMT) + ds_sales_detail.sum(ORDER_DISCOUNT_AMT)]]></Attributes></O>
+      </C>
+      <C c="7" r="5" s="8">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+      <C c="8" r="5" s="8">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="TOTAL_COST"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+        <HighlightList>
+          <Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight">
+            <Name><![CDATA[无成本权限时隐藏列]]></Name>
+            <Condition class="com.fr.data.condition.FormulaCondition">
+              <Formula><![CDATA[ds_user_perm.select(CAN_VIEW_COST) == 0]]></Formula>
+            </Condition>
+            <HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/>
+          </Highlight>
+        </HighlightList>
+      </C>
+      <C c="9" r="5" s="8">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="GROSS_MARGIN_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+        <HighlightList>
+          <Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight">
+            <Name><![CDATA[无毛利权限时隐藏列]]></Name>
+            <Condition class="com.fr.data.condition.FormulaCondition">
+              <Formula><![CDATA[ds_user_perm.select(CAN_VIEW_COST) == 0]]></Formula>
+            </Condition>
+            <HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/>
+          </Highlight>
+        </HighlightList>
+      </C>
+      <C c="10" r="5" s="9">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(H6=0, 0, J6/H6)]]></Attributes></O>
+        <HighlightList>
+          <Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight">
+            <Name><![CDATA[无毛利率权限时隐藏列]]></Name>
+            <Condition class="com.fr.data.condition.FormulaCondition">
+              <Formula><![CDATA[ds_user_perm.select(CAN_VIEW_COST) == 0]]></Formula>
+            </Condition>
+            <HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/>
+          </Highlight>
+        </HighlightList>
+      </C>
+      <C c="11" r="5" s="7">
+        <O t="DSColumn"><Attributes dsName="ds_sales_detail" columnName="SHIPPED_ITEM_VOLUME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+
+      <!-- Row 6: 总计行 (毛利率强制加权汇总，严禁 AVERAGE!) -->
+      <C c="0" r="6" cs="4" s="10"><O><![CDATA[合计 (Total)]]></O></C>
+      <C c="4" r="6" s="11"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(E6)]]></Attributes></O></C>
+      <C c="5" r="6" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(F6)]]></Attributes></O></C>
+      <C c="6" r="6" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(G6)]]></Attributes></O></C>
+      <C c="7" r="6" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(H6)]]></Attributes></O></C>
+      <C c="8" r="6" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(I6)]]></Attributes></O></C>
+      <C c="9" r="6" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(J6)]]></Attributes></O></C>
+      <C c="10" r="6" s="13"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(H7=0, 0, J7/H7)]]></Attributes></O></C>
+      <C c="11" r="6" s="11"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(L6)]]></Attributes></O></C>
+    </CellElementList>
+    <ReportAttrSet>
+      <ReportSettings headerHeight="0" footerHeight="0">
+        <PaperSetting orientation="1"/>
+      </ReportSettings>
+    </ReportAttrSet>
+  </Report>
+
+  <ReportParameterAttr>
+    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0"/>
+    <PWTitle><![CDATA[销售分析查询条件]]></PWTitle>
+    <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
+      <Parameters/>
+      <Layout class="com.fr.form.ui.container.WParameterLayout">
+        <WidgetName name="para"/>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_start"/><WidgetValue><O><![CDATA[开票起期:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="20" y="15" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.DateEditor">
+            <WidgetName name="p_StartDate"/>
+            <DirectEdit>false</DirectEdit>
+            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=DATEINYEAR(TODAY(), 1)]]></Attributes></O></WidgetValue>
+            <DateAttr format="yyyy-MM-dd"/>
+          </InnerWidget>
+          <BoundsAttr x="100" y="15" width="130" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_end"/><WidgetValue><O><![CDATA[开票止期:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="245" y="15" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.DateEditor">
+            <WidgetName name="p_EndDate"/>
+            <DirectEdit>false</DirectEdit>
+            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=TODAY()]]></Attributes></O></WidgetValue>
+            <DateAttr format="yyyy-MM-dd"/>
+          </InnerWidget>
+          <BoundsAttr x="325" y="15" width="130" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[公司:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="470" y="15" width="50" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Company"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_SHORT_CN"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="525" y="15" width="140" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_mgr"/><WidgetValue><O><![CDATA[销售经理:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="680" y="15" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Manager"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="SALES_MANAGER_ID" viName="SALES_MANAGER_NAME"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_manager]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="760" y="15" width="150" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_rep"/><WidgetValue><O><![CDATA[业务员:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="20" y="50" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Rep"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="SALES_REP_KEY" viName="REP_DISPLAY"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_rep]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="100" y="50" width="180" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sfi"/><WidgetValue><O><![CDATA[大客户组(SFI):]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="295" y="50" width="100" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_GroupSFI"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="CUSTOMER_GROUP_SFI" viName="CUSTOMER_GROUP_SFI"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_groupsfi]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="400" y="50" width="180" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.CheckBox">
+            <WidgetName name="p_ExcludeZero"/>
+            <Text><![CDATA[排除零元单]]></Text>
+            <WidgetValue><O t="I">0</O></WidgetValue>
+          </InnerWidget>
+          <BoundsAttr x="595" y="50" width="100" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.CheckBox">
+            <WidgetName name="p_IncludeCredit"/>
+            <Text><![CDATA[包含退货红字]]></Text>
+            <WidgetValue><O t="I">1</O></WidgetValue>
+          </InnerWidget>
+          <BoundsAttr x="705" y="50" width="110" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton">
+            <WidgetName name="btn_search"/>
+            <Text><![CDATA[查询]]></Text>
+          </InnerWidget>
+          <BoundsAttr x="830" y="50" width="80" height="24"/>
+        </Widget>
+      </Layout>
+    </ParameterUI>
+  </ReportParameterAttr>
+
+  <StyleList>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="112" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="72" foreground="-10066330"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="1" size="104" foreground="-14855496"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="1" size="104" foreground="-15790321"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="1" size="104" foreground="-16288939"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="0" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-15786966"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-16288939"/><Background name="ColorBackground" color="-986896"/></Style>
+  </StyleList>
+</WorkBook>

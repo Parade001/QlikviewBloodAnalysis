@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkBook xmlVersion="20170720" releaseVersion="10.0.0">
+  <TableDataMap>
+    <TableData name="ds_dict_company" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_groupsfi" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT C.CUSTOMER_GROUP_SFI
+FROM DW.DIM_CUSTOMER C
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE 1 = 1
+  ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
+    </TableData>
+
+    <TableData name="ds_open_orders" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_GroupSFI"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_OrderCode"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_SchedStatus"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_StkFlag"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_LateOnly"/><O t="I">0</O></Parameter>
+        <Parameter><Attributes name="p_ShowAnomaly"/><O t="I">0</O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    O.SNAPSHOT_DATE,
+    O.COMPANY_CODE,
+    O.SALES_MANAGER_NAME,
+    O.SALES_REP_NAME,
+    O.CUSTOMER_GROUP_SFI,
+    O.CUSTOMER_NAME_NUMBER,
+    O.ORDER_NO,
+    O.ORDER_LINE_NO,
+    O.SCHED_SPLIT_SEQ,
+    O.CUSTOMER_PO,
+    O.ORDER_DATE,
+    O.REQUEST_DATE,
+    O.SCHED_DATE,
+    O.DAYS_PAST_REQUEST_DATE,
+    O.ORDER_CODE,
+    O.SOLD_ORDER,
+    O.SCHED_STATUS,
+    O.SCHED_STATUS_DESC,
+    O.LATE_FLAG,
+    O.STK_FLAG,
+    O.STYLE,
+    O.STYLE_GROUP,
+    O.PRODUCT_TYPE_NAME,
+    O.COVER_TYPE_NAME,
+    O.CONFIG_LIST,
+    O.SHIP_CITY,
+    O.SHIP_STATE,
+    O.OPEN_DOLLARS,
+    O.QTY_OPEN,
+    O.QTY_COMPLETE,
+    O.QTY_SCHEDULED,
+    O.QTY_SCHEDULED_CLEAN,
+    O.QTY_REMAINING_TO_PRODUCE,
+    O.ORDER_ITEM_VOLUME,
+    O.IS_NEGATIVE_SCHEDULED,
+    O.IS_ABNORMAL_ORDER_DATE
+FROM ADS.V_FR_OPEN_ORDERS_DETAIL O
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = O.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE 1 = 1
+  ${if(len(p_Company) == 0, "", " AND O.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_GroupSFI) == 0, "", " AND O.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_OrderCode) == 0, "", " AND O.ORDER_CODE IN ('" + replace(replace(p_OrderCode, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_SchedStatus) == 0, "", " AND O.SCHED_STATUS IN ('" + replace(replace(p_SchedStatus, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_StkFlag) == 0, "", " AND O.STK_FLAG = '" + replace(p_StkFlag, "'", "''") + "'")}
+  ${if(p_LateOnly == 1, " AND O.LATE_FLAG = 'yes'", "")}
+  ${if(p_ShowAnomaly == 1, " AND (O.IS_NEGATIVE_SCHEDULED = 1 OR O.IS_ABNORMAL_ORDER_DATE = 1)", "")}
+ORDER BY O.OPEN_DOLLARS DESC, O.ORDER_NO, O.ORDER_LINE_NO]]></Query>
+    </TableData>
+  </TableDataMap>
+
+  <Report class="com.fr.report.worksheet.WorkSheet" name="sheet1">
+    <ReportPageAttr>
+      <HR F="0" T="4"/>
+      <FR/>
+      <HC/>
+      <FC/>
+    </ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="723900">
+      <RowHeight index="0" height="1295400"/>
+      <RowHeight index="1" height="838200"/>
+      <RowHeight index="2" height="990600"/>
+      <RowHeight index="3" height="457200"/>
+      <RowHeight index="4" height="990600"/>
+      <RowHeight index="5" height="838200"/>
+      <RowHeight index="6" height="914400"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="3048000">
+      <ColumnWidth index="0" width="2095500"/>
+      <ColumnWidth index="1" width="4572000"/>
+      <ColumnWidth index="2" width="3238500"/>
+      <ColumnWidth index="3" width="1905000"/>
+      <ColumnWidth index="4" width="3048000"/>
+      <ColumnWidth index="5" width="3048000"/>
+      <ColumnWidth index="6" width="3048000"/>
+      <ColumnWidth index="7" width="3429000"/>
+      <ColumnWidth index="8" width="2286000"/>
+      <ColumnWidth index="9" width="2286000"/>
+      <ColumnWidth index="10" width="3619500"/>
+      <ColumnWidth index="11" width="2667000"/>
+      <ColumnWidth index="12" width="2667000"/>
+      <ColumnWidth index="13" width="2857500"/>
+      <ColumnWidth index="14" width="2286000"/>
+    </ColumnWidth>
+    <CellElementList>
+      <C c="0" r="0" cs="15" s="0">
+        <O><![CDATA[SMI & FFI 在手未结订单与排产逾期监控看板 (M3: OPENORDERS)]]></O>
+      </C>
+
+      <!-- Row 1-2: 顶部实时积压 KPI 摘要 -->
+      <C c="0" r="1" cs="3" s="1"><O><![CDATA[在手未结总额 (OpenDollars)]]></O></C>
+      <C c="3" r="1" cs="2" s="1"><O><![CDATA[唯一订单张数 (COUNT DISTINCT)]]></O></C>
+      <C c="5" r="1" cs="2" s="1"><O><![CDATA[未发总件数 (QtyOpen)]]></O></C>
+      <C c="7" r="1" cs="2" s="1"><O><![CDATA[已完工待发 (QtyComplete)]]></O></C>
+      <C c="9" r="1" cs="2" s="1"><O><![CDATA[有效已排产 (QtySchedClean)]]></O></C>
+      <C c="11" r="1" cs="2" s="1"><O><![CDATA[完工率 (Complete/Open)]]></O></C>
+      <C c="13" r="1" cs="2" s="1"><O><![CDATA[脏数据预警行数 (负排产/2066)]]></O></C>
+
+      <C c="0" r="2" cs="3" s="2"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(K6)]]></Attributes></O></C>
+      <C c="3" r="2" cs="2" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[=COUNT(UNIQUEARRAY(ds_open_orders.select(ORDER_NO)))]]></Attributes></O></C>
+      <C c="5" r="2" cs="2" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(L6)]]></Attributes></O></C>
+      <C c="7" r="2" cs="2" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(M6)]]></Attributes></O></C>
+      <C c="9" r="2" cs="2" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(N6)]]></Attributes></O></C>
+      <C c="11" r="2" cs="2" s="4"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(SUM(L6)=0, 0, SUM(M6)/SUM(L6))]]></Attributes></O></C>
+      <C c="13" r="2" cs="2" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[=ds_open_orders.sum(IS_NEGATIVE_SCHEDULED) + ds_open_orders.sum(IS_ABNORMAL_ORDER_DATE)]]></Attributes></O></C>
+
+      <!-- Row 4: 明细表头 -->
+      <C c="0" r="4" s="5"><O><![CDATA[公司]]></O></C>
+      <C c="1" r="4" s="5"><O><![CDATA[跨公司大客户组 (SFI)]]></O></C>
+      <C c="2" r="4" s="5"><O><![CDATA[销售订单号]]></O></C>
+      <C c="3" r="4" s="5"><O><![CDATA[行号]]></O></C>
+      <C c="4" r="4" s="5"><O><![CDATA[下单日期]]></O></C>
+      <C c="5" r="4" s="5"><O><![CDATA[要求交期]]></O></C>
+      <C c="6" r="4" s="5"><O><![CDATA[排产日期]]></O></C>
+      <C c="7" r="4" s="5"><O><![CDATA[排产状态]]></O></C>
+      <C c="8" r="4" s="5"><O><![CDATA[逾期标志]]></O></C>
+      <C c="9" r="4" s="5"><O><![CDATA[快运/库存]]></O></C>
+      <C c="10" r="4" s="5"><O><![CDATA[未结金额 ($)]]></O></C>
+      <C c="11" r="4" s="5"><O><![CDATA[未发件数]]></O></C>
+      <C c="12" r="4" s="5"><O><![CDATA[已完工]]></O></C>
+      <C c="13" r="4" s="5"><O><![CDATA[已排产(清洗)]]></O></C>
+      <C c="14" r="4" s="5"><O><![CDATA[款号]]></O></C>
+
+      <!-- Row 5: 数据明细行 (附逾期红底/异常黄底预警) -->
+      <C c="0" r="5" s="6">
+        <O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="1" r="5" s="6"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="CUSTOMER_GROUP_SFI"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="2" r="5" s="6"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="ORDER_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="3" r="5" s="7"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="ORDER_LINE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="4" r="5" s="6">
+        <O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="ORDER_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <HighlightList>
+          <Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight">
+            <Name><![CDATA[2066异常日期橙色预警]]></Name>
+            <Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[ds_open_orders.select(IS_ABNORMAL_ORDER_DATE) == 1]]></Formula></Condition>
+            <HighlightAction class="com.fr.report.cell.cellattr.highlight.BackgroundHighlightAction"><Background name="ColorBackground" color="-13818"/></HighlightAction>
+          </Highlight>
+        </HighlightList>
+      </C>
+      <C c="5" r="5" s="6"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="REQUEST_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="6" r="5" s="6"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="SCHED_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="7" r="5" s="6"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="SCHED_STATUS_DESC"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="8" r="5" s="6">
+        <O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="LATE_FLAG"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <HighlightList>
+          <Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight">
+            <Name><![CDATA[逾期行浅红预警]]></Name>
+            <Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ == 'yes']]></Formula></Condition>
+            <HighlightAction class="com.fr.report.cell.cellattr.highlight.BackgroundHighlightAction"><Background name="ColorBackground" color="-70173"/></HighlightAction>
+          </Highlight>
+        </HighlightList>
+      </C>
+      <C c="9" r="5" s="6"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="STK_FLAG"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="10" r="5" s="8"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="OPEN_DOLLARS"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="11" r="5" s="7"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="QTY_OPEN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="12" r="5" s="7"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="QTY_COMPLETE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="13" r="5" s="7">
+        <O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="QTY_SCHEDULED_CLEAN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <HighlightList>
+          <Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight">
+            <Name><![CDATA[负排产异常黄色预警]]></Name>
+            <Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[ds_open_orders.select(IS_NEGATIVE_SCHEDULED) == 1]]></Formula></Condition>
+            <HighlightAction class="com.fr.report.cell.cellattr.highlight.BackgroundHighlightAction"><Background name="ColorBackground" color="-2617"/></HighlightAction>
+          </Highlight>
+        </HighlightList>
+      </C>
+      <C c="14" r="5" s="6"><O t="DSColumn"><Attributes dsName="ds_open_orders" columnName="STYLE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+
+      <!-- Row 6: 合计行 -->
+      <C c="0" r="6" cs="10" s="9"><O><![CDATA[在手订单合计 (Total Backlog)]]></O></C>
+      <C c="10" r="6" s="10"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(K6)]]></Attributes></O></C>
+      <C c="11" r="6" s="11"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(L6)]]></Attributes></O></C>
+      <C c="12" r="6" s="11"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(M6)]]></Attributes></O></C>
+      <C c="13" r="6" s="11"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(N6)]]></Attributes></O></C>
+      <C c="14" r="6" s="9"><O><![CDATA[]]></O></C>
+    </CellElementList>
+    <ReportAttrSet>
+      <ReportSettings headerHeight="0" footerHeight="0">
+        <PaperSetting orientation="1"/>
+      </ReportSettings>
+    </ReportAttrSet>
+  </Report>
+
+  <ReportParameterAttr>
+    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0"/>
+    <PWTitle><![CDATA[在手订单筛选条件]]></PWTitle>
+    <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
+      <Parameters/>
+      <Layout class="com.fr.form.ui.container.WParameterLayout">
+        <WidgetName name="para"/>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[公司:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="20" y="15" width="50" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Company"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_SHORT_CN"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="75" y="15" width="135" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sfi"/><WidgetValue><O><![CDATA[大客户组:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="225" y="15" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_GroupSFI"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="CUSTOMER_GROUP_SFI" viName="CUSTOMER_GROUP_SFI"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_groupsfi]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="305" y="15" width="175" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.CheckBox">
+            <WidgetName name="p_LateOnly"/>
+            <Text><![CDATA[仅看逾期单]]></Text>
+            <WidgetValue><O t="I">0</O></WidgetValue>
+          </InnerWidget>
+          <BoundsAttr x="495" y="15" width="100" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.CheckBox">
+            <WidgetName name="p_ShowAnomaly"/>
+            <Text><![CDATA[仅看异常单(负排产/2066)]]></Text>
+            <WidgetValue><O t="I">0</O></WidgetValue>
+          </InnerWidget>
+          <BoundsAttr x="605" y="15" width="180" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton">
+            <WidgetName name="btn_search"/>
+            <Text><![CDATA[查询]]></Text>
+          </InnerWidget>
+          <BoundsAttr x="800" y="15" width="80" height="24"/>
+        </Widget>
+      </Layout>
+    </ParameterUI>
+  </ReportParameterAttr>
+
+  <StyleList>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="112" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="72" foreground="-10066330"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="1" size="104" foreground="-14855496"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="1" size="104" foreground="-15790321"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="1" size="104" foreground="-16288939"/><Background name="ColorBackground" color="-657931"/></Style>
+    <Style horizontal_alignment="0" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-15786966"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+  </StyleList>
+</WorkBook>

@@ -11,9 +11,9 @@
 
 | 角色目录 | 核心职责定位 | 交付文档清单 | 核心受众 |
 | :--- | :--- | :--- | :--- |
-| **`/01_项目经理/`** | 迁移可行性评估、缺失资产追讨、WBS排期、风险治理、端到端逆向推理与切换验收 | 1. [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md)<br>2. [02_完整业务与技术迁移推理图.md](./01_项目经理/02_完整业务与技术迁移推理图.md) | 管理层、PMO、客户IT负责人 |
-| **`/02_DBA架构师/`** | SAP HANA 迁移架构图、列存与 NSE 冷热分层设计、物理 ER 图、可执行 HANA SQLScript 与帆软宽表 SQL | 1. [01_总体迁移架构图与数仓分层设计.md](./02_DBA架构师/01_总体迁移架构图与数仓分层设计.md)<br>2. [02_完整ER图与QVW血缘表关系图.md](./02_DBA架构师/02_完整ER图与QVW血缘表关系图.md)<br>3. [03_数仓建表DDL与帆软宽表查询SQL交付包.md](./02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md) | HANA DBA、数据仓库架构师、ETL工程师 |
-| **`/03_高级程序员/`** | 帆软直连 HANA 标准模板化开发手册（`ngdbc.jar` / HANA SQL / 参数 / 公式 / 权限）、QlikView 转 HANA SQLScript 与 `hdbcli` ETL | 1. [01_帆软标准模板化开发手册.md](./03_高级程序员/01_帆软标准模板化开发手册.md)<br>2. [02_QlikView脚本转SQL与ETL落地开发指南.md](./03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md) | 帆软报表开发工程师、后端/ETL开发 |
+| **`/01_项目经理/`** | 迁移可行性评估、剩余待补清单、WBS排期、风险治理、端到端逆向推理与切换验收 | 1. [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md)<br>2. [02_完整业务与技术迁移推理图.md](./01_项目经理/02_完整业务与技术迁移推理图.md) | 管理层、PMO、客户IT负责人 |
+| **`/02_DBA架构师/`** | 直连 `MANWAHCRM` 14 表架构、列存与 NSE 分层、物理 ER 图、可执行 HANA SQLScript 与帆软宽表 SQL | 1. [01_总体迁移架构图与数仓分层设计.md](./02_DBA架构师/01_总体迁移架构图与数仓分层设计.md)<br>2. [02_完整ER图与QVW血缘表关系图.md](./02_DBA架构师/02_完整ER图与QVW血缘表关系图.md)<br>3. [03_数仓建表DDL与帆软宽表查询SQL交付包.md](./02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md) | HANA DBA、数据仓库架构师、ETL工程师 |
+| **`/03_高级程序员/`** | 帆软直连 HANA 标准开发手册、**完整 6 套 `.cpt` 模板 + 空白 HANA 连接配置**、QlikView 转 HANA SQLScript 与编排指南 | 1. [01_帆软标准模板化开发手册.md](./03_高级程序员/01_帆软标准模板化开发手册.md)<br>2. [02_QlikView脚本转SQL与ETL落地开发指南.md](./03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md)<br>3. [帆软CPT报表工程包（6套CPT + 空白HANA配置）](./03_高级程序员/帆软CPT报表工程包/README_CPT部署与HANA连接填入指南.md) | 帆软报表开发工程师、Java后端/ETL开发 |
 | **`/04_数据分析师/`** | SMI/FFI 双公司家具制造业务手册、全量指标口径字典、全量字段映射表、真实数据黄金对账基准与 HANA UAT 脚本 | 1. [01_家具制造业务手册与指标口径说明书.md](./04_数据分析师/01_家具制造业务手册与指标口径说明书.md)<br>2. [02_全量字段映射字典与黄金对账验收手册.md](./04_数据分析师/02_全量字段映射字典与黄金对账验收手册.md) | 业务分析师、财务对账、QA验收团队 |
 
 ---
@@ -35,8 +35,8 @@
    - `OpenOrders.csv` 中 `OrderCode` 存在大小写混用（`'QS'` 815 行 vs `'qs'` 584 行，合计 1,399 行恰好对应 `STKOO='Stk'`），以及 16 组 `(OrderNo, OrderLineNo)` 按不同排产日期拆成多行。
    - `FFI_OpenOrders.csv` 存在 20 行 **`QtyScheduled < 0`** 异常（疑似 ERP 公式 `QtyOpen - QtyComplete` 超产所致）。
    - 源 CSV 存在列名拼写不一致：`COnfigList`（大写 O）、`CustDiscAmt`（缩写）、`CommisionAmt`（少一个 s）。
-6. **待补齐缺失资产清单（需立即从服务器 `10.1.1.56` 提取）**：  
-   当前仓库包含 FFI 全量示例及核心脚本，但仍缺少 SMI 历史发票 CSV、SMI `Customers.csv`/`SalesReps.csv`、手工 Excel 维表（`FiscalCalendar.xls`、`SalesManagers.xls`、`SalesManagers_SalesReps.xls`）、`FFI_InvoiceDetail2023.csv`、以及 `Southern Motion v3.qvw` 的最终加载脚本与权限配置表。详见 [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md) 第三章。
+6. **最新进展：14 张核心 ERP 源表已由 Java 后端在 SAP HANA `MANWAHCRM` 建表就绪**：  
+   `MANWAHCRM` 已包含 `BOLCODES`、`CUSTOMERS`、`SALESREPS`、`STYLES`、`INVOICEHEADER`、`INVOICEDETAIL`、`OPENORDERS`、`FFI_CATEGORY`、`FFI_CUSTOMER`、`FFI_INVOICEDETAIL`、`FFI_INVOICEHEADER`、`FFI_OPENORDERS`、`FFI_SALESREP`、`FFI_STYLE` 全部 14 张物理表，整体资产完备度已提升至 **~85%**。剩余仅需补齐 4 项非 ERP 资产：`Southern Motion v3.qvw` 前端公式导出、3 张手工 Excel 配置表（一次性导入后由 `06_MasterData_Entry.cpt` 填报接管）、`Authorization`/`TABACCESS` 权限源表，以及核验 2023 FFI 明细与 2008–2018 历史 QVD 是否已入库。详见 [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md) 第三章。
 
 ---
 
@@ -44,9 +44,9 @@
 
 ```mermaid
 flowchart LR
-    A[1. 项目经理<br/>立项评估 & 追齐10.1.1.56缺失文件] --> B[2. HANA DBA架构师<br/>执行COLUMN TABLE DDL & NSE分区 & 发布6张ADS宽表]
-    B --> C[3. 数据分析师<br/>运行HANA UAT对账SQL & 锁定黄金基准数据]
-    C --> D[4. 高级程序员<br/>配置ngdbc.jar & 复制HANA宽表SQL开发4+1张帆软报表]
+    A[1. Java 后端已就绪<br/>MANWAHCRM 14张贴源表] --> B[2. HANA DBA架构师<br/>建 ODS.V_SRC_* 适配视图 & DW/ADS DDL]
+    B --> C[3. 数据分析师<br/>运行 UAT-00~05 对账SQL & 锁定黄金基准]
+    C --> D[4. 高级程序员<br/>导入6套CPT模板 & 填入空白HANA连接串]
     D --> E[5. 联合并行期<br/>与QlikView双轨核对30天 -> 正式割接下线]
 ```
 

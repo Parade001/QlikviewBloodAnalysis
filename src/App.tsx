@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Check,
   Copy,
+  FileCode2,
   FileText,
   Layers,
   Map as MapIcon,
@@ -16,8 +17,9 @@ import { filterDeliverables } from './utils/docSearch';
 import { MarkdownViewer } from './components/MarkdownViewer';
 import { AuditWorkbench } from './components/AuditWorkbench';
 import { SchemaMapGallery } from './components/SchemaMapGallery';
+import { CptPackageCenter } from './components/CptPackageCenter';
 
-type WorkspaceMode = 'docs' | 'audit' | 'maps';
+type WorkspaceMode = 'docs' | 'cpt' | 'audit' | 'maps';
 
 export function App() {
   const [mode, setMode] = useState<WorkspaceMode>('docs');
@@ -71,15 +73,15 @@ export function App() {
           QlikView 平替至 SAP HANA + 帆软
         </div>
 
-        {/* Workspace Switcher */}
-        <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+        {/* Workspace Switcher (2x2 clean grid) */}
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
           <button
             type="button"
             onClick={() => {
               setMode('docs');
               setMobileNavOpen(false);
             }}
-            className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
               mode === 'docs'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -91,10 +93,25 @@ export function App() {
           <button
             type="button"
             onClick={() => {
+              setMode('cpt');
+              setMobileNavOpen(false);
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              mode === 'cpt'
+                ? 'bg-white text-blue-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <FileCode2 className="h-3.5 w-3.5 shrink-0" />
+            CPT 报表包
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setMode('audit');
               setMobileNavOpen(false);
             }}
-            className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
               mode === 'audit'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -109,7 +126,7 @@ export function App() {
               setMode('maps');
               setMobileNavOpen(false);
             }}
-            className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
               mode === 'maps'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -234,7 +251,7 @@ export function App() {
 
       {/* Quiet Footer */}
       <div className="border-t border-slate-200 px-4 py-2.5 text-[11px] text-slate-500">
-        数据快照：2026-08-29 · 4角色 / 10份交付文档
+        MANWAHCRM 14表 · 11份文档 · 6套CPT
       </div>
     </div>
   );
@@ -287,9 +304,11 @@ export function App() {
               <span className="font-semibold text-slate-900 whitespace-nowrap">
                 {mode === 'docs'
                   ? activeMeta.roleLabel
-                  : mode === 'audit'
-                    ? '数据分析师 · 黄金对账基准'
-                    : '原始 QlikView 物理血缘图谱'}
+                  : mode === 'cpt'
+                    ? '03 高级程序员 · 帆软 CPT 工程包'
+                    : mode === 'audit'
+                      ? '数据分析师 · 黄金对账基准'
+                      : '原始 QlikView 物理血缘图谱'}
               </span>
               {mode === 'docs' && (
                 <>
@@ -302,6 +321,15 @@ export function App() {
 
           {/* Zone 2: Clean Single-Line Quick Nav Links */}
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
+            <button
+              type="button"
+              onClick={() => setMode('cpt')}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                mode === 'cpt' ? 'text-blue-700 font-semibold' : ''
+              }`}
+            >
+              CPT报表包
+            </button>
             <button
               type="button"
               onClick={() => handleSelectDoc('dba-03')}
@@ -318,15 +346,10 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => handleSelectDoc('dev-01')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              帆软开发手册
-            </button>
-            <button
-              type="button"
               onClick={() => setMode('audit')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                mode === 'audit' ? 'text-blue-700 font-semibold' : ''
+              }`}
             >
               黄金对账台
             </button>
@@ -347,13 +370,21 @@ export function App() {
                 )}
                 {copiedFullDoc ? '已复制全文' : '复制当前文档'}
               </button>
+            ) : mode === 'cpt' ? (
+              <button
+                type="button"
+                onClick={() => handleSelectDoc('dev-03')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              >
+                打开部署指南
+              </button>
             ) : (
               <button
                 type="button"
-                onClick={() => handleSelectDoc('dba-03')}
+                onClick={() => setMode('cpt')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               >
-                前往宽表 SQL 包
+                查看 CPT 报表包
               </button>
             )}
           </div>
@@ -368,6 +399,7 @@ export function App() {
               onNavigateDoc={handleSelectDoc}
             />
           )}
+          {mode === 'cpt' && <CptPackageCenter onOpenDeliverable={handleSelectDoc} />}
           {mode === 'audit' && <AuditWorkbench onOpenDeliverable={handleSelectDoc} />}
           {mode === 'maps' && <SchemaMapGallery />}
         </main>

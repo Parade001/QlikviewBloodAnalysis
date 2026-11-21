@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkBook xmlVersion="20170720" releaseVersion="10.0.0">
+  <TableDataMap>
+    <TableData name="ds_dict_company" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN
+FROM DW.DIM_COMPANY
+ORDER BY COMPANY_CODE]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_fiscal_year" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT FISCAL_YEAR
+FROM DW.DIM_CALENDAR
+WHERE FISCAL_YEAR BETWEEN 2018 AND YEAR(CURRENT_DATE) + 1
+ORDER BY FISCAL_YEAR DESC]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_manager" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT SM.SALES_MANAGER_ID, SM.SALES_MANAGER_NAME
+FROM DW.DIM_CUSTOMER C
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+LEFT OUTER JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = C.SALES_REP_KEY
+LEFT OUTER JOIN DW.DIM_SALES_MANAGER SM ON SM.SALES_MANAGER_ID = SR.SALES_MANAGER_ID
+WHERE SM.SALES_MANAGER_ID IS NOT NULL
+  ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+ORDER BY SM.SALES_MANAGER_NAME]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_groupsfi" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT C.CUSTOMER_GROUP_SFI
+FROM DW.DIM_CUSTOMER C
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE 1 = 1
+  ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
+    </TableData>
+
+    <TableData name="ds_fiscal_yoy" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_FiscalYear"/><O t="I">2026</O></Parameter>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Manager"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_GroupSFI"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[WITH BASE AS (
+    SELECT
+        F.COMPANY_CODE,
+        F.FISCAL_YEAR,
+        F.FISCAL_QUARTER,
+        F.FISCAL_PERIOD,
+        F.SALES_MANAGER_NAME,
+        F.CUSTOMER_GROUP_SFI,
+        F.PRODUCT_TYPE_NAME,
+        SUM(F.QTY_SHIPPED)      AS QTY_SHIPPED,
+        SUM(F.NET_SALE_AMT)     AS NET_SALE_AMT,
+        SUM(F.TOTAL_COST)       AS TOTAL_COST,
+        SUM(F.GROSS_MARGIN_AMT) AS GROSS_MARGIN_AMT
+    FROM ADS.V_FR_FISCAL_SALES_SUMMARY F
+    INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+        ON U.CUSTOMER_KEY = F.CUSTOMER_KEY
+       AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+    WHERE F.FISCAL_YEAR IN (TO_INT('${replace(p_FiscalYear, "'", "")}'), TO_INT('${replace(p_FiscalYear, "'", "")}') - 1)
+      ${if(len(p_Company) == 0, "", " AND F.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+      ${if(len(p_Manager) == 0, "", " AND F.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
+      ${if(len(p_GroupSFI) == 0, "", " AND F.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+    GROUP BY
+        F.COMPANY_CODE, F.FISCAL_YEAR, F.FISCAL_QUARTER, F.FISCAL_PERIOD,
+        F.SALES_MANAGER_NAME, F.CUSTOMER_GROUP_SFI, F.PRODUCT_TYPE_NAME
+)
+SELECT
+    COMPANY_CODE,
+    FISCAL_QUARTER,
+    FISCAL_PERIOD,
+    SALES_MANAGER_NAME,
+    CUSTOMER_GROUP_SFI,
+    PRODUCT_TYPE_NAME,
+    SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')     THEN QTY_SHIPPED      ELSE 0 END) AS CY_QTY,
+    SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')     THEN NET_SALE_AMT     ELSE 0 END) AS CY_NET_SALES,
+    SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')     THEN GROSS_MARGIN_AMT ELSE 0 END) AS CY_GROSS_MARGIN,
+    SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}') - 1 THEN QTY_SHIPPED      ELSE 0 END) AS PY_QTY,
+    SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}') - 1 THEN NET_SALE_AMT     ELSE 0 END) AS PY_NET_SALES,
+    SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}') - 1 THEN GROSS_MARGIN_AMT ELSE 0 END) AS PY_GROSS_MARGIN
+FROM BASE
+GROUP BY COMPANY_CODE, FISCAL_QUARTER, FISCAL_PERIOD, SALES_MANAGER_NAME, CUSTOMER_GROUP_SFI, PRODUCT_TYPE_NAME
+ORDER BY COMPANY_CODE, FISCAL_QUARTER, FISCAL_PERIOD]]></Query>
+    </TableData>
+  </TableDataMap>
+
+  <Report class="com.fr.report.worksheet.WorkSheet" name="sheet1">
+    <ReportPageAttr>
+      <HR F="0" T="2"/>
+      <FR/>
+      <HC/>
+      <FC/>
+    </ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="723900">
+      <RowHeight index="0" height="1295400"/>
+      <RowHeight index="1" height="457200"/>
+      <RowHeight index="2" height="990600"/>
+      <RowHeight index="3" height="838200"/>
+      <RowHeight index="4" height="914400"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="3429000">
+      <ColumnWidth index="0" width="2286000"/>
+      <ColumnWidth index="1" width="2667000"/>
+      <ColumnWidth index="2" width="2476500"/>
+      <ColumnWidth index="3" width="3810000"/>
+      <ColumnWidth index="4" width="3810000"/>
+      <ColumnWidth index="5" width="3429000"/>
+      <ColumnWidth index="6" width="2857500"/>
+      <ColumnWidth index="7" width="3810000"/>
+      <ColumnWidth index="8" width="3810000"/>
+      <ColumnWidth index="9" width="2857500"/>
+      <ColumnWidth index="10" width="2857500"/>
+    </ColumnWidth>
+    <CellElementList>
+      <C c="0" r="0" cs="11" s="0">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[="SMI & FFI 财年销售同比分析 (M2: FISCALSALES — FY" + $p_FiscalYear + " vs FY" + ($p_FiscalYear - 1) + ")"]]></Attributes></O>
+      </C>
+
+      <C c="0" r="2" s="1"><O><![CDATA[公司]]></O></C>
+      <C c="1" r="2" s="1"><O><![CDATA[财季]]></O></C>
+      <C c="2" r="2" s="1"><O><![CDATA[财月]]></O></C>
+      <C c="3" r="2" s="1"><O><![CDATA[本财年净销 (CY)]]></O></C>
+      <C c="4" r="2" s="1"><O><![CDATA[上财年净销 (PY)]]></O></C>
+      <C c="5" r="2" s="1"><O><![CDATA[同比差额 (YoY $)]]></O></C>
+      <C c="6" r="2" s="1"><O><![CDATA[同比增长率 (YoY %)]]></O></C>
+      <C c="7" r="2" s="1"><O><![CDATA[本财年毛利 (CY)]]></O></C>
+      <C c="8" r="2" s="1"><O><![CDATA[上财年毛利 (PY)]]></O></C>
+      <C c="9" r="2" s="1"><O><![CDATA[本财年毛利率]]></O></C>
+      <C c="10" r="2" s="1"><O><![CDATA[上财年毛利率]]></O></C>
+
+      <C c="0" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="1" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="2" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
+        <Expand dir="0"/>
+      </C>
+      <C c="3" r="3" s="3">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="CY_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+      <C c="4" r="3" s="3">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="PY_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+      <C c="5" r="3" s="3">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=D4 - E4]]></Attributes></O>
+      </C>
+      <C c="6" r="3" s="4">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E4=0, 0, (D4 - E4)/E4)]]></Attributes></O>
+      </C>
+      <C c="7" r="3" s="3">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="CY_GROSS_MARGIN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+      <C c="8" r="3" s="3">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="PY_GROSS_MARGIN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
+      </C>
+      <C c="9" r="3" s="4">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D4=0, 0, H4/D4)]]></Attributes></O>
+      </C>
+      <C c="10" r="3" s="4">
+        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E4=0, 0, I4/E4)]]></Attributes></O>
+      </C>
+
+      <C c="0" r="4" cs="3" s="5"><O><![CDATA[全财年合计 (YTD Total)]]></O></C>
+      <C c="3" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(D4)]]></Attributes></O></C>
+      <C c="4" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(E4)]]></Attributes></O></C>
+      <C c="5" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=D5 - E5]]></Attributes></O></C>
+      <C c="6" r="4" s="7"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E5=0, 0, (D5 - E5)/E5)]]></Attributes></O></C>
+      <C c="7" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(H4)]]></Attributes></O></C>
+      <C c="8" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(I4)]]></Attributes></O></C>
+      <C c="9" r="4" s="7"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D5=0, 0, H5/D5)]]></Attributes></O></C>
+      <C c="10" r="4" s="7"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E5=0, 0, I5/E5)]]></Attributes></O></C>
+    </CellElementList>
+    <ReportAttrSet>
+      <ReportSettings headerHeight="0" footerHeight="0">
+        <PaperSetting orientation="1"/>
+      </ReportSettings>
+    </ReportAttrSet>
+  </Report>
+
+  <ReportParameterAttr>
+    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0"/>
+    <PWTitle><![CDATA[财年同比查询条件]]></PWTitle>
+    <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
+      <Parameters/>
+      <Layout class="com.fr.form.ui.container.WParameterLayout">
+        <WidgetName name="para"/>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_fy"/><WidgetValue><O><![CDATA[目标财年:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="20" y="15" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboBox">
+            <WidgetName name="p_FiscalYear"/>
+            <Editable>false</Editable>
+            <WidgetValue><O t="I">2026</O></WidgetValue>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="FISCAL_YEAR" viName="FISCAL_YEAR"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_fiscal_year]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+          </InnerWidget>
+          <BoundsAttr x="100" y="15" width="110" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[公司:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="225" y="15" width="50" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Company"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_SHORT_CN"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="280" y="15" width="140" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_mgr"/><WidgetValue><O><![CDATA[销售经理:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="435" y="15" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Manager"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="SALES_MANAGER_ID" viName="SALES_MANAGER_NAME"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_manager]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="515" y="15" width="150" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sfi"/><WidgetValue><O><![CDATA[大客户组(SFI):]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="680" y="15" width="95" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_GroupSFI"/>
+            <Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="CUSTOMER_GROUP_SFI" viName="CUSTOMER_GROUP_SFI"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_groupsfi]]></Name></TableData></TableDataDictAttr>
+            </Dictionary>
+            <RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="780" y="15" width="160" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton">
+            <WidgetName name="btn_search"/>
+            <Text><![CDATA[查询]]></Text>
+          </InnerWidget>
+          <BoundsAttr x="955" y="15" width="80" height="24"/>
+        </Widget>
+      </Layout>
+    </ParameterUI>
+  </ReportParameterAttr>
+
+  <StyleList>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="112" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="0" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-15786966"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-16288939"/><Background name="ColorBackground" color="-986896"/></Style>
+  </StyleList>
+</WorkBook>

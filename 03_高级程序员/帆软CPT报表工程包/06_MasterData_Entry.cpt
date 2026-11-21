@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WorkBook xmlVersion="20170720" releaseVersion="10.0.0">
+  <TableDataMap>
+    <!-- 仅限管理员访问: 替代遗留本地 FiscalCalendar.xls / SalesManagers.xls / SalesManagers_SalesReps.xls -->
+    <TableData name="ds_fiscal_calendar" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_Year"/><O t="I">2026</O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    TO_VARCHAR(FULL_DATE, 'YYYY-MM-DD') AS CALENDAR_DATE,
+    FISCAL_YEAR,
+    FISCAL_QUARTER,
+    FISCAL_PERIOD
+FROM DW.DIM_CALENDAR
+WHERE CALENDAR_YEAR = TO_INT('${replace(p_Year, "'", "")}')
+ORDER BY FULL_DATE]]></Query>
+    </TableData>
+
+    <TableData name="ds_sales_managers" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT SALES_MANAGER_ID, SALES_MANAGER_NAME
+FROM DW.DIM_SALES_MANAGER
+ORDER BY SALES_MANAGER_ID]]></Query>
+    </TableData>
+
+    <TableData name="ds_rep_manager_map" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT COMPANY_CODE, SALES_REP_CODE, SALES_REP_NAME, SALES_MANAGER_ID
+FROM DW.DIM_SALES_REP
+ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
+    </TableData>
+  </TableDataMap>
+
+  <!-- Sheet 1: 财年日历维护 (提交后触发 CALL DW.SP_BUILD_DIM_CALENDAR()) -->
+  <Report class="com.fr.report.worksheet.WorkSheet" name="FiscalCalendarEntry">
+    <ReportPageAttr><HR F="0" T="2"/><FR/><HC/><FC/></ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="723900">
+      <RowHeight index="0" height="1219200"/>
+      <RowHeight index="1" height="457200"/>
+      <RowHeight index="2" height="914400"/>
+      <RowHeight index="3" height="838200"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="3810000"/>
+    <CellElementList>
+      <C c="0" r="0" cs="4" s="0">
+        <O><![CDATA[财年日历配置维护 (替代原 FiscalCalendar.xls — 写入 ODS.EXCEL_FISCAL_CALENDAR)]]></O>
+      </C>
+      <C c="0" r="2" s="1"><O><![CDATA[自然日期 (YYYY-MM-DD)]]></O></C>
+      <C c="1" r="2" s="1"><O><![CDATA[财年 (FISCAL_YEAR)]]></O></C>
+      <C c="2" r="2" s="1"><O><![CDATA[财季 (Q1-Q4)]]></O></C>
+      <C c="3" r="2" s="1"><O><![CDATA[财月/会计期 (1-12)]]></O></C>
+
+      <C c="0" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="CALENDAR_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget>
+        <Expand dir="0"/>
+      </C>
+      <C c="1" r="3" s="3">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_YEAR"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Widget class="com.fr.form.ui.NumberEditor"><WidgetAttr/></Widget>
+      </C>
+      <C c="2" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/></Widget>
+      </C>
+      <C c="3" r="3" s="3">
+        <O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Widget class="com.fr.form.ui.NumberEditor"><WidgetAttr/></Widget>
+      </C>
+    </CellElementList>
+    <ReportWriteAttr>
+      <SubmitVisitor class="com.fr.report.write.BuiltInSQLSubmiter">
+        <Name><![CDATA[写入财年日历配置表]]></Name>
+        <Attributes dsName="DS_SM_FFI_HANA_WRITE"/>
+        <DMLConfig class="com.fr.write.config.IntelliDMLConfig">
+          <Table schema="ODS" name="EXCEL_FISCAL_CALENDAR"/>
+          <ColumnConfig name="CALENDAR_DATE" isKey="true" skipUnmodified="false"><ColumnRow column="0" row="3"/></ColumnConfig>
+          <ColumnConfig name="FISCAL_YEAR" isKey="false" skipUnmodified="false"><ColumnRow column="1" row="3"/></ColumnConfig>
+          <ColumnConfig name="FISCAL_QUARTER" isKey="false" skipUnmodified="false"><ColumnRow column="2" row="3"/></ColumnConfig>
+          <ColumnConfig name="FISCAL_PERIOD" isKey="false" skipUnmodified="false"><ColumnRow column="3" row="3"/></ColumnConfig>
+        </DMLConfig>
+      </SubmitVisitor>
+    </ReportWriteAttr>
+    <ReportAttrSet><ReportSettings headerHeight="0" footerHeight="0"><PaperSetting orientation="0"/></ReportSettings></ReportAttrSet>
+  </Report>
+
+  <!-- Sheet 2: 销售经理与业务员汇报线维护 (替代 SalesManagers.xls & SalesManagers_SalesReps.xls) -->
+  <Report class="com.fr.report.worksheet.WorkSheet" name="SalesManagerEntry">
+    <ReportPageAttr><HR F="0" T="2"/><FR/><HC/><FC/></ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="723900">
+      <RowHeight index="0" height="1219200"/>
+      <RowHeight index="1" height="457200"/>
+      <RowHeight index="2" height="914400"/>
+      <RowHeight index="3" height="838200"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="4191000"/>
+    <CellElementList>
+      <C c="0" r="0" cs="4" s="0">
+        <O><![CDATA[销售经理及业务员汇报线维护 (替代 SalesManagers*.xls — 同步至 DW.DIM_SALES_MANAGER / REP)]]></O>
+      </C>
+      <C c="0" r="2" s="1"><O><![CDATA[公司代码 (SMI/FFI)]]></O></C>
+      <C c="1" r="2" s="1"><O><![CDATA[业务员代码 (MANWAHCRM 来源)]]></O></C>
+      <C c="2" r="2" s="1"><O><![CDATA[业务员姓名]]></O></C>
+      <C c="3" r="2" s="1"><O><![CDATA[所属销售经理 ID]]></O></C>
+
+      <C c="0" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget>
+        <Expand dir="0"/>
+      </C>
+      <C c="1" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_REP_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget>
+      </C>
+      <C c="2" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+      </C>
+      <C c="3" r="3" s="2">
+        <O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_MANAGER_ID"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O>
+        <Widget class="com.fr.form.ui.ComboBox">
+          <WidgetAttr/><Editable>false</Editable>
+          <Dictionary class="com.fr.data.impl.TableDataDictionary">
+            <FormulaDictAttr kiName="SALES_MANAGER_ID" viName="SALES_MANAGER_NAME"/>
+            <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_sales_managers]]></Name></TableData></TableDataDictAttr>
+          </Dictionary>
+        </Widget>
+      </C>
+    </CellElementList>
+    <ReportWriteAttr>
+      <SubmitVisitor class="com.fr.report.write.BuiltInSQLSubmiter">
+        <Name><![CDATA[写入业务员归属经理映射表]]></Name>
+        <Attributes dsName="DS_SM_FFI_HANA_WRITE"/>
+        <DMLConfig class="com.fr.write.config.IntelliDMLConfig">
+          <Table schema="ODS" name="EXCEL_SALES_MANAGERS_REPS"/>
+          <ColumnConfig name="COMPANY_CODE" isKey="true" skipUnmodified="false"><ColumnRow column="0" row="3"/></ColumnConfig>
+          <ColumnConfig name="SALES_REP_CODE" isKey="true" skipUnmodified="false"><ColumnRow column="1" row="3"/></ColumnConfig>
+          <ColumnConfig name="SALES_MANAGER_ID" isKey="false" skipUnmodified="false"><ColumnRow column="3" row="3"/></ColumnConfig>
+        </DMLConfig>
+      </SubmitVisitor>
+    </ReportWriteAttr>
+    <ReportAttrSet><ReportSettings headerHeight="0" footerHeight="0"><PaperSetting orientation="0"/></ReportSettings></ReportAttrSet>
+  </Report>
+
+  <ReportParameterAttr>
+    <Attributes showWindow="true" delayPlaying="false" windowPosition="1" align="0"/>
+    <PWTitle><![CDATA[主数据年份筛选]]></PWTitle>
+    <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
+      <Parameters/>
+      <Layout class="com.fr.form.ui.container.WParameterLayout">
+        <WidgetName name="para"/>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_yr"/><WidgetValue><O><![CDATA[维护自然年:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="20" y="15" width="80" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.NumberEditor">
+            <WidgetName name="p_Year"/><WidgetValue><O t="I">2026</O></WidgetValue>
+          </InnerWidget>
+          <BoundsAttr x="105" y="15" width="100" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton"><WidgetName name="btn_load"/><Text><![CDATA[加载数据]]></Text></InnerWidget>
+          <BoundsAttr x="220" y="15" width="85" height="24"/>
+        </Widget>
+      </Layout>
+    </ParameterUI>
+  </ReportParameterAttr>
+
+  <StyleList>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="104" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="0" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-15786966"/></Style>
+    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="76" foreground="-15790321"/></Style>
+    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
+  </StyleList>
+</WorkBook>

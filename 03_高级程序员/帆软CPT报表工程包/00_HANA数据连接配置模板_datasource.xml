@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  =============================================================================
+  FineReport (帆软) SAP HANA 数据连接配置模板 (datasource.xml 片段)
+  =============================================================================
+  部署说明:
+    1. 将 SAP 官方 JDBC 驱动 ngdbc.jar 放入: webroot/WEB-INF/lib/ngdbc.jar 并重启帆软服务。
+    2. 在帆软设计器 -> 服务器 -> 定义数据连接 -> 新建 JDBC 连接，
+       或将下方两个 <Connection> 节点合并至 webroot/WEB-INF/resources/datasource.xml。
+    3. 安全提示: 以下 url / user / password 均已按要求留空 ("")，
+       请由运维/DBA 在目标环境填入真实 SAP HANA 主机、端口、租户库与凭据，严禁提交明文密码至代码库。
+       标准 JDBC URL 参考格式:
+       jdbc:sap://<HANA_HOST>:<PORT>/?databaseName=<TENANT_DB>&currentSchema=ADS&reconnect=true&encrypt=true
+  =============================================================================
+-->
+<DatasourceManager xmlVersion="20170720" releaseVersion="10.0.0">
+  <ConnectionMap>
+    <!-- 1. 只读分析主连接: 供 01~05 号分析/检索报表使用 (指向 ADS 宽表视图) -->
+    <Connection class="com.fr.data.impl.JDBCDatabaseConnection">
+      <Name><![CDATA[DS_SM_FFI_HANA]]></Name>
+      <DatabaseAttr/>
+      <JDBCDatabaseAttr
+        url=""
+        driver="com.sap.db.jdbc.Driver"
+        user=""
+        password=""
+        encryptPassword="true">
+        <DBCPAttr
+          initialSize="2"
+          maxActive="30"
+          maxIdle="10"
+          minIdle="2"
+          maxWait="10000"
+          validationQuery="SELECT 1 FROM DUMMY"
+          testOnBorrow="true"
+          testWhileIdle="true"
+          defaultReadOnly="true"/>
+      </JDBCDatabaseAttr>
+    </Connection>
+
+    <!-- 2. 填报写入专用连接: 仅限 06_MasterData_Entry.cpt 维护财年日历与销售经理主数据 -->
+    <Connection class="com.fr.data.impl.JDBCDatabaseConnection">
+      <Name><![CDATA[DS_SM_FFI_HANA_WRITE]]></Name>
+      <DatabaseAttr/>
+      <JDBCDatabaseAttr
+        url=""
+        driver="com.sap.db.jdbc.Driver"
+        user=""
+        password=""
+        encryptPassword="true">
+        <DBCPAttr
+          initialSize="1"
+          maxActive="10"
+          maxIdle="5"
+          minIdle="1"
+          maxWait="10000"
+          validationQuery="SELECT 1 FROM DUMMY"
+          testOnBorrow="true"
+          testWhileIdle="true"
+          defaultReadOnly="false"/>
+      </JDBCDatabaseAttr>
+    </Connection>
+  </ConnectionMap>
+</DatasourceManager>
