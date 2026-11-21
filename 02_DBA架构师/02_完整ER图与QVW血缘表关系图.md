@@ -181,36 +181,36 @@ erDiagram
 ```mermaid
 flowchart LR
     subgraph L1["1. 原始文件源 (ERP CSV & Excel)"]
-        F_SMI_INV["SMI InvoiceHeader/Detail 2018-2025<br/>(+2008-2017历史QVD)"]
-        F_FFI_INV["FFI_InvoiceHeader/Detail 2019-2026<br/>(+2014-2018历史QVD)<br/>[注:仓库缺Detail2023]"]
-        F_OO_SMI["OpenOrders.csv (SMI, 13,325行)"]
-        F_OO_FFI["FFI_OpenOrders.csv (FFI, 9,066行)"]
-        F_CUST["Customers.csv (待补) + FFI_Customer.csv (3,901行)"]
-        F_REP["SalesReps / SalesManagers*.xls (待补) + FFI_SalesRep (68行)"]
-        F_PROD["FFI_Style.csv (29,661行/689重复) + FFI_Category (105行)"]
+        F_SMI_INV["SMI InvoiceHeader/Detail 2018-2025<br/>(+2008-2017 历史QVD)"]
+        F_FFI_INV["FFI_InvoiceHeader/Detail 2019-2026<br/>(+2014-2018 历史QVD)<br/>[注: 仓库缺 Detail2023]"]
+        F_OO_SMI["OpenOrders.csv<br/>(SMI, 13,325 行)"]
+        F_OO_FFI["FFI_OpenOrders.csv<br/>(FFI, 9,066 行)"]
+        F_CUST["Customers.csv (待补)<br/>+ FFI_Customer.csv (3,901 行)"]
+        F_REP["SalesReps / SalesManagers*.xls (待补)<br/>+ FFI_SalesRep (68 行)"]
+        F_PROD["FFI_Style.csv (29,661 行 / 689 重复)<br/>+ FFI_Category (105 行)"]
         F_CAL["FiscalCalendar.xls (待补)"]
     end
 
-    subgraph L2["2. 原 QlikView ETL 脚本 (已审计)"]
-        Q_INV_S["/factsInvoices (1570行)"]
-        Q_INV_F["/factsInvoices_FFI (1018行)"]
-        Q_OO["/factOpenOrders/LoadScript.txt"]
-        Q_CUST["/dimCustomer/LoadScript.txt"]
-        Q_REP["/dimSalesReps/LoadScript.txt"]
-        Q_CAL["/dimCalendar/LoadScript.txt"]
+    subgraph L2["2. 原 QlikView ETL 脚本"]
+        Q_INV_S["/factsInvoices<br/>(1,570 行)"]
+        Q_INV_F["/factsInvoices_FFI<br/>(1,018 行)"]
+        Q_OO["/factOpenOrders<br/>LoadScript.txt"]
+        Q_CUST["/dimCustomer<br/>LoadScript.txt"]
+        Q_REP["/dimSalesReps<br/>LoadScript.txt"]
+        Q_CAL["/dimCalendar<br/>LoadScript.txt"]
     end
 
     subgraph L3["3. SAP HANA 核心列存表 (COLUMN TABLE)"]
-        DW_HDR["DW.FACT_INVOICE_HEADER<br/>(RANGE分区 + 冷数据NSE)"]
-        DW_DTL["DW.FACT_INVOICE_DETAIL<br/>(RANGE分区 + 冷数据NSE)"]
+        DW_HDR["DW.FACT_INVOICE_HEADER<br/>(RANGE 分区 + 冷数据 NSE)"]
+        DW_DTL["DW.FACT_INVOICE_DETAIL<br/>(RANGE 分区 + 冷数据 NSE)"]
         DW_OO["DW.FACT_OPEN_ORDERS<br/>(每日全刷列存表)"]
-        DW_CUST["DW.DIM_CUSTOMER<br/>(2跳统一 CUSTOMER_GROUP_SFI)"]
+        DW_CUST["DW.DIM_CUSTOMER<br/>(2 跳统一 CUSTOMER_GROUP_SFI)"]
         DW_REP["DW.DIM_SALES_REP<br/>DW.DIM_SALES_MANAGER"]
         DW_PROD["DW.DIM_PRODUCT (已去重)<br/>DW.BRIDGE_PRODUCT_STYLE_GROUP<br/>DW.DIM_PRODUCT_TYPE / COVER_TYPE"]
         DW_CAL["DW.DIM_CALENDAR<br/>(SERIES_GENERATE_DATE)"]
     end
 
-    subgraph L4["4. 帆软宽表服务层 (ADS SQL View / HANA CV)"]
+    subgraph L4["4. 帆软宽表服务层 (ADS SQL View)"]
         VW1["ADS.V_FR_SALES_LINE_DETAIL"]
         VW2["ADS.V_FR_SALES_INVOICE_HEADER"]
         VW3["ADS.V_FR_FISCAL_SALES_SUMMARY"]
@@ -225,10 +225,10 @@ flowchart LR
     F_REP --> Q_REP
     F_CAL --> Q_CAL
 
-    Q_INV_S & Q_INV_F -.SQLScript重构拆表.-> DW_HDR & DW_DTL
-    Q_OO -.SQLScript清洗.-> DW_OO
-    Q_CUST -.SQLScript重构.-> DW_CUST
-    Q_REP -.SQLScript重构.-> DW_REP
+    Q_INV_S & Q_INV_F -.SQLScript 重构拆表.-> DW_HDR & DW_DTL
+    Q_OO -.SQLScript 清洗.-> DW_OO
+    Q_CUST -.SQLScript 重构.-> DW_CUST
+    Q_REP -.SQLScript 重构.-> DW_REP
     F_PROD -.去重建模.-> DW_PROD
     Q_CAL -.SERIES_GENERATE_DATE.-> DW_CAL
 

@@ -2,7 +2,7 @@
 
 > **角色视角**：DBA / SAP HANA 数据仓库架构师  
 > **目标数据库**：**SAP HANA 2.0 SPS05+ / SAP HANA Cloud**（原生 SAP HANA SQLScript 语法，可在 SAP HANA Studio / Database Explorer / `hdbsql` 中直接执行）  
-> **交付目标**：一套脚本完成 **Schema 初始化 -> ODS 列存建表 -> DW 核心维度/分区事实表 DDL（含 NSE 冷热分层）-> SQLScript 清洗存储过程 -> 6 张帆软“傻瓜式投喂”宽表视图（`ADS.V_FR_*`）**。
+> **交付目标**：一套脚本完成 **Schema 初始化 -> ODS 列存建表 -> DW 核心维度/分区事实表 DDL（含 NSE 冷热分层）-> SQLScript 清洗存储过程 -> 6 张帆软“开箱即用”标准宽表视图（`ADS.V_FR_*`）**。
 
 ---
 
@@ -1116,7 +1116,7 @@ END;
 
 ---
 
-## 第五部分：6 张 SAP HANA 帆软“傻瓜式投喂”宽表视图（`ADS.V_FR_*`）
+## 第五部分：6 张 SAP HANA 帆软“开箱即用”标准宽表视图（`ADS.V_FR_*`）
 
 > **SAP HANA 性能黑科技**：以下视图全部采用 **`LEFT OUTER MANY TO ONE JOIN`**！当帆软报表仅选取部分维度字段时，HANA 优化器自动剪枝（Join Pruning）不扫描多余维表，百万级明细聚合响应 `< 100ms`！
 

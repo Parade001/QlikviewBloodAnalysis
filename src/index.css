@@ -162,3 +162,27 @@
 .doc-markdown tbody tr:hover {
   background-color: #f8fafc;
 }
+
+/* Isolate Mermaid SVGs from .doc-markdown prose font-size/margin rules to prevent foreignObject clipping */
+.mermaid-canvas svg {
+  max-width: none !important;
+  display: block;
+}
+
+.mermaid-canvas svg p {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  color: #0f172a;
+}
+
+.mermaid-canvas svg .edgeLabel p {
+  font-size: 12px !important;
+  line-height: 1.25 !important;
+}
+
+.mermaid-canvas svg foreignObject {
+  overflow: visible !important;
+}
+
