@@ -1,0 +1,82 @@
+﻿///$tab Main
+SET ThousandSep=',';
+SET DecimalSep='.';
+SET MoneyThousandSep=',';
+SET MoneyDecimalSep='.';
+SET MoneyFormat='$#,##0.00;($#,##0.00)';
+SET TimeFormat='h:mm:ss TT';
+SET DateFormat='M/D/YYYY';
+SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT';
+SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+
+//SalesReps:
+//LOAD	SalesManager_ID, 
+//		SalesRepCode, 
+//		F3 as SalesRep_Name
+//FROM
+//[..\Data\SalesManagers_SalesReps.xls]
+//(biff, embedded labels, table is [List$]);
+//
+//STORE SalesReps INTO [..\QVD\dimSalesReps.qvd];
+//
+//DROP Table SalesReps;
+//
+//SalesManagers:
+//LOAD SalesManager_ID, 
+//     SalesManager_Name
+//FROM
+//[..\Data\SalesManagers.xls]
+//(biff, embedded labels, table is [List$]);
+//
+//STORE SalesManagers INTO [..\QVD\dimSalesManagers.qvd];
+//
+//DROP Table SalesManagers;
+
+SalesReps:
+LOAD CompanyCode & '-' & SalesRepCode AS SalesRepKey,
+	 *;
+LOAD text(SalesRepCode) AS SalesRepCode, 
+     SalesRepName as SalesRep_Name,
+     'SMI' AS CompanyCode
+FROM
+[..\Data\SalesReps.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+//Concatenate(SalesReps)
+//LOAD * Inline [SalesRepCode, SalesRep_Name
+//	042-10, Matt Cini
+//];
+
+Concatenate(SalesReps)
+LOAD CompanyCode & '-' & SalesRepCode AS SalesRepKey,
+	 *;
+LOAD text(SalesRepCode) AS SalesRepCode, 
+     SalesRepName as SalesRep_Name,
+     'FFI' AS CompanyCode
+FROM
+[..\Data\FFI_SalesRep.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+
+Outer Join(SalesReps)
+LOAD SalesManager_ID, 
+     //text(SalesRepCode) AS SalesRepCode,
+     CompanyCode & '-' & text(SalesRepCode) AS SalesRepKey
+FROM
+[..\Data\SalesManagers_SalesReps.xls]
+(biff, embedded labels, table is [List$]);
+
+STORE SalesReps INTO [..\QVD\dimSalesReps.qvd];
+
+SalesManagers:
+LOAD SalesManager_ID, 
+     SalesManager_Name
+     //CompanyCode
+FROM
+[..\Data\SalesManagers.xls]
+(biff, embedded labels, table is [List$]);
+
+STORE SalesManagers INTO [..\QVD\dimSalesManagers.qvd];
+
+

@@ -1,0 +1,125 @@
+﻿///$tab Main
+SET ThousandSep=',';
+SET DecimalSep='.';
+SET MoneyThousandSep=',';
+SET MoneyDecimalSep='.';
+SET MoneyFormat='$#,##0.00;($#,##0.00)';
+SET TimeFormat='h:mm:ss TT';
+SET DateFormat='M/D/YYYY';
+SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT';
+SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+
+Let ReloadStartTime = Now();
+///$tab Open Orders SMI
+
+//LOAD	CompanyCode & '-' & OrderNo & '-' & OrderLineNo AS OrderKey,
+//		*;
+OpenOrdersSMI:
+LOAD	'SMI' AS CompanyCode,
+		text(CustomerCode) AS CustomerCode, 
+		ShipCityOO AS ShipCity, 
+		ShipStateOO AS ShipState, 
+		RequestDateOO AS RequestDate, 
+		OrderDateOO AS OrderDate, 
+		Num(Floor(OrderDateOO)) AS DateKey,
+		OrderNoOO AS OrderNo,
+		OrderLineNoOO AS OrderLineNo, 
+		text(CustPoOO) AS CustomerPO,
+		OrderLineTag1OO AS OrderLineTag1,
+		OrderLineTag2OO AS OrderLineTag2, 
+		SoldOrderOO AS SoldOrder,
+		text(StyleOO) AS Style, 
+		text(ConfigListOO) AS ConfigList,
+		text(CoversOnlyOO) AS Covers, 
+		PowerOO AS Power,
+		PowerPlusOO AS PowerPlus,
+		PowerMemoryOO AS PowerMemory,
+		Power220VOO AS Power220V, 
+		SwivelOO AS Swivel,
+		DuckCommanderOO AS DuckCommander,
+		iReclinerOO AS iRecliner,
+		SocoziOO AS Socozi,
+		LumbarOO AS Lumbar, 
+		WirelessPowerOO AS WirelessPower,
+		NextLevelOO AS NextLevel,
+		WirelessChargeOO AS WirelessCharge, 
+		OpenDollarsOO AS OpenDollars, 
+		QtyOpenOO AS QtyOpen, 
+		QtyCompleteOO AS QtyComplete, 
+		QtyScheduledOO AS QtyScheduled, 
+		SchedDateOO AS SchedDate, 
+		SchedStatusOO AS SchedStatus, 
+		LateOO AS Late, 
+		STKOO AS STK,
+		CoverTypeIdOO AS CoverTypeId,
+		TEXT(UPPER(OrderCode)) AS OrderCode
+FROM
+[..\Data\OpenOrders.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE OpenOrdersSMI INTO [..\QVD\factsOpenOrders.qvd];
+
+//DROP Table OpenOrders;
+
+
+///$tab Open Orders FFI
+OpenOrdersFFI:
+LOAD 'FFI' AS CompanyCode,
+	 text(CustomerCode) AS CustomerCode,  
+	 ShipCity, 
+     ShipState, 
+     RequestDate, 
+     OrderDate,
+	 Num(Floor(OrderDate)) AS DateKey, 
+     OrderNo, 
+     OrderLineNo, 
+     text(CustomerPO) AS CustomerPO, 
+     OrderLineTag1, 
+     OrderLineTag2,
+     text(Style) AS StyleFusionFull, 
+     text(SubField(Style, ' ', 1)) AS Style,
+	 Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers, 
+     //Power, 
+     //PowerPlus, 
+     //PowerMemory, 
+     //Power220V, 
+     //Swivel, 
+     //DuckCommander, 
+     //iRecliner, 
+     //Socozi, 
+     //Lumbar, 
+     //WirelessPower, 
+     OpenDollars, 
+     QtyOpen, 
+     QtyComplete, 
+     QtyScheduled, 
+     SchedDate, 
+     //SchedStatus, 
+     //Late, 
+     //STK, 
+     'CF-FAB' AS CoverTypeId
+FROM
+[..\Data\FFI_OpenOrders.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE OpenOrdersFFI INTO [..\QVD\factsOpenOrders_FFI.qvd];
+
+//DROP Table OpenOrders;
+
+///$tab Open Orders
+OpenOrders_ALL:
+LOAD 	'S' AS Temp,
+		*
+Resident OpenOrdersSMI;
+
+Concatenate(OpenOrders_ALL)
+LOAD 	'F' AS Temp,
+		*
+Resident OpenOrdersFFI;
+
+DROP Tables OpenOrdersSMI, OpenOrdersFFI;
+///$tab End
+LET ReloadEndTime = Now();
+LET ReloadTimeTaken = Interval(ReloadEndTime - ReloadStartTime,'h:mm:ss');

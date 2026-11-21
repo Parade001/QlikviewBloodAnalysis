@@ -1,0 +1,1569 @@
+﻿///$tab Main
+SET ThousandSep=',';
+SET DecimalSep='.';
+SET MoneyThousandSep=',';
+SET MoneyDecimalSep='.';
+SET MoneyFormat='$#,##0.00;($#,##0.00)';
+SET TimeFormat='h:mm:ss TT';
+SET DateFormat='M/D/YYYY';
+SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT';
+SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+
+Let ReloadStartTime = Now();
+///$tab 2008
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo,
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2008.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2,
+//		'no' AS SoldOrder,  
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//      	CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//      	DuckCommander,
+//      	iRecliner,
+//		'no' as Socozi,
+//		Lumbar, 
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2008.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2008.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2009
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2009.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2,
+//		'no' AS SoldOrder,  
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//      	CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//     	DuckCommander,
+//     	iRecliner,
+//		'no' as Socozi,
+//		Lumbar,  
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2009.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2009.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2010
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2010.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		'no' AS SoldOrder, 
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//      	CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//      	DuckCommander,
+//      	iRecliner,
+//		'no' as Socozi,
+//		Lumbar, 
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2010.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2010.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2011
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2011.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		'no' AS SoldOrder, 
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//		CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		'no' as Socozi,
+//		Lumbar,  
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2011.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2011.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2012
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo,
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2012.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2,
+//		'no' AS SoldOrder,  
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//		CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		'no' as Socozi,
+//		Lumbar, 
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2012.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2012.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2013
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo,
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2013.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2,
+//		'no' AS SoldOrder,  
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//		CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		'no' as Socozi,
+//		Lumbar, 
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2013.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2013.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2014
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo,
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2014.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2,
+//		'no' AS SoldOrder,  
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//		CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		'no' as Socozi,
+//		Lumbar, 
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2014.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2014.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2015
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo,
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+ //FROM
+//[..\Data\InvoiceHeader2015.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		'no' AS SoldOrder, 
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//		CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		'no' as Socozi,
+//		Lumbar, 
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2015.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2015.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2016
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2016.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2,
+//		'no' AS SoldOrder,  
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//		CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2016.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2016.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2017
+//factsInvoices:
+//LOAD	'SMI' AS CompanyCode, 
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+////		FiscalPeriod, 
+////		FiscalYear, 
+////		FiscalQtr, 
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		InvoiceCustomerPO AS CustomerPO, 
+//		text(CustomerCode) AS CustomerCode, 
+////		CustomerName, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		ShipZipcode, 
+//		ShipCountry, 
+////		SalesRepCode, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+////		[Load(LD-01)], 
+////		[Frt$], 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\InvoiceHeader2017.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	Document AS InvoiceNo, 
+//		DocumentLineNo AS InvoiceLineNo, 
+//		InvoiceLineOrderNo AS OrderNo, 
+//		InvoiceLineOrderLine AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2,
+//		'no' AS SoldOrder, 
+//		//StyleGroup, 
+//		Style, 
+//		ConfigList,
+//		Covers,
+//		CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		'no' AS WirelessPower,
+//		'no' AS NextLevel,
+//		'no' AS WirelessCharge,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt, 
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		0.00 AS SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\InvoiceDetail2017.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2017.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2018
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2018.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		'no' AS SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		'no' AS NextLevel,
+		'no' AS WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2018.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2018.qvd];
+
+DROP Table factsInvoices;
+///$tab 2019
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2019.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		'no' AS SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		NextLevel,
+		'no' AS WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2019.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2019.qvd];
+
+DROP Table factsInvoices;
+///$tab 2020
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2020.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		NextLevel,
+		WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2020.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2020.qvd];
+
+DROP Table factsInvoices;
+///$tab 2021
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2021.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		NextLevel,
+		WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2021.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2021.qvd];
+
+DROP Table factsInvoices;
+///$tab 2022
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2022.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		NextLevel,
+		WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2022.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2022.qvd];
+
+DROP Table factsInvoices;
+///$tab 2023
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2023.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		NextLevel,
+		WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2023.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2023.qvd];
+
+DROP Table factsInvoices;
+///$tab 2024
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2024.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		NextLevel,
+		WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2024.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2024.qvd];
+
+DROP Table factsInvoices;
+///$tab 2025
+factsInvoices:
+LOAD	'SMI' AS CompanyCode, 
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+//		FiscalPeriod, 
+//		FiscalYear, 
+//		FiscalQtr, 
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		InvoiceCustomerPO AS CustomerPO, 
+		text(CustomerCode) AS CustomerCode, 
+//		CustomerName, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		ShipZipcode, 
+		ShipCountry, 
+//		SalesRepCode, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+//		[Load(LD-01)], 
+//		[Frt$], 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod,
+		OrderCode
+FROM
+[..\Data\InvoiceHeader2025.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	Document AS InvoiceNo, 
+		DocumentLineNo AS InvoiceLineNo, 
+		InvoiceLineOrderNo AS OrderNo, 
+		InvoiceLineOrderLine AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2,
+		SoldOrder, 
+		//StyleGroup, 
+		Style, 
+		ConfigList,
+		Covers,
+		CoverTypeId, 
+		Power,
+		PowerPlus,
+		PowerMemory,
+		Power220V, 
+		Swivel,
+		DuckCommander,
+		iRecliner,
+		Socozi,
+		Lumbar,  
+		WirelessPower,
+		NextLevel,
+		WirelessCharge,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt, 
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost,
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\InvoiceDetail2025.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2025.qvd];
+
+DROP Table factsInvoices;
+///$tab factsInvoices
+factsInvoices:
+LOAD CompanyCode, 
+	 InvoiceNo, 
+     OrderNo, 
+     InvoiceDate, 
+     DateKey,
+     OrderDate, 
+     RequestDate, 
+     text(CustomerPO) AS CustomerPO, 
+     CustomerCode, 
+     ShipName, 
+     ShipCity, 
+     ShipState, 
+     ShipZipcode, 
+     ShipCountry, 
+     InvHdrProductSales, 
+     InvHdrGrossSales, 
+     InvHdrNetSales, 
+     InvHdrCustDiscountAmt, 
+     InvHdrOrderDiscountAmt, 
+     MaterialSurCharge, 
+     FuelSurCharge, 
+     Other, 
+     Tax, 
+     ShipMethod,
+     TEXT(UPPER(OrderCode)) AS OrderCode, 
+     InvoiceLineNo, 
+     OrderLineNo, 
+	 OrderLineTag1,
+	 OrderLineTag2,
+	 SoldOrder, 
+	 //StyleGroup, 
+	 text(Style) AS Style, 
+	 text(ConfigList) AS ConfigList,
+	 text(Covers) AS Covers,
+	 CoverTypeId, 
+	 Power,
+	 PowerPlus,
+	 PowerMemory,
+	 Power220V, 
+	 Swivel,
+	 DuckCommander,
+	 iRecliner,
+	 Socozi,
+	 Lumbar,  
+	 WirelessPower,
+	 NextLevel,
+	 WirelessCharge,
+     UnitPrice, 
+     QtyShipped, 
+     GrossSales, 
+     CustDiscountAmt, 
+     NetSales, 
+     OrderDiscountAmt, 
+     NetSaleAmt, 
+     MaterialCost, 
+     LaborCost, 
+     OtherCost,
+     SGACost, 
+     TotalCost, 
+     CommisionAmt
+FROM
+[..\QVD\InvoiceDetails\factsInvoices*.qvd]
+(qvd);
+
+STORE factsInvoices INTO [..\QVD\factsInvoices.qvd];
+
+DROP Table factsInvoices;
+
+LET ReloadEndTime = Now();
+LET ReloadTimeTaken = Interval(ReloadEndTime - ReloadStartTime,'h:mm:ss');

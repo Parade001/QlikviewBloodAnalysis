@@ -1,0 +1,122 @@
+﻿///$tab Main
+SET ThousandSep=',';
+SET DecimalSep='.';
+SET MoneyThousandSep=',';
+SET MoneyDecimalSep='.';
+SET MoneyFormat='$#,##0.00;($#,##0.00)';
+SET TimeFormat='h:mm:ss TT';
+SET DateFormat='M/D/YYYY';
+SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT';
+SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+
+// Load SMI customers to temp table
+CustomersTemp:
+LOAD 	CompanyCode & '-' & CustomerCode AS CustomerKey,
+		CompanyCode & '-' & SalesRepCode AS SalesRepKey,
+		*;
+LOAD	text(CustomerCode) AS CustomerCode, 
+		CustomerName,
+		CustomerName & ' (' & CustomerCode & ')' AS CustomerNameNumber, 
+		text(SalesRepCode) AS SalesRepCode, 
+		'SMI' AS CompanyCode,
+		SM,
+		text(SACustomerCode) AS SACustomerCode
+FROM
+[..\Data\Customers.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+// Create map to get SACustomerCode for FFI customers
+Map_SACustomer:
+Mapping LOAD CustomerCode,
+			 SACustomerCode
+Resident CustomersTemp
+Where SACustomerCode<>'';	
+
+// Create map to get SACustomerCode Name
+Map_CustomerGroup:
+Mapping LOAD SACustomerCode,
+			 CustomerNameNumber
+Resident CustomersTemp
+Where SACustomerCode = CustomerCode;			 
+
+//
+//  Load FFI customers to temp table
+Concatenate(CustomersTemp)
+LOAD 	CompanyCode & '-' & CustomerCode AS CustomerKey,
+		CompanyCode & '-' & SalesRepCode AS SalesRepKey,
+		*;
+LOAD	text(CustomerCode) AS CustomerCode, 
+		CustomerName,
+		CustomerName & ' (' & CustomerCode & ')' AS CustomerNameNumber, 
+		text(SalesRepCode) AS SalesRepCode,
+		text(CustomerGroup) AS CustomerGroup,
+		text(SACustomerCode) AS SOMOCustomerCode,
+		text(ApplyMap('Map_SACustomer', text(SACustomerCode), '')) AS SACustomerCode,
+		'FFI' AS CompanyCode
+FROM
+[..\Data\FFI_Customer.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+(txt, codepage is 1252, embedded labels, delimiter is ',', no quotes);
+
+///$tab dimCustomers
+
+
+dimCustomers:
+LOAD 	ApplyMap('Map_CustomerGroup', SACustomerCode, CustomerName) AS CustomerGroupSFI,
+		*
+		Resident CustomersTemp;
+		
+DROP TABLE CustomersTemp;
+
+STORE dimCustomers INTO [..\QVD\dimCustomers.qvd];
+///$tab Saved
+//SET ThousandSep=',';
+//SET DecimalSep='.';
+//SET MoneyThousandSep=',';
+//SET MoneyDecimalSep='.';
+//SET MoneyFormat='$#,##0.00;($#,##0.00)';
+//SET TimeFormat='h:mm:ss TT';
+//SET DateFormat='M/D/YYYY';
+//SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT';
+//SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+//SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+//
+//dimCustomers:
+//LOAD 	CompanyCode & '-' & CustomerCode AS CustomerKey,
+//		CompanyCode & '-' & SalesRepCode AS SalesRepKey,
+//		*;
+//LOAD	text(CustomerCode) AS CustomerCode, 
+//		CustomerName,
+//		CustomerName & ' (' & CustomerCode & ')' AS CustomerNameNumber, 
+//		text(SalesRepCode) AS SalesRepCode, 
+//		'SMI' AS CompanyCode,
+//		SM,
+//		text(SACustomerCode) AS SACustomerCode
+//FROM
+//[..\Data\Customers.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+////STORE dimCustomers INTO [..\QVD\dimCustomers.qvd];
+////
+////
+////dimCustomers:
+//Concatenate(dimCustomers)
+//LOAD 	CompanyCode & '-' & CustomerCode AS CustomerKey,
+//		CompanyCode & '-' & SalesRepCode AS SalesRepKey,
+//		*;
+//LOAD	text(CustomerCode) AS CustomerCode, 
+//		CustomerName,
+//		CustomerName & ' (' & CustomerCode & ')' AS CustomerNameNumber, 
+//		text(SalesRepCode) AS SalesRepCode,
+//		text(CustomerGroup) AS CustomerGroup,
+//		text(SACustomerCode) AS SACustomerCode,
+//		'FFI' AS CompanyCode
+//FROM
+//[..\Data\FFI_Customer.csv]
+////(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//(txt, codepage is 1252, embedded labels, delimiter is ',', no quotes);
+//
+//STORE dimCustomers INTO [..\QVD\dimCustomers.qvd];
+//
+////DROP Table dimCustomers;

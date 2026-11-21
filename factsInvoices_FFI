@@ -1,0 +1,1017 @@
+﻿///$tab Main
+SET ThousandSep=',';
+SET DecimalSep='.';
+SET MoneyThousandSep=',';
+SET MoneyDecimalSep='.';
+SET MoneyFormat='$#,##0.00;($#,##0.00)';
+SET TimeFormat='h:mm:ss TT';
+SET DateFormat='M/D/YYYY';
+SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT';
+SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+
+Let ReloadStartTime = Now();
+///$tab 2014
+//factsInvoices:
+//LOAD	'FFI' AS CompanyCode,
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		text(InvoiceCustomerPO) AS CustomerPO, 
+//		text(InvoiceCustomerCode) AS CustomerCode, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		text(ShipZip) AS ShipZipcode, 
+//		ShipCountry, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\FFI_InvoiceHeader2014.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	InvoiceNo AS InvoiceNo, 
+//		InvoiceLineNo AS InvoiceLineNo, 
+//		OrderNo AS OrderNo, 
+//		OrderLineNo AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		text(Style) AS StyleFusionFull, 
+//     	text(SubField(Style, ' ', 1)) AS Style,
+//     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+//	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+//		'CF-FAB' AS CoverTypeId, 
+////		Power,
+////		PowerPlus,
+////		PowerMemory,
+////		Power220V, 
+////		Swivel,
+////		DuckCommander,
+////		iRecliner,
+////		Socozi,
+////		Lumbar,  
+////		WirelessPower,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscAmt AS CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt,
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\FFI_InvoiceDetail2014.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2014.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2015
+//factsInvoices:
+//LOAD	'FFI' AS CompanyCode,
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		text(InvoiceCustomerPO) AS CustomerPO, 
+//		text(InvoiceCustomerCode) AS CustomerCode, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		text(ShipZip) AS ShipZipcode, 
+//		ShipCountry, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\FFI_InvoiceHeader2015.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	InvoiceNo AS InvoiceNo, 
+//		InvoiceLineNo AS InvoiceLineNo, 
+//		OrderNo AS OrderNo, 
+//		OrderLineNo AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		text(Style) AS StyleFusionFull, 
+//     	text(SubField(Style, ' ', 1)) AS Style,
+//     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+//	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+//		'CF-FAB' AS CoverTypeId, 
+////		Power,
+////		PowerPlus,
+////		PowerMemory,
+////		Power220V, 
+////		Swivel,
+////		DuckCommander,
+////		iRecliner,
+////		Socozi,
+////		Lumbar,  
+////		WirelessPower,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscAmt AS CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt,
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\FFI_InvoiceDetail2015.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2015.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2016
+//factsInvoices:
+//LOAD	'FFI' AS CompanyCode,
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		text(InvoiceCustomerPO) AS CustomerPO, 
+//		text(InvoiceCustomerCode) AS CustomerCode, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		text(ShipZip) AS ShipZipcode, 
+//		ShipCountry, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\FFI_InvoiceHeader2016.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	InvoiceNo AS InvoiceNo, 
+//		InvoiceLineNo AS InvoiceLineNo, 
+//		OrderNo AS OrderNo, 
+//		OrderLineNo AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		text(Style) AS StyleFusionFull, 
+//     	text(SubField(Style, ' ', 1)) AS Style,
+//     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+//	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+//		'CF-FAB' AS CoverTypeId, 
+////		Power,
+////		PowerPlus,
+////		PowerMemory,
+////		Power220V, 
+////		Swivel,
+////		DuckCommander,
+////		iRecliner,
+////		Socozi,
+////		Lumbar,  
+////		WirelessPower,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscAmt AS CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt,
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\FFI_InvoiceDetail2016.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2016.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2017
+//factsInvoices:
+//LOAD	'FFI' AS CompanyCode,
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		text(InvoiceCustomerPO) AS CustomerPO, 
+//		text(InvoiceCustomerCode) AS CustomerCode, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		text(ShipZip) AS ShipZipcode, 
+//		ShipCountry, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\FFI_InvoiceHeader2017.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	InvoiceNo AS InvoiceNo, 
+//		InvoiceLineNo AS InvoiceLineNo, 
+//		OrderNo AS OrderNo, 
+//		OrderLineNo AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		text(Style) AS StyleFusionFull, 
+//     	text(SubField(Style, ' ', 1)) AS Style,
+//     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+//	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+//		'CF-FAB' AS CoverTypeId, 
+////		Power,
+////		PowerPlus,
+////		PowerMemory,
+////		Power220V, 
+////		Swivel,
+////		DuckCommander,
+////		iRecliner,
+////		Socozi,
+////		Lumbar,  
+////		WirelessPower,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscAmt AS CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt,
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\FFI_InvoiceDetail2017.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2017.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2018
+//factsInvoices:
+//LOAD	'FFI' AS CompanyCode,
+//		Document AS InvoiceNo, 
+//		InvoiceDate, 
+//		Num(Floor(InvoiceDate)) AS DateKey,
+//		InvoiceOrderNo AS OrderNo, 
+//		InvoiceOrderDate AS OrderDate, 
+//		InvoiceRequestDate AS RequestDate, 
+//		text(InvoiceCustomerPO) AS CustomerPO, 
+//		text(InvoiceCustomerCode) AS CustomerCode, 
+//		ShipName, 
+//		ShipCity, 
+//		ShipState, 
+//		text(ShipZip) AS ShipZipcode, 
+//		ShipCountry, 
+//		InvHdrProductSales, 
+//		InvHdrGrossSales, 
+//		InvHdrNetSales, 
+//		InvHdrCustDiscountAmt, 
+//		InvHdrOrderDiscountAmt, 
+//		MaterialSurCharge, 
+//		FuelSurCharge, 
+//		Other, 
+//		Tax, 
+//		ShipMethod
+//FROM
+//[..\Data\FFI_InvoiceHeader2018.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//Outer Join(factsInvoices)
+//LOAD	InvoiceNo AS InvoiceNo, 
+//		InvoiceLineNo AS InvoiceLineNo, 
+//		OrderNo AS OrderNo, 
+//		OrderLineNo AS OrderLineNo, 
+//		OrderLineTag1,
+//		OrderLineTag2, 
+//		text(Style) AS StyleFusionFull, 
+//     	text(SubField(Style, ' ', 1)) AS Style,
+//     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+//	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+//		'CF-FAB' AS CoverTypeId, 
+////		Power,
+////		PowerPlus,
+////		PowerMemory,
+////		Power220V, 
+////		Swivel,
+////		DuckCommander,
+////		iRecliner,
+////		Socozi,
+////		Lumbar,  
+////		WirelessPower,
+//		UnitPrice, 
+//		QtyShipped, 
+//		GrossSales, 
+//		CustDiscAmt AS CustDiscountAmt, 
+//		NetSales, 
+//		OrderDiscountAmt, 
+//		NetSaleAmt,
+//		MaterialCost, 
+//		LaborCost, 
+//		OtherCost,
+//		SGACost, 
+//		TotalCost, 
+//		CommisionAmt
+//FROM
+//[..\Data\FFI_InvoiceDetail2018.csv]
+//(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+//
+//STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2018.qvd];
+//
+//DROP Table factsInvoices;
+///$tab 2019
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2019.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2019.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2019.qvd];
+
+DROP Table factsInvoices;
+///$tab 2020
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2020.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2020.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2020.qvd];
+
+DROP Table factsInvoices;
+///$tab 2021
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2021.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2021.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2021.qvd];
+
+DROP Table factsInvoices;
+///$tab 2022
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2022.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2022.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2022.qvd];
+
+DROP Table factsInvoices;
+///$tab 2023
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2023.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2023.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2023.qvd];
+
+DROP Table factsInvoices;
+///$tab 2024
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2024.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2024.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2024.qvd];
+
+DROP Table factsInvoices;
+///$tab 2025
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2025.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2025.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2025.qvd];
+
+DROP Table factsInvoices;
+///$tab 2026
+factsInvoices:
+LOAD	'FFI' AS CompanyCode,
+		Document AS InvoiceNo, 
+		InvoiceDate, 
+		Num(Floor(InvoiceDate)) AS DateKey,
+		InvoiceOrderNo AS OrderNo, 
+		InvoiceOrderDate AS OrderDate, 
+		InvoiceRequestDate AS RequestDate, 
+		text(InvoiceCustomerPO) AS CustomerPO, 
+		text(InvoiceCustomerCode) AS CustomerCode, 
+		ShipName, 
+		ShipCity, 
+		ShipState, 
+		text(ShipZip) AS ShipZipcode, 
+		ShipCountry, 
+		InvHdrProductSales, 
+		InvHdrGrossSales, 
+		InvHdrNetSales, 
+		InvHdrCustDiscountAmt, 
+		InvHdrOrderDiscountAmt, 
+		MaterialSurCharge, 
+		FuelSurCharge, 
+		Other, 
+		Tax, 
+		ShipMethod
+FROM
+[..\Data\FFI_InvoiceHeader2026.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+Outer Join(factsInvoices)
+LOAD	InvoiceNo AS InvoiceNo, 
+		InvoiceLineNo AS InvoiceLineNo, 
+		OrderNo AS OrderNo, 
+		OrderLineNo AS OrderLineNo, 
+		OrderLineTag1,
+		OrderLineTag2, 
+		text(Style) AS StyleFusionFull, 
+     	text(SubField(Style, ' ', 1)) AS Style,
+     	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+		'CF-FAB' AS CoverTypeId, 
+//		Power,
+//		PowerPlus,
+//		PowerMemory,
+//		Power220V, 
+//		Swivel,
+//		DuckCommander,
+//		iRecliner,
+//		Socozi,
+//		Lumbar,  
+//		WirelessPower,
+		UnitPrice, 
+		QtyShipped, 
+		GrossSales, 
+		CustDiscAmt AS CustDiscountAmt, 
+		NetSales, 
+		OrderDiscountAmt, 
+		NetSaleAmt,
+		MaterialCost, 
+		LaborCost, 
+		OtherCost,
+		SGACost, 
+		TotalCost, 
+		CommisionAmt
+FROM
+[..\Data\FFI_InvoiceDetail2026.csv]
+(txt, codepage is 1252, embedded labels, delimiter is ',', msq);
+
+STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2026.qvd];
+
+DROP Table factsInvoices;
+///$tab factsInvoices
+factsInvoices:
+LOAD CompanyCode,
+	 InvoiceNo, 
+     OrderNo, 
+     InvoiceDate, 
+     DateKey,
+     OrderDate, 
+     RequestDate, 
+     CustomerPO, 
+     CustomerCode, 
+     ShipName, 
+     ShipCity, 
+     ShipState, 
+     ShipZipcode, 
+     ShipCountry, 
+     InvHdrProductSales, 
+     InvHdrGrossSales, 
+     InvHdrNetSales, 
+     InvHdrCustDiscountAmt, 
+     InvHdrOrderDiscountAmt, 
+     MaterialSurCharge, 
+     FuelSurCharge, 
+     Other, 
+     Tax, 
+     ShipMethod, 
+     InvoiceLineNo, 
+     OrderLineNo, 
+	 OrderLineTag1,
+	 OrderLineTag2,
+	 StyleFusionFull, 
+	 Style, 
+	 ConfigList,
+	 Covers,
+	 CoverTypeId, 
+//	 Power,
+//	 PowerPlus,
+//	 PowerMemory,
+//	 Power220V, 
+//	 Swivel,
+//	 DuckCommander,
+//	 iRecliner,
+//	 Socozi,
+//	 Lumbar,  
+//	 WirelessPower, 
+     UnitPrice, 
+     QtyShipped, 
+     GrossSales, 
+     CustDiscountAmt, 
+     NetSales, 
+     OrderDiscountAmt, 
+     NetSaleAmt, 
+     MaterialCost, 
+     LaborCost, 
+     OtherCost,
+     SGACost, 
+     TotalCost, 
+     CommisionAmt
+FROM
+[..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+(qvd);
+
+STORE factsInvoices INTO [..\QVD\factsInvoices_FFI.qvd];
+
+DROP Table factsInvoices;
+
+LET ReloadEndTime = Now();
+LET ReloadTimeTaken = Interval(ReloadEndTime - ReloadStartTime,'h:mm:ss');

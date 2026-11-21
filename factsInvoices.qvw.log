@@ -1,0 +1,1248 @@
+﻿2026-11-20 03:00:05      Execution started.
+2026-11-20 03:00:05      QVB Version                   12.20.20500+2018-03-26 13:04:08+bd4e308
+2026-11-20 03:00:05      CPU Target                    x64
+2026-11-20 03:00:05      Operating System              Windows Server 2012 Datacenter  (64 bit edition)
+2026-11-20 03:00:05      Wow64 mode                    Not using Wow64
+2026-11-20 03:00:05      Language                      0409 English (United States) English
+2026-11-20 03:00:05      Country                       1 United States United States
+2026-11-20 03:00:05      MDAC Version                  6.2.9200.16384
+2026-11-20 03:00:05      MDAC Full Install Version     6.2.9200.16384
+2026-11-20 03:00:05      PreferredCompression          2
+2026-11-20 03:00:05      EnableParallelReload          1
+2026-11-20 03:00:05      ParallelizeQvdLoads           1
+2026-11-20 03:00:05      AutoSaveAfterReload           0
+2026-11-20 03:00:05      BackupBeforeReload            0
+2026-11-20 03:00:05      EnableFlushLog                0
+2026-11-20 03:00:05      SaveInfoWhenSavingFile        0
+2026-11-20 03:00:05      UserLogfileCharset            65001
+2026-11-20 03:00:05      OdbcLoginTimeout              -1
+2026-11-20 03:00:05      OdbcConnectionTimeout         -1
+2026-11-20 03:00:05      LongestPossibleLine           1048576
+2026-11-20 03:00:05      MaxCoreMask                   -1
+2026-11-20 03:00:05      ScriptWantsDbWrite            false
+2026-11-20 03:00:05      ScriptWantsExe                false
+2026-11-20 03:00:05      LogFile CodePage Used:        65001
+2026-11-20 03:00:05      UseMemoryFillPattern          1
+2026-11-20 03:00:05      ScriptMode                    Legacy (gives greater system access) (aka qv11 mode)
+2026-11-20 03:00:05      SequentialThreadCount         13
+2026-11-20 03:00:05      NumberOfCores (effective)     3
+2026-11-20 03:00:05      ReloadCodebase                Bnf
+2026-11-20 03:00:05      Reload Executed By            SOMOAPP\qvadmin
+2026-11-20 03:00:05      Process Executing             QVB
+2026-11-20 03:00:05      Process ID                    4500
+2026-11-20 03:00:05 0002 SET ThousandSep=','
+2026-11-20 03:00:05 0003 SET DecimalSep='.'
+2026-11-20 03:00:05 0004 SET MoneyThousandSep=','
+2026-11-20 03:00:05 0005 SET MoneyDecimalSep='.'
+2026-11-20 03:00:05 0006 SET MoneyFormat='$#,##0.00;($#,##0.00)'
+2026-11-20 03:00:05 0007 SET TimeFormat='h:mm:ss TT'
+2026-11-20 03:00:05 0008 SET DateFormat='M/D/YYYY'
+2026-11-20 03:00:05 0009 SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT'
+2026-11-20 03:00:05 0010 SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec'
+2026-11-20 03:00:05 0011 SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun'
+2026-11-20 03:00:05 0013 Let ReloadStartTime = Now()
+2026-11-20 03:00:05 0835 factsInvoices:
+2026-11-20 03:00:05 0836 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:05 0837 		Document AS InvoiceNo, 
+2026-11-20 03:00:05 0838 		InvoiceDate, 
+2026-11-20 03:00:05 0839 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:05 0840 
+2026-11-20 03:00:05 0841 
+2026-11-20 03:00:05 0842 
+2026-11-20 03:00:05 0843 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:05 0844 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:05 0845 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:05 0846 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:05 0847 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:05 0848 
+2026-11-20 03:00:05 0849 		ShipName, 
+2026-11-20 03:00:05 0850 		ShipCity, 
+2026-11-20 03:00:05 0851 		ShipState, 
+2026-11-20 03:00:05 0852 		ShipZipcode, 
+2026-11-20 03:00:05 0853 		ShipCountry, 
+2026-11-20 03:00:05 0854 
+2026-11-20 03:00:05 0855 		InvHdrProductSales, 
+2026-11-20 03:00:05 0856 		InvHdrGrossSales, 
+2026-11-20 03:00:05 0857 		InvHdrNetSales, 
+2026-11-20 03:00:05 0858 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:05 0859 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:05 0860 		MaterialSurCharge, 
+2026-11-20 03:00:05 0861 
+2026-11-20 03:00:05 0862 
+2026-11-20 03:00:05 0863 		FuelSurCharge, 
+2026-11-20 03:00:05 0864 		Other, 
+2026-11-20 03:00:05 0865 		Tax, 
+2026-11-20 03:00:05 0866 		ShipMethod,
+2026-11-20 03:00:05 0867 		OrderCode
+2026-11-20 03:00:05 0868 FROM
+2026-11-20 03:00:05 0869 [..\Data\InvoiceHeader2018.csv]
+2026-11-20 03:00:05 0870 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:07      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:07      103,564 lines fetched
+2026-11-20 03:00:07 0872 Outer Join(factsInvoices)
+2026-11-20 03:00:07 0873 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:07 0874 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:07 0875 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:07 0876 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:07 0877 		OrderLineTag1,
+2026-11-20 03:00:07 0878 		OrderLineTag2,
+2026-11-20 03:00:07 0879 		'no' AS SoldOrder, 
+2026-11-20 03:00:07 0880 		
+2026-11-20 03:00:07 0881 		Style, 
+2026-11-20 03:00:07 0882 		ConfigList,
+2026-11-20 03:00:07 0883 		Covers,
+2026-11-20 03:00:07 0884 		CoverTypeId, 
+2026-11-20 03:00:07 0885 		Power,
+2026-11-20 03:00:07 0886 		PowerPlus,
+2026-11-20 03:00:07 0887 		PowerMemory,
+2026-11-20 03:00:07 0888 		Power220V, 
+2026-11-20 03:00:07 0889 		Swivel,
+2026-11-20 03:00:07 0890 		DuckCommander,
+2026-11-20 03:00:07 0891 		iRecliner,
+2026-11-20 03:00:07 0892 		Socozi,
+2026-11-20 03:00:07 0893 		Lumbar,  
+2026-11-20 03:00:07 0894 		WirelessPower,
+2026-11-20 03:00:07 0895 		'no' AS NextLevel,
+2026-11-20 03:00:07 0896 		'no' AS WirelessCharge,
+2026-11-20 03:00:07 0897 		UnitPrice, 
+2026-11-20 03:00:07 0898 		QtyShipped, 
+2026-11-20 03:00:07 0899 		GrossSales, 
+2026-11-20 03:00:07 0900 		CustDiscountAmt, 
+2026-11-20 03:00:07 0901 		NetSales, 
+2026-11-20 03:00:07 0902 		OrderDiscountAmt, 
+2026-11-20 03:00:07 0903 		NetSaleAmt, 
+2026-11-20 03:00:07 0904 		MaterialCost, 
+2026-11-20 03:00:07 0905 		LaborCost, 
+2026-11-20 03:00:07 0906 		OtherCost,
+2026-11-20 03:00:07 0907 		SGACost,
+2026-11-20 03:00:07 0908 		TotalCost, 
+2026-11-20 03:00:07 0909 		CommisionAmt
+2026-11-20 03:00:07 0910 FROM
+2026-11-20 03:00:07 0911 [..\Data\InvoiceDetail2018.csv]
+2026-11-20 03:00:07 0912 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:10      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:10      307,633 lines fetched
+2026-11-20 03:00:10      Joining/Keeping
+2026-11-20 03:00:10 0914 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2018.qvd]
+2026-11-20 03:00:10 0916 DROP Table factsInvoices
+2026-11-20 03:00:10 0918 factsInvoices:
+2026-11-20 03:00:10 0919 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:10 0920 		Document AS InvoiceNo, 
+2026-11-20 03:00:10 0921 		InvoiceDate, 
+2026-11-20 03:00:10 0922 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:10 0923 
+2026-11-20 03:00:10 0924 
+2026-11-20 03:00:10 0925 
+2026-11-20 03:00:10 0926 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:10 0927 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:10 0928 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:10 0929 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:10 0930 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:10 0931 
+2026-11-20 03:00:10 0932 		ShipName, 
+2026-11-20 03:00:10 0933 		ShipCity, 
+2026-11-20 03:00:10 0934 		ShipState, 
+2026-11-20 03:00:10 0935 		ShipZipcode, 
+2026-11-20 03:00:10 0936 		ShipCountry, 
+2026-11-20 03:00:10 0937 
+2026-11-20 03:00:10 0938 		InvHdrProductSales, 
+2026-11-20 03:00:10 0939 		InvHdrGrossSales, 
+2026-11-20 03:00:10 0940 		InvHdrNetSales, 
+2026-11-20 03:00:10 0941 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:10 0942 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:10 0943 		MaterialSurCharge, 
+2026-11-20 03:00:10 0944 
+2026-11-20 03:00:10 0945 
+2026-11-20 03:00:10 0946 		FuelSurCharge, 
+2026-11-20 03:00:10 0947 		Other, 
+2026-11-20 03:00:10 0948 		Tax, 
+2026-11-20 03:00:10 0949 		ShipMethod,
+2026-11-20 03:00:10 0950 		OrderCode
+2026-11-20 03:00:10 0951 FROM
+2026-11-20 03:00:10 0952 [..\Data\InvoiceHeader2019.csv]
+2026-11-20 03:00:10 0953 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:11      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:11      103,647 lines fetched
+2026-11-20 03:00:11 0955 Outer Join(factsInvoices)
+2026-11-20 03:00:11 0956 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:11 0957 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:11 0958 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:11 0959 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:11 0960 		OrderLineTag1,
+2026-11-20 03:00:11 0961 		OrderLineTag2,
+2026-11-20 03:00:11 0962 		'no' AS SoldOrder, 
+2026-11-20 03:00:11 0963 		
+2026-11-20 03:00:11 0964 		Style, 
+2026-11-20 03:00:11 0965 		ConfigList,
+2026-11-20 03:00:11 0966 		Covers,
+2026-11-20 03:00:11 0967 		CoverTypeId, 
+2026-11-20 03:00:11 0968 		Power,
+2026-11-20 03:00:11 0969 		PowerPlus,
+2026-11-20 03:00:11 0970 		PowerMemory,
+2026-11-20 03:00:11 0971 		Power220V, 
+2026-11-20 03:00:11 0972 		Swivel,
+2026-11-20 03:00:11 0973 		DuckCommander,
+2026-11-20 03:00:11 0974 		iRecliner,
+2026-11-20 03:00:11 0975 		Socozi,
+2026-11-20 03:00:11 0976 		Lumbar,  
+2026-11-20 03:00:11 0977 		WirelessPower,
+2026-11-20 03:00:11 0978 		NextLevel,
+2026-11-20 03:00:11 0979 		'no' AS WirelessCharge,
+2026-11-20 03:00:11 0980 		UnitPrice, 
+2026-11-20 03:00:11 0981 		QtyShipped, 
+2026-11-20 03:00:11 0982 		GrossSales, 
+2026-11-20 03:00:11 0983 		CustDiscountAmt, 
+2026-11-20 03:00:11 0984 		NetSales, 
+2026-11-20 03:00:11 0985 		OrderDiscountAmt, 
+2026-11-20 03:00:11 0986 		NetSaleAmt, 
+2026-11-20 03:00:11 0987 		MaterialCost, 
+2026-11-20 03:00:11 0988 		LaborCost, 
+2026-11-20 03:00:11 0989 		OtherCost,
+2026-11-20 03:00:11 0990 		SGACost,
+2026-11-20 03:00:11 0991 		TotalCost, 
+2026-11-20 03:00:11 0992 		CommisionAmt
+2026-11-20 03:00:11 0993 FROM
+2026-11-20 03:00:11 0994 [..\Data\InvoiceDetail2019.csv]
+2026-11-20 03:00:11 0995 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:14      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:14      305,951 lines fetched
+2026-11-20 03:00:14      Joining/Keeping
+2026-11-20 03:00:15 0997 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2019.qvd]
+2026-11-20 03:00:15 0999 DROP Table factsInvoices
+2026-11-20 03:00:15 1001 factsInvoices:
+2026-11-20 03:00:15 1002 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:15 1003 		Document AS InvoiceNo, 
+2026-11-20 03:00:15 1004 		InvoiceDate, 
+2026-11-20 03:00:15 1005 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:15 1006 
+2026-11-20 03:00:15 1007 
+2026-11-20 03:00:15 1008 
+2026-11-20 03:00:15 1009 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:15 1010 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:15 1011 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:15 1012 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:15 1013 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:15 1014 
+2026-11-20 03:00:15 1015 		ShipName, 
+2026-11-20 03:00:15 1016 		ShipCity, 
+2026-11-20 03:00:15 1017 		ShipState, 
+2026-11-20 03:00:15 1018 		ShipZipcode, 
+2026-11-20 03:00:15 1019 		ShipCountry, 
+2026-11-20 03:00:15 1020 
+2026-11-20 03:00:15 1021 		InvHdrProductSales, 
+2026-11-20 03:00:15 1022 		InvHdrGrossSales, 
+2026-11-20 03:00:15 1023 		InvHdrNetSales, 
+2026-11-20 03:00:15 1024 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:15 1025 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:15 1026 		MaterialSurCharge, 
+2026-11-20 03:00:15 1027 
+2026-11-20 03:00:15 1028 
+2026-11-20 03:00:15 1029 		FuelSurCharge, 
+2026-11-20 03:00:15 1030 		Other, 
+2026-11-20 03:00:15 1031 		Tax, 
+2026-11-20 03:00:15 1032 		ShipMethod,
+2026-11-20 03:00:15 1033 		OrderCode
+2026-11-20 03:00:15 1034 FROM
+2026-11-20 03:00:15 1035 [..\Data\InvoiceHeader2020.csv]
+2026-11-20 03:00:15 1036 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:16      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:16      75,775 lines fetched
+2026-11-20 03:00:16 1038 Outer Join(factsInvoices)
+2026-11-20 03:00:16 1039 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:16 1040 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:16 1041 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:16 1042 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:16 1043 		OrderLineTag1,
+2026-11-20 03:00:16 1044 		OrderLineTag2,
+2026-11-20 03:00:16 1045 		SoldOrder, 
+2026-11-20 03:00:16 1046 		
+2026-11-20 03:00:16 1047 		Style, 
+2026-11-20 03:00:16 1048 		ConfigList,
+2026-11-20 03:00:16 1049 		Covers,
+2026-11-20 03:00:16 1050 		CoverTypeId, 
+2026-11-20 03:00:16 1051 		Power,
+2026-11-20 03:00:16 1052 		PowerPlus,
+2026-11-20 03:00:16 1053 		PowerMemory,
+2026-11-20 03:00:16 1054 		Power220V, 
+2026-11-20 03:00:16 1055 		Swivel,
+2026-11-20 03:00:16 1056 		DuckCommander,
+2026-11-20 03:00:16 1057 		iRecliner,
+2026-11-20 03:00:16 1058 		Socozi,
+2026-11-20 03:00:16 1059 		Lumbar,  
+2026-11-20 03:00:16 1060 		WirelessPower,
+2026-11-20 03:00:16 1061 		NextLevel,
+2026-11-20 03:00:16 1062 		WirelessCharge,
+2026-11-20 03:00:16 1063 		UnitPrice, 
+2026-11-20 03:00:16 1064 		QtyShipped, 
+2026-11-20 03:00:16 1065 		GrossSales, 
+2026-11-20 03:00:16 1066 		CustDiscountAmt, 
+2026-11-20 03:00:16 1067 		NetSales, 
+2026-11-20 03:00:16 1068 		OrderDiscountAmt, 
+2026-11-20 03:00:16 1069 		NetSaleAmt, 
+2026-11-20 03:00:16 1070 		MaterialCost, 
+2026-11-20 03:00:16 1071 		LaborCost, 
+2026-11-20 03:00:16 1072 		OtherCost,
+2026-11-20 03:00:16 1073 		SGACost,
+2026-11-20 03:00:16 1074 		TotalCost, 
+2026-11-20 03:00:16 1075 		CommisionAmt
+2026-11-20 03:00:16 1076 FROM
+2026-11-20 03:00:16 1077 [..\Data\InvoiceDetail2020.csv]
+2026-11-20 03:00:16 1078 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:18      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:18      232,898 lines fetched
+2026-11-20 03:00:18      Joining/Keeping
+2026-11-20 03:00:18 1080 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2020.qvd]
+2026-11-20 03:00:19 1082 DROP Table factsInvoices
+2026-11-20 03:00:19 1084 factsInvoices:
+2026-11-20 03:00:19 1085 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:19 1086 		Document AS InvoiceNo, 
+2026-11-20 03:00:19 1087 		InvoiceDate, 
+2026-11-20 03:00:19 1088 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:19 1089 
+2026-11-20 03:00:19 1090 
+2026-11-20 03:00:19 1091 
+2026-11-20 03:00:19 1092 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:19 1093 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:19 1094 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:19 1095 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:19 1096 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:19 1097 
+2026-11-20 03:00:19 1098 		ShipName, 
+2026-11-20 03:00:19 1099 		ShipCity, 
+2026-11-20 03:00:19 1100 		ShipState, 
+2026-11-20 03:00:19 1101 		ShipZipcode, 
+2026-11-20 03:00:19 1102 		ShipCountry, 
+2026-11-20 03:00:19 1103 
+2026-11-20 03:00:19 1104 		InvHdrProductSales, 
+2026-11-20 03:00:19 1105 		InvHdrGrossSales, 
+2026-11-20 03:00:19 1106 		InvHdrNetSales, 
+2026-11-20 03:00:19 1107 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:19 1108 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:19 1109 		MaterialSurCharge, 
+2026-11-20 03:00:19 1110 
+2026-11-20 03:00:19 1111 
+2026-11-20 03:00:19 1112 		FuelSurCharge, 
+2026-11-20 03:00:19 1113 		Other, 
+2026-11-20 03:00:19 1114 		Tax, 
+2026-11-20 03:00:19 1115 		ShipMethod,
+2026-11-20 03:00:19 1116 		OrderCode
+2026-11-20 03:00:19 1117 FROM
+2026-11-20 03:00:19 1118 [..\Data\InvoiceHeader2021.csv]
+2026-11-20 03:00:19 1119 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:19      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:19      56,608 lines fetched
+2026-11-20 03:00:19 1121 Outer Join(factsInvoices)
+2026-11-20 03:00:19 1122 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:19 1123 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:19 1124 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:19 1125 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:19 1126 		OrderLineTag1,
+2026-11-20 03:00:19 1127 		OrderLineTag2,
+2026-11-20 03:00:19 1128 		SoldOrder, 
+2026-11-20 03:00:19 1129 		
+2026-11-20 03:00:19 1130 		Style, 
+2026-11-20 03:00:19 1131 		ConfigList,
+2026-11-20 03:00:19 1132 		Covers,
+2026-11-20 03:00:19 1133 		CoverTypeId, 
+2026-11-20 03:00:19 1134 		Power,
+2026-11-20 03:00:19 1135 		PowerPlus,
+2026-11-20 03:00:19 1136 		PowerMemory,
+2026-11-20 03:00:19 1137 		Power220V, 
+2026-11-20 03:00:19 1138 		Swivel,
+2026-11-20 03:00:19 1139 		DuckCommander,
+2026-11-20 03:00:19 1140 		iRecliner,
+2026-11-20 03:00:19 1141 		Socozi,
+2026-11-20 03:00:19 1142 		Lumbar,  
+2026-11-20 03:00:19 1143 		WirelessPower,
+2026-11-20 03:00:19 1144 		NextLevel,
+2026-11-20 03:00:19 1145 		WirelessCharge,
+2026-11-20 03:00:19 1146 		UnitPrice, 
+2026-11-20 03:00:19 1147 		QtyShipped, 
+2026-11-20 03:00:19 1148 		GrossSales, 
+2026-11-20 03:00:19 1149 		CustDiscountAmt, 
+2026-11-20 03:00:19 1150 		NetSales, 
+2026-11-20 03:00:19 1151 		OrderDiscountAmt, 
+2026-11-20 03:00:19 1152 		NetSaleAmt, 
+2026-11-20 03:00:19 1153 		MaterialCost, 
+2026-11-20 03:00:19 1154 		LaborCost, 
+2026-11-20 03:00:19 1155 		OtherCost,
+2026-11-20 03:00:19 1156 		SGACost,
+2026-11-20 03:00:19 1157 		TotalCost, 
+2026-11-20 03:00:19 1158 		CommisionAmt
+2026-11-20 03:00:19 1159 FROM
+2026-11-20 03:00:19 1160 [..\Data\InvoiceDetail2021.csv]
+2026-11-20 03:00:19 1161 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:21      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:21      186,636 lines fetched
+2026-11-20 03:00:21      Joining/Keeping
+2026-11-20 03:00:21 1163 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2021.qvd]
+2026-11-20 03:00:21 1165 DROP Table factsInvoices
+2026-11-20 03:00:21 1167 factsInvoices:
+2026-11-20 03:00:21 1168 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:21 1169 		Document AS InvoiceNo, 
+2026-11-20 03:00:21 1170 		InvoiceDate, 
+2026-11-20 03:00:21 1171 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:21 1172 
+2026-11-20 03:00:21 1173 
+2026-11-20 03:00:21 1174 
+2026-11-20 03:00:21 1175 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:21 1176 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:21 1177 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:21 1178 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:21 1179 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:21 1180 
+2026-11-20 03:00:21 1181 		ShipName, 
+2026-11-20 03:00:21 1182 		ShipCity, 
+2026-11-20 03:00:21 1183 		ShipState, 
+2026-11-20 03:00:21 1184 		ShipZipcode, 
+2026-11-20 03:00:21 1185 		ShipCountry, 
+2026-11-20 03:00:21 1186 
+2026-11-20 03:00:21 1187 		InvHdrProductSales, 
+2026-11-20 03:00:21 1188 		InvHdrGrossSales, 
+2026-11-20 03:00:21 1189 		InvHdrNetSales, 
+2026-11-20 03:00:21 1190 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:21 1191 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:21 1192 		MaterialSurCharge, 
+2026-11-20 03:00:21 1193 
+2026-11-20 03:00:21 1194 
+2026-11-20 03:00:21 1195 		FuelSurCharge, 
+2026-11-20 03:00:21 1196 		Other, 
+2026-11-20 03:00:21 1197 		Tax, 
+2026-11-20 03:00:21 1198 		ShipMethod,
+2026-11-20 03:00:21 1199 		OrderCode
+2026-11-20 03:00:21 1200 FROM
+2026-11-20 03:00:21 1201 [..\Data\InvoiceHeader2022.csv]
+2026-11-20 03:00:21 1202 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:22      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:22      58,543 lines fetched
+2026-11-20 03:00:22 1204 Outer Join(factsInvoices)
+2026-11-20 03:00:22 1205 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:22 1206 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:22 1207 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:22 1208 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:22 1209 		OrderLineTag1,
+2026-11-20 03:00:22 1210 		OrderLineTag2,
+2026-11-20 03:00:22 1211 		SoldOrder, 
+2026-11-20 03:00:22 1212 		
+2026-11-20 03:00:22 1213 		Style, 
+2026-11-20 03:00:22 1214 		ConfigList,
+2026-11-20 03:00:22 1215 		Covers,
+2026-11-20 03:00:22 1216 		CoverTypeId, 
+2026-11-20 03:00:22 1217 		Power,
+2026-11-20 03:00:22 1218 		PowerPlus,
+2026-11-20 03:00:22 1219 		PowerMemory,
+2026-11-20 03:00:22 1220 		Power220V, 
+2026-11-20 03:00:22 1221 		Swivel,
+2026-11-20 03:00:22 1222 		DuckCommander,
+2026-11-20 03:00:22 1223 		iRecliner,
+2026-11-20 03:00:22 1224 		Socozi,
+2026-11-20 03:00:22 1225 		Lumbar,  
+2026-11-20 03:00:22 1226 		WirelessPower,
+2026-11-20 03:00:22 1227 		NextLevel,
+2026-11-20 03:00:22 1228 		WirelessCharge,
+2026-11-20 03:00:22 1229 		UnitPrice, 
+2026-11-20 03:00:22 1230 		QtyShipped, 
+2026-11-20 03:00:22 1231 		GrossSales, 
+2026-11-20 03:00:22 1232 		CustDiscountAmt, 
+2026-11-20 03:00:22 1233 		NetSales, 
+2026-11-20 03:00:22 1234 		OrderDiscountAmt, 
+2026-11-20 03:00:22 1235 		NetSaleAmt, 
+2026-11-20 03:00:22 1236 		MaterialCost, 
+2026-11-20 03:00:22 1237 		LaborCost, 
+2026-11-20 03:00:22 1238 		OtherCost,
+2026-11-20 03:00:22 1239 		SGACost,
+2026-11-20 03:00:22 1240 		TotalCost, 
+2026-11-20 03:00:22 1241 		CommisionAmt
+2026-11-20 03:00:22 1242 FROM
+2026-11-20 03:00:22 1243 [..\Data\InvoiceDetail2022.csv]
+2026-11-20 03:00:22 1244 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:24      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:24      165,001 lines fetched
+2026-11-20 03:00:24      Joining/Keeping
+2026-11-20 03:00:24 1246 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2022.qvd]
+2026-11-20 03:00:24 1248 DROP Table factsInvoices
+2026-11-20 03:00:24 1250 factsInvoices:
+2026-11-20 03:00:24 1251 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:24 1252 		Document AS InvoiceNo, 
+2026-11-20 03:00:24 1253 		InvoiceDate, 
+2026-11-20 03:00:24 1254 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:24 1255 
+2026-11-20 03:00:24 1256 
+2026-11-20 03:00:24 1257 
+2026-11-20 03:00:24 1258 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:24 1259 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:24 1260 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:24 1261 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:24 1262 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:24 1263 
+2026-11-20 03:00:24 1264 		ShipName, 
+2026-11-20 03:00:24 1265 		ShipCity, 
+2026-11-20 03:00:24 1266 		ShipState, 
+2026-11-20 03:00:24 1267 		ShipZipcode, 
+2026-11-20 03:00:24 1268 		ShipCountry, 
+2026-11-20 03:00:24 1269 
+2026-11-20 03:00:24 1270 		InvHdrProductSales, 
+2026-11-20 03:00:24 1271 		InvHdrGrossSales, 
+2026-11-20 03:00:24 1272 		InvHdrNetSales, 
+2026-11-20 03:00:24 1273 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:24 1274 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:24 1275 		MaterialSurCharge, 
+2026-11-20 03:00:24 1276 
+2026-11-20 03:00:24 1277 
+2026-11-20 03:00:24 1278 		FuelSurCharge, 
+2026-11-20 03:00:24 1279 		Other, 
+2026-11-20 03:00:24 1280 		Tax, 
+2026-11-20 03:00:24 1281 		ShipMethod,
+2026-11-20 03:00:24 1282 		OrderCode
+2026-11-20 03:00:24 1283 FROM
+2026-11-20 03:00:24 1284 [..\Data\InvoiceHeader2023.csv]
+2026-11-20 03:00:24 1285 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:24      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:24      50,412 lines fetched
+2026-11-20 03:00:24 1287 Outer Join(factsInvoices)
+2026-11-20 03:00:24 1288 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:24 1289 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:24 1290 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:24 1291 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:24 1292 		OrderLineTag1,
+2026-11-20 03:00:24 1293 		OrderLineTag2,
+2026-11-20 03:00:24 1294 		SoldOrder, 
+2026-11-20 03:00:24 1295 		
+2026-11-20 03:00:24 1296 		Style, 
+2026-11-20 03:00:24 1297 		ConfigList,
+2026-11-20 03:00:24 1298 		Covers,
+2026-11-20 03:00:24 1299 		CoverTypeId, 
+2026-11-20 03:00:24 1300 		Power,
+2026-11-20 03:00:24 1301 		PowerPlus,
+2026-11-20 03:00:24 1302 		PowerMemory,
+2026-11-20 03:00:24 1303 		Power220V, 
+2026-11-20 03:00:24 1304 		Swivel,
+2026-11-20 03:00:24 1305 		DuckCommander,
+2026-11-20 03:00:24 1306 		iRecliner,
+2026-11-20 03:00:24 1307 		Socozi,
+2026-11-20 03:00:24 1308 		Lumbar,  
+2026-11-20 03:00:24 1309 		WirelessPower,
+2026-11-20 03:00:24 1310 		NextLevel,
+2026-11-20 03:00:24 1311 		WirelessCharge,
+2026-11-20 03:00:24 1312 		UnitPrice, 
+2026-11-20 03:00:24 1313 		QtyShipped, 
+2026-11-20 03:00:24 1314 		GrossSales, 
+2026-11-20 03:00:24 1315 		CustDiscountAmt, 
+2026-11-20 03:00:24 1316 		NetSales, 
+2026-11-20 03:00:24 1317 		OrderDiscountAmt, 
+2026-11-20 03:00:24 1318 		NetSaleAmt, 
+2026-11-20 03:00:24 1319 		MaterialCost, 
+2026-11-20 03:00:24 1320 		LaborCost, 
+2026-11-20 03:00:24 1321 		OtherCost,
+2026-11-20 03:00:24 1322 		SGACost,
+2026-11-20 03:00:24 1323 		TotalCost, 
+2026-11-20 03:00:24 1324 		CommisionAmt
+2026-11-20 03:00:24 1325 FROM
+2026-11-20 03:00:24 1326 [..\Data\InvoiceDetail2023.csv]
+2026-11-20 03:00:24 1327 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:26      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:26      133,972 lines fetched
+2026-11-20 03:00:26      Joining/Keeping
+2026-11-20 03:00:26 1329 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2023.qvd]
+2026-11-20 03:00:26 1331 DROP Table factsInvoices
+2026-11-20 03:00:26 1333 factsInvoices:
+2026-11-20 03:00:26 1334 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:26 1335 		Document AS InvoiceNo, 
+2026-11-20 03:00:26 1336 		InvoiceDate, 
+2026-11-20 03:00:26 1337 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:26 1338 
+2026-11-20 03:00:26 1339 
+2026-11-20 03:00:26 1340 
+2026-11-20 03:00:26 1341 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:26 1342 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:26 1343 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:26 1344 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:26 1345 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:26 1346 
+2026-11-20 03:00:26 1347 		ShipName, 
+2026-11-20 03:00:26 1348 		ShipCity, 
+2026-11-20 03:00:26 1349 		ShipState, 
+2026-11-20 03:00:26 1350 		ShipZipcode, 
+2026-11-20 03:00:26 1351 		ShipCountry, 
+2026-11-20 03:00:26 1352 
+2026-11-20 03:00:26 1353 		InvHdrProductSales, 
+2026-11-20 03:00:26 1354 		InvHdrGrossSales, 
+2026-11-20 03:00:26 1355 		InvHdrNetSales, 
+2026-11-20 03:00:26 1356 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:26 1357 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:26 1358 		MaterialSurCharge, 
+2026-11-20 03:00:26 1359 
+2026-11-20 03:00:26 1360 
+2026-11-20 03:00:26 1361 		FuelSurCharge, 
+2026-11-20 03:00:26 1362 		Other, 
+2026-11-20 03:00:26 1363 		Tax, 
+2026-11-20 03:00:26 1364 		ShipMethod,
+2026-11-20 03:00:26 1365 		OrderCode
+2026-11-20 03:00:26 1366 FROM
+2026-11-20 03:00:26 1367 [..\Data\InvoiceHeader2024.csv]
+2026-11-20 03:00:26 1368 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:27      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:27      50,920 lines fetched
+2026-11-20 03:00:27 1370 Outer Join(factsInvoices)
+2026-11-20 03:00:27 1371 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:27 1372 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:27 1373 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:27 1374 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:27 1375 		OrderLineTag1,
+2026-11-20 03:00:27 1376 		OrderLineTag2,
+2026-11-20 03:00:27 1377 		SoldOrder, 
+2026-11-20 03:00:27 1378 		
+2026-11-20 03:00:27 1379 		Style, 
+2026-11-20 03:00:27 1380 		ConfigList,
+2026-11-20 03:00:27 1381 		Covers,
+2026-11-20 03:00:27 1382 		CoverTypeId, 
+2026-11-20 03:00:27 1383 		Power,
+2026-11-20 03:00:27 1384 		PowerPlus,
+2026-11-20 03:00:27 1385 		PowerMemory,
+2026-11-20 03:00:27 1386 		Power220V, 
+2026-11-20 03:00:27 1387 		Swivel,
+2026-11-20 03:00:27 1388 		DuckCommander,
+2026-11-20 03:00:27 1389 		iRecliner,
+2026-11-20 03:00:27 1390 		Socozi,
+2026-11-20 03:00:27 1391 		Lumbar,  
+2026-11-20 03:00:27 1392 		WirelessPower,
+2026-11-20 03:00:27 1393 		NextLevel,
+2026-11-20 03:00:27 1394 		WirelessCharge,
+2026-11-20 03:00:27 1395 		UnitPrice, 
+2026-11-20 03:00:27 1396 		QtyShipped, 
+2026-11-20 03:00:27 1397 		GrossSales, 
+2026-11-20 03:00:27 1398 		CustDiscountAmt, 
+2026-11-20 03:00:27 1399 		NetSales, 
+2026-11-20 03:00:27 1400 		OrderDiscountAmt, 
+2026-11-20 03:00:27 1401 		NetSaleAmt, 
+2026-11-20 03:00:27 1402 		MaterialCost, 
+2026-11-20 03:00:27 1403 		LaborCost, 
+2026-11-20 03:00:27 1404 		OtherCost,
+2026-11-20 03:00:27 1405 		SGACost,
+2026-11-20 03:00:27 1406 		TotalCost, 
+2026-11-20 03:00:27 1407 		CommisionAmt
+2026-11-20 03:00:27 1408 FROM
+2026-11-20 03:00:27 1409 [..\Data\InvoiceDetail2024.csv]
+2026-11-20 03:00:27 1410 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:28      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:28      134,299 lines fetched
+2026-11-20 03:00:28      Joining/Keeping
+2026-11-20 03:00:28 1412 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2024.qvd]
+2026-11-20 03:00:28 1414 DROP Table factsInvoices
+2026-11-20 03:00:28 1416 factsInvoices:
+2026-11-20 03:00:28 1417 LOAD	'SMI' AS CompanyCode, 
+2026-11-20 03:00:28 1418 		Document AS InvoiceNo, 
+2026-11-20 03:00:28 1419 		InvoiceDate, 
+2026-11-20 03:00:28 1420 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:28 1421 
+2026-11-20 03:00:28 1422 
+2026-11-20 03:00:28 1423 
+2026-11-20 03:00:28 1424 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:28 1425 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:28 1426 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:28 1427 		InvoiceCustomerPO AS CustomerPO, 
+2026-11-20 03:00:28 1428 		text(CustomerCode) AS CustomerCode, 
+2026-11-20 03:00:28 1429 
+2026-11-20 03:00:28 1430 		ShipName, 
+2026-11-20 03:00:28 1431 		ShipCity, 
+2026-11-20 03:00:28 1432 		ShipState, 
+2026-11-20 03:00:28 1433 		ShipZipcode, 
+2026-11-20 03:00:28 1434 		ShipCountry, 
+2026-11-20 03:00:28 1435 
+2026-11-20 03:00:28 1436 		InvHdrProductSales, 
+2026-11-20 03:00:28 1437 		InvHdrGrossSales, 
+2026-11-20 03:00:28 1438 		InvHdrNetSales, 
+2026-11-20 03:00:28 1439 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:28 1440 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:28 1441 		MaterialSurCharge, 
+2026-11-20 03:00:28 1442 
+2026-11-20 03:00:28 1443 
+2026-11-20 03:00:28 1444 		FuelSurCharge, 
+2026-11-20 03:00:28 1445 		Other, 
+2026-11-20 03:00:28 1446 		Tax, 
+2026-11-20 03:00:28 1447 		ShipMethod,
+2026-11-20 03:00:28 1448 		OrderCode
+2026-11-20 03:00:28 1449 FROM
+2026-11-20 03:00:28 1450 [..\Data\InvoiceHeader2025.csv]
+2026-11-20 03:00:28 1451 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:29      	25 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, 
+2026-11-20 03:00:29      89,184 lines fetched
+2026-11-20 03:00:29 1453 Outer Join(factsInvoices)
+2026-11-20 03:00:29 1454 LOAD	Document AS InvoiceNo, 
+2026-11-20 03:00:29 1455 		DocumentLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:29 1456 		InvoiceLineOrderNo AS OrderNo, 
+2026-11-20 03:00:29 1457 		InvoiceLineOrderLine AS OrderLineNo, 
+2026-11-20 03:00:29 1458 		OrderLineTag1,
+2026-11-20 03:00:29 1459 		OrderLineTag2,
+2026-11-20 03:00:29 1460 		SoldOrder, 
+2026-11-20 03:00:29 1461 		
+2026-11-20 03:00:29 1462 		Style, 
+2026-11-20 03:00:29 1463 		ConfigList,
+2026-11-20 03:00:29 1464 		Covers,
+2026-11-20 03:00:29 1465 		CoverTypeId, 
+2026-11-20 03:00:29 1466 		Power,
+2026-11-20 03:00:29 1467 		PowerPlus,
+2026-11-20 03:00:29 1468 		PowerMemory,
+2026-11-20 03:00:29 1469 		Power220V, 
+2026-11-20 03:00:29 1470 		Swivel,
+2026-11-20 03:00:29 1471 		DuckCommander,
+2026-11-20 03:00:29 1472 		iRecliner,
+2026-11-20 03:00:29 1473 		Socozi,
+2026-11-20 03:00:29 1474 		Lumbar,  
+2026-11-20 03:00:29 1475 		WirelessPower,
+2026-11-20 03:00:29 1476 		NextLevel,
+2026-11-20 03:00:29 1477 		WirelessCharge,
+2026-11-20 03:00:29 1478 		UnitPrice, 
+2026-11-20 03:00:29 1479 		QtyShipped, 
+2026-11-20 03:00:29 1480 		GrossSales, 
+2026-11-20 03:00:29 1481 		CustDiscountAmt, 
+2026-11-20 03:00:29 1482 		NetSales, 
+2026-11-20 03:00:29 1483 		OrderDiscountAmt, 
+2026-11-20 03:00:29 1484 		NetSaleAmt, 
+2026-11-20 03:00:29 1485 		MaterialCost, 
+2026-11-20 03:00:29 1486 		LaborCost, 
+2026-11-20 03:00:29 1487 		OtherCost,
+2026-11-20 03:00:29 1488 		SGACost,
+2026-11-20 03:00:29 1489 		TotalCost, 
+2026-11-20 03:00:29 1490 		CommisionAmt
+2026-11-20 03:00:29 1491 FROM
+2026-11-20 03:00:29 1492 [..\Data\InvoiceDetail2025.csv]
+2026-11-20 03:00:29 1493 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:31      	36 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:31      226,704 lines fetched
+2026-11-20 03:00:31      Joining/Keeping
+2026-11-20 03:00:32 1495 STORE factsInvoices INTO [..\QVD\InvoiceDetails\factsInvoices2025.qvd]
+2026-11-20 03:00:32 1497 DROP Table factsInvoices
+2026-11-20 03:00:32 1499 factsInvoices:
+2026-11-20 03:00:32 1500 LOAD CompanyCode, 
+2026-11-20 03:00:32 1501 	 InvoiceNo, 
+2026-11-20 03:00:32 1502      OrderNo, 
+2026-11-20 03:00:32 1503      InvoiceDate, 
+2026-11-20 03:00:32 1504      DateKey,
+2026-11-20 03:00:32 1505      OrderDate, 
+2026-11-20 03:00:32 1506      RequestDate, 
+2026-11-20 03:00:32 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:32 1508      CustomerCode, 
+2026-11-20 03:00:32 1509      ShipName, 
+2026-11-20 03:00:32 1510      ShipCity, 
+2026-11-20 03:00:32 1511      ShipState, 
+2026-11-20 03:00:32 1512      ShipZipcode, 
+2026-11-20 03:00:32 1513      ShipCountry, 
+2026-11-20 03:00:32 1514      InvHdrProductSales, 
+2026-11-20 03:00:32 1515      InvHdrGrossSales, 
+2026-11-20 03:00:32 1516      InvHdrNetSales, 
+2026-11-20 03:00:32 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:32 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:32 1519      MaterialSurCharge, 
+2026-11-20 03:00:32 1520      FuelSurCharge, 
+2026-11-20 03:00:32 1521      Other, 
+2026-11-20 03:00:32 1522      Tax, 
+2026-11-20 03:00:32 1523      ShipMethod,
+2026-11-20 03:00:32 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:32 1525      InvoiceLineNo, 
+2026-11-20 03:00:32 1526      OrderLineNo, 
+2026-11-20 03:00:32 1527 	 OrderLineTag1,
+2026-11-20 03:00:32 1528 	 OrderLineTag2,
+2026-11-20 03:00:32 1529 	 SoldOrder, 
+2026-11-20 03:00:32 1530 	 
+2026-11-20 03:00:32 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:32 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:32 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:32 1534 	 CoverTypeId, 
+2026-11-20 03:00:32 1535 	 Power,
+2026-11-20 03:00:32 1536 	 PowerPlus,
+2026-11-20 03:00:32 1537 	 PowerMemory,
+2026-11-20 03:00:32 1538 	 Power220V, 
+2026-11-20 03:00:32 1539 	 Swivel,
+2026-11-20 03:00:32 1540 	 DuckCommander,
+2026-11-20 03:00:32 1541 	 iRecliner,
+2026-11-20 03:00:32 1542 	 Socozi,
+2026-11-20 03:00:32 1543 	 Lumbar,  
+2026-11-20 03:00:32 1544 	 WirelessPower,
+2026-11-20 03:00:32 1545 	 NextLevel,
+2026-11-20 03:00:32 1546 	 WirelessCharge,
+2026-11-20 03:00:32 1547      UnitPrice, 
+2026-11-20 03:00:32 1548      QtyShipped, 
+2026-11-20 03:00:32 1549      GrossSales, 
+2026-11-20 03:00:32 1550      CustDiscountAmt, 
+2026-11-20 03:00:32 1551      NetSales, 
+2026-11-20 03:00:32 1552      OrderDiscountAmt, 
+2026-11-20 03:00:32 1553      NetSaleAmt, 
+2026-11-20 03:00:32 1554      MaterialCost, 
+2026-11-20 03:00:32 1555      LaborCost, 
+2026-11-20 03:00:32 1556      OtherCost,
+2026-11-20 03:00:32 1557      SGACost, 
+2026-11-20 03:00:32 1558      TotalCost, 
+2026-11-20 03:00:32 1559      CommisionAmt
+2026-11-20 03:00:32 1560 FROM
+2026-11-20 03:00:32 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:32 1562 (qvd)
+2026-11-20 03:00:33      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:33      309,268 lines fetched
+2026-11-20 03:00:33 1499 factsInvoices:
+2026-11-20 03:00:33 1500 LOAD CompanyCode, 
+2026-11-20 03:00:33 1501 	 InvoiceNo, 
+2026-11-20 03:00:33 1502      OrderNo, 
+2026-11-20 03:00:33 1503      InvoiceDate, 
+2026-11-20 03:00:33 1504      DateKey,
+2026-11-20 03:00:33 1505      OrderDate, 
+2026-11-20 03:00:33 1506      RequestDate, 
+2026-11-20 03:00:33 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:33 1508      CustomerCode, 
+2026-11-20 03:00:33 1509      ShipName, 
+2026-11-20 03:00:33 1510      ShipCity, 
+2026-11-20 03:00:33 1511      ShipState, 
+2026-11-20 03:00:33 1512      ShipZipcode, 
+2026-11-20 03:00:33 1513      ShipCountry, 
+2026-11-20 03:00:33 1514      InvHdrProductSales, 
+2026-11-20 03:00:33 1515      InvHdrGrossSales, 
+2026-11-20 03:00:33 1516      InvHdrNetSales, 
+2026-11-20 03:00:33 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:33 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:33 1519      MaterialSurCharge, 
+2026-11-20 03:00:33 1520      FuelSurCharge, 
+2026-11-20 03:00:33 1521      Other, 
+2026-11-20 03:00:33 1522      Tax, 
+2026-11-20 03:00:33 1523      ShipMethod,
+2026-11-20 03:00:33 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:33 1525      InvoiceLineNo, 
+2026-11-20 03:00:33 1526      OrderLineNo, 
+2026-11-20 03:00:33 1527 	 OrderLineTag1,
+2026-11-20 03:00:33 1528 	 OrderLineTag2,
+2026-11-20 03:00:33 1529 	 SoldOrder, 
+2026-11-20 03:00:33 1530 	 
+2026-11-20 03:00:33 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:33 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:33 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:33 1534 	 CoverTypeId, 
+2026-11-20 03:00:33 1535 	 Power,
+2026-11-20 03:00:33 1536 	 PowerPlus,
+2026-11-20 03:00:33 1537 	 PowerMemory,
+2026-11-20 03:00:33 1538 	 Power220V, 
+2026-11-20 03:00:33 1539 	 Swivel,
+2026-11-20 03:00:33 1540 	 DuckCommander,
+2026-11-20 03:00:33 1541 	 iRecliner,
+2026-11-20 03:00:33 1542 	 Socozi,
+2026-11-20 03:00:33 1543 	 Lumbar,  
+2026-11-20 03:00:33 1544 	 WirelessPower,
+2026-11-20 03:00:33 1545 	 NextLevel,
+2026-11-20 03:00:33 1546 	 WirelessCharge,
+2026-11-20 03:00:33 1547      UnitPrice, 
+2026-11-20 03:00:33 1548      QtyShipped, 
+2026-11-20 03:00:33 1549      GrossSales, 
+2026-11-20 03:00:33 1550      CustDiscountAmt, 
+2026-11-20 03:00:33 1551      NetSales, 
+2026-11-20 03:00:33 1552      OrderDiscountAmt, 
+2026-11-20 03:00:33 1553      NetSaleAmt, 
+2026-11-20 03:00:33 1554      MaterialCost, 
+2026-11-20 03:00:33 1555      LaborCost, 
+2026-11-20 03:00:33 1556      OtherCost,
+2026-11-20 03:00:33 1557      SGACost, 
+2026-11-20 03:00:33 1558      TotalCost, 
+2026-11-20 03:00:33 1559      CommisionAmt
+2026-11-20 03:00:33 1560 FROM
+2026-11-20 03:00:33 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:33 1562 (qvd)
+2026-11-20 03:00:35      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:35      616,708 lines fetched
+2026-11-20 03:00:35 1499 factsInvoices:
+2026-11-20 03:00:35 1500 LOAD CompanyCode, 
+2026-11-20 03:00:35 1501 	 InvoiceNo, 
+2026-11-20 03:00:35 1502      OrderNo, 
+2026-11-20 03:00:35 1503      InvoiceDate, 
+2026-11-20 03:00:35 1504      DateKey,
+2026-11-20 03:00:35 1505      OrderDate, 
+2026-11-20 03:00:35 1506      RequestDate, 
+2026-11-20 03:00:35 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:35 1508      CustomerCode, 
+2026-11-20 03:00:35 1509      ShipName, 
+2026-11-20 03:00:35 1510      ShipCity, 
+2026-11-20 03:00:35 1511      ShipState, 
+2026-11-20 03:00:35 1512      ShipZipcode, 
+2026-11-20 03:00:35 1513      ShipCountry, 
+2026-11-20 03:00:35 1514      InvHdrProductSales, 
+2026-11-20 03:00:35 1515      InvHdrGrossSales, 
+2026-11-20 03:00:35 1516      InvHdrNetSales, 
+2026-11-20 03:00:35 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:35 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:35 1519      MaterialSurCharge, 
+2026-11-20 03:00:35 1520      FuelSurCharge, 
+2026-11-20 03:00:35 1521      Other, 
+2026-11-20 03:00:35 1522      Tax, 
+2026-11-20 03:00:35 1523      ShipMethod,
+2026-11-20 03:00:35 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:35 1525      InvoiceLineNo, 
+2026-11-20 03:00:35 1526      OrderLineNo, 
+2026-11-20 03:00:35 1527 	 OrderLineTag1,
+2026-11-20 03:00:35 1528 	 OrderLineTag2,
+2026-11-20 03:00:35 1529 	 SoldOrder, 
+2026-11-20 03:00:35 1530 	 
+2026-11-20 03:00:35 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:35 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:35 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:35 1534 	 CoverTypeId, 
+2026-11-20 03:00:35 1535 	 Power,
+2026-11-20 03:00:35 1536 	 PowerPlus,
+2026-11-20 03:00:35 1537 	 PowerMemory,
+2026-11-20 03:00:35 1538 	 Power220V, 
+2026-11-20 03:00:35 1539 	 Swivel,
+2026-11-20 03:00:35 1540 	 DuckCommander,
+2026-11-20 03:00:35 1541 	 iRecliner,
+2026-11-20 03:00:35 1542 	 Socozi,
+2026-11-20 03:00:35 1543 	 Lumbar,  
+2026-11-20 03:00:35 1544 	 WirelessPower,
+2026-11-20 03:00:35 1545 	 NextLevel,
+2026-11-20 03:00:35 1546 	 WirelessCharge,
+2026-11-20 03:00:35 1547      UnitPrice, 
+2026-11-20 03:00:35 1548      QtyShipped, 
+2026-11-20 03:00:35 1549      GrossSales, 
+2026-11-20 03:00:35 1550      CustDiscountAmt, 
+2026-11-20 03:00:35 1551      NetSales, 
+2026-11-20 03:00:35 1552      OrderDiscountAmt, 
+2026-11-20 03:00:35 1553      NetSaleAmt, 
+2026-11-20 03:00:35 1554      MaterialCost, 
+2026-11-20 03:00:35 1555      LaborCost, 
+2026-11-20 03:00:35 1556      OtherCost,
+2026-11-20 03:00:35 1557      SGACost, 
+2026-11-20 03:00:35 1558      TotalCost, 
+2026-11-20 03:00:35 1559      CommisionAmt
+2026-11-20 03:00:35 1560 FROM
+2026-11-20 03:00:35 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:35 1562 (qvd)
+2026-11-20 03:00:36      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:36      851,112 lines fetched
+2026-11-20 03:00:36 1499 factsInvoices:
+2026-11-20 03:00:36 1500 LOAD CompanyCode, 
+2026-11-20 03:00:36 1501 	 InvoiceNo, 
+2026-11-20 03:00:36 1502      OrderNo, 
+2026-11-20 03:00:36 1503      InvoiceDate, 
+2026-11-20 03:00:36 1504      DateKey,
+2026-11-20 03:00:36 1505      OrderDate, 
+2026-11-20 03:00:36 1506      RequestDate, 
+2026-11-20 03:00:36 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:36 1508      CustomerCode, 
+2026-11-20 03:00:36 1509      ShipName, 
+2026-11-20 03:00:36 1510      ShipCity, 
+2026-11-20 03:00:36 1511      ShipState, 
+2026-11-20 03:00:36 1512      ShipZipcode, 
+2026-11-20 03:00:36 1513      ShipCountry, 
+2026-11-20 03:00:36 1514      InvHdrProductSales, 
+2026-11-20 03:00:36 1515      InvHdrGrossSales, 
+2026-11-20 03:00:36 1516      InvHdrNetSales, 
+2026-11-20 03:00:36 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:36 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:36 1519      MaterialSurCharge, 
+2026-11-20 03:00:36 1520      FuelSurCharge, 
+2026-11-20 03:00:36 1521      Other, 
+2026-11-20 03:00:36 1522      Tax, 
+2026-11-20 03:00:36 1523      ShipMethod,
+2026-11-20 03:00:36 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:36 1525      InvoiceLineNo, 
+2026-11-20 03:00:36 1526      OrderLineNo, 
+2026-11-20 03:00:36 1527 	 OrderLineTag1,
+2026-11-20 03:00:36 1528 	 OrderLineTag2,
+2026-11-20 03:00:36 1529 	 SoldOrder, 
+2026-11-20 03:00:36 1530 	 
+2026-11-20 03:00:36 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:36 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:36 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:36 1534 	 CoverTypeId, 
+2026-11-20 03:00:36 1535 	 Power,
+2026-11-20 03:00:36 1536 	 PowerPlus,
+2026-11-20 03:00:36 1537 	 PowerMemory,
+2026-11-20 03:00:36 1538 	 Power220V, 
+2026-11-20 03:00:36 1539 	 Swivel,
+2026-11-20 03:00:36 1540 	 DuckCommander,
+2026-11-20 03:00:36 1541 	 iRecliner,
+2026-11-20 03:00:36 1542 	 Socozi,
+2026-11-20 03:00:36 1543 	 Lumbar,  
+2026-11-20 03:00:36 1544 	 WirelessPower,
+2026-11-20 03:00:36 1545 	 NextLevel,
+2026-11-20 03:00:36 1546 	 WirelessCharge,
+2026-11-20 03:00:36 1547      UnitPrice, 
+2026-11-20 03:00:36 1548      QtyShipped, 
+2026-11-20 03:00:36 1549      GrossSales, 
+2026-11-20 03:00:36 1550      CustDiscountAmt, 
+2026-11-20 03:00:36 1551      NetSales, 
+2026-11-20 03:00:36 1552      OrderDiscountAmt, 
+2026-11-20 03:00:36 1553      NetSaleAmt, 
+2026-11-20 03:00:36 1554      MaterialCost, 
+2026-11-20 03:00:36 1555      LaborCost, 
+2026-11-20 03:00:36 1556      OtherCost,
+2026-11-20 03:00:36 1557      SGACost, 
+2026-11-20 03:00:36 1558      TotalCost, 
+2026-11-20 03:00:36 1559      CommisionAmt
+2026-11-20 03:00:36 1560 FROM
+2026-11-20 03:00:36 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:36 1562 (qvd)
+2026-11-20 03:00:37      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:37      1,038,933 lines fetched
+2026-11-20 03:00:37 1499 factsInvoices:
+2026-11-20 03:00:37 1500 LOAD CompanyCode, 
+2026-11-20 03:00:37 1501 	 InvoiceNo, 
+2026-11-20 03:00:37 1502      OrderNo, 
+2026-11-20 03:00:37 1503      InvoiceDate, 
+2026-11-20 03:00:37 1504      DateKey,
+2026-11-20 03:00:37 1505      OrderDate, 
+2026-11-20 03:00:37 1506      RequestDate, 
+2026-11-20 03:00:37 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:37 1508      CustomerCode, 
+2026-11-20 03:00:37 1509      ShipName, 
+2026-11-20 03:00:37 1510      ShipCity, 
+2026-11-20 03:00:37 1511      ShipState, 
+2026-11-20 03:00:37 1512      ShipZipcode, 
+2026-11-20 03:00:37 1513      ShipCountry, 
+2026-11-20 03:00:37 1514      InvHdrProductSales, 
+2026-11-20 03:00:37 1515      InvHdrGrossSales, 
+2026-11-20 03:00:37 1516      InvHdrNetSales, 
+2026-11-20 03:00:37 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:37 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:37 1519      MaterialSurCharge, 
+2026-11-20 03:00:37 1520      FuelSurCharge, 
+2026-11-20 03:00:37 1521      Other, 
+2026-11-20 03:00:37 1522      Tax, 
+2026-11-20 03:00:37 1523      ShipMethod,
+2026-11-20 03:00:37 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:37 1525      InvoiceLineNo, 
+2026-11-20 03:00:37 1526      OrderLineNo, 
+2026-11-20 03:00:37 1527 	 OrderLineTag1,
+2026-11-20 03:00:37 1528 	 OrderLineTag2,
+2026-11-20 03:00:37 1529 	 SoldOrder, 
+2026-11-20 03:00:37 1530 	 
+2026-11-20 03:00:37 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:37 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:37 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:37 1534 	 CoverTypeId, 
+2026-11-20 03:00:37 1535 	 Power,
+2026-11-20 03:00:37 1536 	 PowerPlus,
+2026-11-20 03:00:37 1537 	 PowerMemory,
+2026-11-20 03:00:37 1538 	 Power220V, 
+2026-11-20 03:00:37 1539 	 Swivel,
+2026-11-20 03:00:37 1540 	 DuckCommander,
+2026-11-20 03:00:37 1541 	 iRecliner,
+2026-11-20 03:00:37 1542 	 Socozi,
+2026-11-20 03:00:37 1543 	 Lumbar,  
+2026-11-20 03:00:37 1544 	 WirelessPower,
+2026-11-20 03:00:37 1545 	 NextLevel,
+2026-11-20 03:00:37 1546 	 WirelessCharge,
+2026-11-20 03:00:37 1547      UnitPrice, 
+2026-11-20 03:00:37 1548      QtyShipped, 
+2026-11-20 03:00:37 1549      GrossSales, 
+2026-11-20 03:00:37 1550      CustDiscountAmt, 
+2026-11-20 03:00:37 1551      NetSales, 
+2026-11-20 03:00:37 1552      OrderDiscountAmt, 
+2026-11-20 03:00:37 1553      NetSaleAmt, 
+2026-11-20 03:00:37 1554      MaterialCost, 
+2026-11-20 03:00:37 1555      LaborCost, 
+2026-11-20 03:00:37 1556      OtherCost,
+2026-11-20 03:00:37 1557      SGACost, 
+2026-11-20 03:00:37 1558      TotalCost, 
+2026-11-20 03:00:37 1559      CommisionAmt
+2026-11-20 03:00:37 1560 FROM
+2026-11-20 03:00:37 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:37 1562 (qvd)
+2026-11-20 03:00:38      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:38      1,205,177 lines fetched
+2026-11-20 03:00:38 1499 factsInvoices:
+2026-11-20 03:00:38 1500 LOAD CompanyCode, 
+2026-11-20 03:00:38 1501 	 InvoiceNo, 
+2026-11-20 03:00:38 1502      OrderNo, 
+2026-11-20 03:00:38 1503      InvoiceDate, 
+2026-11-20 03:00:38 1504      DateKey,
+2026-11-20 03:00:38 1505      OrderDate, 
+2026-11-20 03:00:38 1506      RequestDate, 
+2026-11-20 03:00:38 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:38 1508      CustomerCode, 
+2026-11-20 03:00:38 1509      ShipName, 
+2026-11-20 03:00:38 1510      ShipCity, 
+2026-11-20 03:00:38 1511      ShipState, 
+2026-11-20 03:00:38 1512      ShipZipcode, 
+2026-11-20 03:00:38 1513      ShipCountry, 
+2026-11-20 03:00:38 1514      InvHdrProductSales, 
+2026-11-20 03:00:38 1515      InvHdrGrossSales, 
+2026-11-20 03:00:38 1516      InvHdrNetSales, 
+2026-11-20 03:00:38 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:38 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:38 1519      MaterialSurCharge, 
+2026-11-20 03:00:38 1520      FuelSurCharge, 
+2026-11-20 03:00:38 1521      Other, 
+2026-11-20 03:00:38 1522      Tax, 
+2026-11-20 03:00:38 1523      ShipMethod,
+2026-11-20 03:00:38 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:38 1525      InvoiceLineNo, 
+2026-11-20 03:00:38 1526      OrderLineNo, 
+2026-11-20 03:00:38 1527 	 OrderLineTag1,
+2026-11-20 03:00:38 1528 	 OrderLineTag2,
+2026-11-20 03:00:38 1529 	 SoldOrder, 
+2026-11-20 03:00:38 1530 	 
+2026-11-20 03:00:38 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:38 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:38 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:38 1534 	 CoverTypeId, 
+2026-11-20 03:00:38 1535 	 Power,
+2026-11-20 03:00:38 1536 	 PowerPlus,
+2026-11-20 03:00:38 1537 	 PowerMemory,
+2026-11-20 03:00:38 1538 	 Power220V, 
+2026-11-20 03:00:38 1539 	 Swivel,
+2026-11-20 03:00:38 1540 	 DuckCommander,
+2026-11-20 03:00:38 1541 	 iRecliner,
+2026-11-20 03:00:38 1542 	 Socozi,
+2026-11-20 03:00:38 1543 	 Lumbar,  
+2026-11-20 03:00:38 1544 	 WirelessPower,
+2026-11-20 03:00:38 1545 	 NextLevel,
+2026-11-20 03:00:38 1546 	 WirelessCharge,
+2026-11-20 03:00:38 1547      UnitPrice, 
+2026-11-20 03:00:38 1548      QtyShipped, 
+2026-11-20 03:00:38 1549      GrossSales, 
+2026-11-20 03:00:38 1550      CustDiscountAmt, 
+2026-11-20 03:00:38 1551      NetSales, 
+2026-11-20 03:00:38 1552      OrderDiscountAmt, 
+2026-11-20 03:00:38 1553      NetSaleAmt, 
+2026-11-20 03:00:38 1554      MaterialCost, 
+2026-11-20 03:00:38 1555      LaborCost, 
+2026-11-20 03:00:38 1556      OtherCost,
+2026-11-20 03:00:38 1557      SGACost, 
+2026-11-20 03:00:38 1558      TotalCost, 
+2026-11-20 03:00:38 1559      CommisionAmt
+2026-11-20 03:00:38 1560 FROM
+2026-11-20 03:00:38 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:38 1562 (qvd)
+2026-11-20 03:00:39      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:39      1,340,083 lines fetched
+2026-11-20 03:00:39 1499 factsInvoices:
+2026-11-20 03:00:39 1500 LOAD CompanyCode, 
+2026-11-20 03:00:39 1501 	 InvoiceNo, 
+2026-11-20 03:00:39 1502      OrderNo, 
+2026-11-20 03:00:39 1503      InvoiceDate, 
+2026-11-20 03:00:39 1504      DateKey,
+2026-11-20 03:00:39 1505      OrderDate, 
+2026-11-20 03:00:39 1506      RequestDate, 
+2026-11-20 03:00:39 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:39 1508      CustomerCode, 
+2026-11-20 03:00:39 1509      ShipName, 
+2026-11-20 03:00:39 1510      ShipCity, 
+2026-11-20 03:00:39 1511      ShipState, 
+2026-11-20 03:00:39 1512      ShipZipcode, 
+2026-11-20 03:00:39 1513      ShipCountry, 
+2026-11-20 03:00:39 1514      InvHdrProductSales, 
+2026-11-20 03:00:39 1515      InvHdrGrossSales, 
+2026-11-20 03:00:39 1516      InvHdrNetSales, 
+2026-11-20 03:00:39 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:39 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:39 1519      MaterialSurCharge, 
+2026-11-20 03:00:39 1520      FuelSurCharge, 
+2026-11-20 03:00:39 1521      Other, 
+2026-11-20 03:00:39 1522      Tax, 
+2026-11-20 03:00:39 1523      ShipMethod,
+2026-11-20 03:00:39 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:39 1525      InvoiceLineNo, 
+2026-11-20 03:00:39 1526      OrderLineNo, 
+2026-11-20 03:00:39 1527 	 OrderLineTag1,
+2026-11-20 03:00:39 1528 	 OrderLineTag2,
+2026-11-20 03:00:39 1529 	 SoldOrder, 
+2026-11-20 03:00:39 1530 	 
+2026-11-20 03:00:39 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:39 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:39 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:39 1534 	 CoverTypeId, 
+2026-11-20 03:00:39 1535 	 Power,
+2026-11-20 03:00:39 1536 	 PowerPlus,
+2026-11-20 03:00:39 1537 	 PowerMemory,
+2026-11-20 03:00:39 1538 	 Power220V, 
+2026-11-20 03:00:39 1539 	 Swivel,
+2026-11-20 03:00:39 1540 	 DuckCommander,
+2026-11-20 03:00:39 1541 	 iRecliner,
+2026-11-20 03:00:39 1542 	 Socozi,
+2026-11-20 03:00:39 1543 	 Lumbar,  
+2026-11-20 03:00:39 1544 	 WirelessPower,
+2026-11-20 03:00:39 1545 	 NextLevel,
+2026-11-20 03:00:39 1546 	 WirelessCharge,
+2026-11-20 03:00:39 1547      UnitPrice, 
+2026-11-20 03:00:39 1548      QtyShipped, 
+2026-11-20 03:00:39 1549      GrossSales, 
+2026-11-20 03:00:39 1550      CustDiscountAmt, 
+2026-11-20 03:00:39 1551      NetSales, 
+2026-11-20 03:00:39 1552      OrderDiscountAmt, 
+2026-11-20 03:00:39 1553      NetSaleAmt, 
+2026-11-20 03:00:39 1554      MaterialCost, 
+2026-11-20 03:00:39 1555      LaborCost, 
+2026-11-20 03:00:39 1556      OtherCost,
+2026-11-20 03:00:39 1557      SGACost, 
+2026-11-20 03:00:39 1558      TotalCost, 
+2026-11-20 03:00:39 1559      CommisionAmt
+2026-11-20 03:00:39 1560 FROM
+2026-11-20 03:00:39 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:39 1562 (qvd)
+2026-11-20 03:00:40      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:40      1,475,177 lines fetched
+2026-11-20 03:00:40 1499 factsInvoices:
+2026-11-20 03:00:40 1500 LOAD CompanyCode, 
+2026-11-20 03:00:40 1501 	 InvoiceNo, 
+2026-11-20 03:00:40 1502      OrderNo, 
+2026-11-20 03:00:40 1503      InvoiceDate, 
+2026-11-20 03:00:40 1504      DateKey,
+2026-11-20 03:00:40 1505      OrderDate, 
+2026-11-20 03:00:40 1506      RequestDate, 
+2026-11-20 03:00:40 1507      text(CustomerPO) AS CustomerPO, 
+2026-11-20 03:00:40 1508      CustomerCode, 
+2026-11-20 03:00:40 1509      ShipName, 
+2026-11-20 03:00:40 1510      ShipCity, 
+2026-11-20 03:00:40 1511      ShipState, 
+2026-11-20 03:00:40 1512      ShipZipcode, 
+2026-11-20 03:00:40 1513      ShipCountry, 
+2026-11-20 03:00:40 1514      InvHdrProductSales, 
+2026-11-20 03:00:40 1515      InvHdrGrossSales, 
+2026-11-20 03:00:40 1516      InvHdrNetSales, 
+2026-11-20 03:00:40 1517      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:40 1518      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:40 1519      MaterialSurCharge, 
+2026-11-20 03:00:40 1520      FuelSurCharge, 
+2026-11-20 03:00:40 1521      Other, 
+2026-11-20 03:00:40 1522      Tax, 
+2026-11-20 03:00:40 1523      ShipMethod,
+2026-11-20 03:00:40 1524      TEXT(UPPER(OrderCode)) AS OrderCode, 
+2026-11-20 03:00:40 1525      InvoiceLineNo, 
+2026-11-20 03:00:40 1526      OrderLineNo, 
+2026-11-20 03:00:40 1527 	 OrderLineTag1,
+2026-11-20 03:00:40 1528 	 OrderLineTag2,
+2026-11-20 03:00:40 1529 	 SoldOrder, 
+2026-11-20 03:00:40 1530 	 
+2026-11-20 03:00:40 1531 	 text(Style) AS Style, 
+2026-11-20 03:00:40 1532 	 text(ConfigList) AS ConfigList,
+2026-11-20 03:00:40 1533 	 text(Covers) AS Covers,
+2026-11-20 03:00:40 1534 	 CoverTypeId, 
+2026-11-20 03:00:40 1535 	 Power,
+2026-11-20 03:00:40 1536 	 PowerPlus,
+2026-11-20 03:00:40 1537 	 PowerMemory,
+2026-11-20 03:00:40 1538 	 Power220V, 
+2026-11-20 03:00:40 1539 	 Swivel,
+2026-11-20 03:00:40 1540 	 DuckCommander,
+2026-11-20 03:00:40 1541 	 iRecliner,
+2026-11-20 03:00:40 1542 	 Socozi,
+2026-11-20 03:00:40 1543 	 Lumbar,  
+2026-11-20 03:00:40 1544 	 WirelessPower,
+2026-11-20 03:00:40 1545 	 NextLevel,
+2026-11-20 03:00:40 1546 	 WirelessCharge,
+2026-11-20 03:00:40 1547      UnitPrice, 
+2026-11-20 03:00:40 1548      QtyShipped, 
+2026-11-20 03:00:40 1549      GrossSales, 
+2026-11-20 03:00:40 1550      CustDiscountAmt, 
+2026-11-20 03:00:40 1551      NetSales, 
+2026-11-20 03:00:40 1552      OrderDiscountAmt, 
+2026-11-20 03:00:40 1553      NetSaleAmt, 
+2026-11-20 03:00:40 1554      MaterialCost, 
+2026-11-20 03:00:40 1555      LaborCost, 
+2026-11-20 03:00:40 1556      OtherCost,
+2026-11-20 03:00:40 1557      SGACost, 
+2026-11-20 03:00:40 1558      TotalCost, 
+2026-11-20 03:00:40 1559      CommisionAmt
+2026-11-20 03:00:40 1560 FROM
+2026-11-20 03:00:40 1561 [..\QVD\InvoiceDetails\factsInvoices*.qvd]
+2026-11-20 03:00:40 1562 (qvd)
+2026-11-20 03:00:41      	59 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, OrderCode, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, SoldOrder, Style, ConfigList, Covers, CoverTypeId, Power, PowerPlus, PowerMemory, Power220V, Swivel, DuckCommander, iRecliner, Socozi, Lumbar, WirelessPower, NextLevel, WirelessCharge, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:41      1,703,061 lines fetched
+2026-11-20 03:00:41 1564 STORE factsInvoices INTO [..\QVD\factsInvoices.qvd]
+2026-11-20 03:00:42 1566 DROP Table factsInvoices
+2026-11-20 03:00:42 1568 LET ReloadEndTime = Now()
+2026-11-20 03:00:42 1569 LET ReloadTimeTaken = Interval(ReloadEndTime - ReloadStartTime,'h:mm:ss')
+2026-11-20 03:00:42      Execution finished.

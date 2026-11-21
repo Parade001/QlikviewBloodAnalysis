@@ -1,0 +1,1190 @@
+﻿2026-11-20 03:00:46      Execution started.
+2026-11-20 03:00:46      QVB Version                   12.20.20500+2018-03-26 13:04:08+bd4e308
+2026-11-20 03:00:46      CPU Target                    x64
+2026-11-20 03:00:46      Operating System              Windows Server 2012 Datacenter  (64 bit edition)
+2026-11-20 03:00:46      Wow64 mode                    Not using Wow64
+2026-11-20 03:00:46      Language                      0409 English (United States) English
+2026-11-20 03:00:46      Country                       1 United States United States
+2026-11-20 03:00:46      MDAC Version                  6.2.9200.16384
+2026-11-20 03:00:46      MDAC Full Install Version     6.2.9200.16384
+2026-11-20 03:00:46      PreferredCompression          2
+2026-11-20 03:00:46      EnableParallelReload          1
+2026-11-20 03:00:46      ParallelizeQvdLoads           1
+2026-11-20 03:00:46      AutoSaveAfterReload           0
+2026-11-20 03:00:46      BackupBeforeReload            0
+2026-11-20 03:00:46      EnableFlushLog                0
+2026-11-20 03:00:46      SaveInfoWhenSavingFile        0
+2026-11-20 03:00:46      UserLogfileCharset            65001
+2026-11-20 03:00:46      OdbcLoginTimeout              -1
+2026-11-20 03:00:46      OdbcConnectionTimeout         -1
+2026-11-20 03:00:46      LongestPossibleLine           1048576
+2026-11-20 03:00:46      MaxCoreMask                   -1
+2026-11-20 03:00:46      ScriptWantsDbWrite            false
+2026-11-20 03:00:46      ScriptWantsExe                false
+2026-11-20 03:00:46      LogFile CodePage Used:        65001
+2026-11-20 03:00:46      UseMemoryFillPattern          1
+2026-11-20 03:00:46      ScriptMode                    Legacy (gives greater system access) (aka qv11 mode)
+2026-11-20 03:00:46      SequentialThreadCount         13
+2026-11-20 03:00:46      NumberOfCores (effective)     3
+2026-11-20 03:00:46      ReloadCodebase                Bnf
+2026-11-20 03:00:46      Reload Executed By            SOMOAPP\qvadmin
+2026-11-20 03:00:46      Process Executing             QVB
+2026-11-20 03:00:46      Process ID                    2508
+2026-11-20 03:00:46 0002 SET ThousandSep=','
+2026-11-20 03:00:46 0003 SET DecimalSep='.'
+2026-11-20 03:00:46 0004 SET MoneyThousandSep=','
+2026-11-20 03:00:46 0005 SET MoneyDecimalSep='.'
+2026-11-20 03:00:46 0006 SET MoneyFormat='$#,##0.00;($#,##0.00)'
+2026-11-20 03:00:46 0007 SET TimeFormat='h:mm:ss TT'
+2026-11-20 03:00:46 0008 SET DateFormat='M/D/YYYY'
+2026-11-20 03:00:46 0009 SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT'
+2026-11-20 03:00:46 0010 SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec'
+2026-11-20 03:00:46 0011 SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun'
+2026-11-20 03:00:46 0013 Let ReloadStartTime = Now()
+2026-11-20 03:00:46 0375 factsInvoices:
+2026-11-20 03:00:46 0376 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:46 0377 		Document AS InvoiceNo, 
+2026-11-20 03:00:46 0378 		InvoiceDate, 
+2026-11-20 03:00:46 0379 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:46 0380 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:46 0381 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:46 0382 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:46 0383 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:46 0384 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:46 0385 		ShipName, 
+2026-11-20 03:00:46 0386 		ShipCity, 
+2026-11-20 03:00:46 0387 		ShipState, 
+2026-11-20 03:00:46 0388 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:46 0389 		ShipCountry, 
+2026-11-20 03:00:46 0390 		InvHdrProductSales, 
+2026-11-20 03:00:46 0391 		InvHdrGrossSales, 
+2026-11-20 03:00:46 0392 		InvHdrNetSales, 
+2026-11-20 03:00:46 0393 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:46 0394 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:46 0395 		MaterialSurCharge, 
+2026-11-20 03:00:46 0396 		FuelSurCharge, 
+2026-11-20 03:00:46 0397 		Other, 
+2026-11-20 03:00:46 0398 		Tax, 
+2026-11-20 03:00:46 0399 		ShipMethod
+2026-11-20 03:00:46 0400 FROM
+2026-11-20 03:00:46 0401 [..\Data\FFI_InvoiceHeader2019.csv]
+2026-11-20 03:00:46 0402 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:47      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:47      18,035 lines fetched
+2026-11-20 03:00:47 0404 Outer Join(factsInvoices)
+2026-11-20 03:00:47 0405 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:47 0406 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:47 0407 		OrderNo AS OrderNo, 
+2026-11-20 03:00:47 0408 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:47 0409 		OrderLineTag1,
+2026-11-20 03:00:47 0410 		OrderLineTag2, 
+2026-11-20 03:00:47 0411 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:47 0412      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:47 0413      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:47 0414 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:47 0415 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:47 0416 
+2026-11-20 03:00:47 0417 
+2026-11-20 03:00:47 0418 
+2026-11-20 03:00:47 0419 
+2026-11-20 03:00:47 0420 
+2026-11-20 03:00:47 0421 
+2026-11-20 03:00:47 0422 
+2026-11-20 03:00:47 0423 
+2026-11-20 03:00:47 0424 
+2026-11-20 03:00:47 0425 
+2026-11-20 03:00:47 0426 		UnitPrice, 
+2026-11-20 03:00:47 0427 		QtyShipped, 
+2026-11-20 03:00:47 0428 		GrossSales, 
+2026-11-20 03:00:47 0429 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:47 0430 		NetSales, 
+2026-11-20 03:00:47 0431 		OrderDiscountAmt, 
+2026-11-20 03:00:47 0432 		NetSaleAmt,
+2026-11-20 03:00:47 0433 		MaterialCost, 
+2026-11-20 03:00:47 0434 		LaborCost, 
+2026-11-20 03:00:47 0435 		OtherCost,
+2026-11-20 03:00:47 0436 		SGACost, 
+2026-11-20 03:00:47 0437 		TotalCost, 
+2026-11-20 03:00:47 0438 		CommisionAmt
+2026-11-20 03:00:47 0439 FROM
+2026-11-20 03:00:47 0440 [..\Data\FFI_InvoiceDetail2019.csv]
+2026-11-20 03:00:47 0441 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:48      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:48      114,570 lines fetched
+2026-11-20 03:00:48      Joining/Keeping
+2026-11-20 03:00:48 0443 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2019.qvd]
+2026-11-20 03:00:48 0445 DROP Table factsInvoices
+2026-11-20 03:00:48 0447 factsInvoices:
+2026-11-20 03:00:48 0448 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:48 0449 		Document AS InvoiceNo, 
+2026-11-20 03:00:48 0450 		InvoiceDate, 
+2026-11-20 03:00:48 0451 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:48 0452 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:48 0453 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:48 0454 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:48 0455 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:48 0456 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:48 0457 		ShipName, 
+2026-11-20 03:00:48 0458 		ShipCity, 
+2026-11-20 03:00:48 0459 		ShipState, 
+2026-11-20 03:00:48 0460 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:48 0461 		ShipCountry, 
+2026-11-20 03:00:48 0462 		InvHdrProductSales, 
+2026-11-20 03:00:48 0463 		InvHdrGrossSales, 
+2026-11-20 03:00:48 0464 		InvHdrNetSales, 
+2026-11-20 03:00:48 0465 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:48 0466 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:48 0467 		MaterialSurCharge, 
+2026-11-20 03:00:48 0468 		FuelSurCharge, 
+2026-11-20 03:00:48 0469 		Other, 
+2026-11-20 03:00:48 0470 		Tax, 
+2026-11-20 03:00:48 0471 		ShipMethod
+2026-11-20 03:00:48 0472 FROM
+2026-11-20 03:00:48 0473 [..\Data\FFI_InvoiceHeader2020.csv]
+2026-11-20 03:00:48 0474 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:48      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:48      16,230 lines fetched
+2026-11-20 03:00:48 0476 Outer Join(factsInvoices)
+2026-11-20 03:00:48 0477 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:48 0478 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:48 0479 		OrderNo AS OrderNo, 
+2026-11-20 03:00:48 0480 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:48 0481 		OrderLineTag1,
+2026-11-20 03:00:48 0482 		OrderLineTag2, 
+2026-11-20 03:00:48 0483 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:48 0484      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:48 0485      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:48 0486 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:48 0487 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:48 0488 
+2026-11-20 03:00:48 0489 
+2026-11-20 03:00:48 0490 
+2026-11-20 03:00:48 0491 
+2026-11-20 03:00:48 0492 
+2026-11-20 03:00:48 0493 
+2026-11-20 03:00:48 0494 
+2026-11-20 03:00:48 0495 
+2026-11-20 03:00:48 0496 
+2026-11-20 03:00:48 0497 
+2026-11-20 03:00:48 0498 		UnitPrice, 
+2026-11-20 03:00:48 0499 		QtyShipped, 
+2026-11-20 03:00:48 0500 		GrossSales, 
+2026-11-20 03:00:48 0501 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:48 0502 		NetSales, 
+2026-11-20 03:00:48 0503 		OrderDiscountAmt, 
+2026-11-20 03:00:48 0504 		NetSaleAmt,
+2026-11-20 03:00:48 0505 		MaterialCost, 
+2026-11-20 03:00:48 0506 		LaborCost, 
+2026-11-20 03:00:48 0507 		OtherCost,
+2026-11-20 03:00:48 0508 		SGACost, 
+2026-11-20 03:00:48 0509 		TotalCost, 
+2026-11-20 03:00:48 0510 		CommisionAmt
+2026-11-20 03:00:48 0511 FROM
+2026-11-20 03:00:48 0512 [..\Data\FFI_InvoiceDetail2020.csv]
+2026-11-20 03:00:48 0513 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:49      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:49      84,150 lines fetched
+2026-11-20 03:00:49      Joining/Keeping
+2026-11-20 03:00:49 0515 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2020.qvd]
+2026-11-20 03:00:49 0517 DROP Table factsInvoices
+2026-11-20 03:00:49 0519 factsInvoices:
+2026-11-20 03:00:49 0520 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:49 0521 		Document AS InvoiceNo, 
+2026-11-20 03:00:49 0522 		InvoiceDate, 
+2026-11-20 03:00:49 0523 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:49 0524 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:49 0525 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:49 0526 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:49 0527 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:49 0528 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:49 0529 		ShipName, 
+2026-11-20 03:00:49 0530 		ShipCity, 
+2026-11-20 03:00:49 0531 		ShipState, 
+2026-11-20 03:00:49 0532 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:49 0533 		ShipCountry, 
+2026-11-20 03:00:49 0534 		InvHdrProductSales, 
+2026-11-20 03:00:49 0535 		InvHdrGrossSales, 
+2026-11-20 03:00:49 0536 		InvHdrNetSales, 
+2026-11-20 03:00:49 0537 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:49 0538 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:49 0539 		MaterialSurCharge, 
+2026-11-20 03:00:49 0540 		FuelSurCharge, 
+2026-11-20 03:00:49 0541 		Other, 
+2026-11-20 03:00:49 0542 		Tax, 
+2026-11-20 03:00:49 0543 		ShipMethod
+2026-11-20 03:00:49 0544 FROM
+2026-11-20 03:00:49 0545 [..\Data\FFI_InvoiceHeader2021.csv]
+2026-11-20 03:00:49 0546 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:49      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:49      16,521 lines fetched
+2026-11-20 03:00:49 0548 Outer Join(factsInvoices)
+2026-11-20 03:00:49 0549 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:49 0550 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:49 0551 		OrderNo AS OrderNo, 
+2026-11-20 03:00:49 0552 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:49 0553 		OrderLineTag1,
+2026-11-20 03:00:49 0554 		OrderLineTag2, 
+2026-11-20 03:00:49 0555 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:49 0556      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:49 0557      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:49 0558 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:49 0559 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:49 0560 
+2026-11-20 03:00:49 0561 
+2026-11-20 03:00:49 0562 
+2026-11-20 03:00:49 0563 
+2026-11-20 03:00:49 0564 
+2026-11-20 03:00:49 0565 
+2026-11-20 03:00:49 0566 
+2026-11-20 03:00:49 0567 
+2026-11-20 03:00:49 0568 
+2026-11-20 03:00:49 0569 
+2026-11-20 03:00:49 0570 		UnitPrice, 
+2026-11-20 03:00:49 0571 		QtyShipped, 
+2026-11-20 03:00:49 0572 		GrossSales, 
+2026-11-20 03:00:49 0573 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:49 0574 		NetSales, 
+2026-11-20 03:00:49 0575 		OrderDiscountAmt, 
+2026-11-20 03:00:49 0576 		NetSaleAmt,
+2026-11-20 03:00:49 0577 		MaterialCost, 
+2026-11-20 03:00:49 0578 		LaborCost, 
+2026-11-20 03:00:49 0579 		OtherCost,
+2026-11-20 03:00:49 0580 		SGACost, 
+2026-11-20 03:00:49 0581 		TotalCost, 
+2026-11-20 03:00:49 0582 		CommisionAmt
+2026-11-20 03:00:49 0583 FROM
+2026-11-20 03:00:49 0584 [..\Data\FFI_InvoiceDetail2021.csv]
+2026-11-20 03:00:49 0585 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:50      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:50      77,686 lines fetched
+2026-11-20 03:00:50      Joining/Keeping
+2026-11-20 03:00:50 0587 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2021.qvd]
+2026-11-20 03:00:50 0589 DROP Table factsInvoices
+2026-11-20 03:00:50 0591 factsInvoices:
+2026-11-20 03:00:50 0592 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:50 0593 		Document AS InvoiceNo, 
+2026-11-20 03:00:50 0594 		InvoiceDate, 
+2026-11-20 03:00:50 0595 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:50 0596 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:50 0597 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:50 0598 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:50 0599 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:50 0600 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:50 0601 		ShipName, 
+2026-11-20 03:00:50 0602 		ShipCity, 
+2026-11-20 03:00:50 0603 		ShipState, 
+2026-11-20 03:00:50 0604 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:50 0605 		ShipCountry, 
+2026-11-20 03:00:50 0606 		InvHdrProductSales, 
+2026-11-20 03:00:50 0607 		InvHdrGrossSales, 
+2026-11-20 03:00:50 0608 		InvHdrNetSales, 
+2026-11-20 03:00:50 0609 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:50 0610 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:50 0611 		MaterialSurCharge, 
+2026-11-20 03:00:50 0612 		FuelSurCharge, 
+2026-11-20 03:00:50 0613 		Other, 
+2026-11-20 03:00:50 0614 		Tax, 
+2026-11-20 03:00:50 0615 		ShipMethod
+2026-11-20 03:00:50 0616 FROM
+2026-11-20 03:00:50 0617 [..\Data\FFI_InvoiceHeader2022.csv]
+2026-11-20 03:00:50 0618 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:50      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:50      13,029 lines fetched
+2026-11-20 03:00:50 0620 Outer Join(factsInvoices)
+2026-11-20 03:00:50 0621 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:50 0622 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:50 0623 		OrderNo AS OrderNo, 
+2026-11-20 03:00:50 0624 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:50 0625 		OrderLineTag1,
+2026-11-20 03:00:50 0626 		OrderLineTag2, 
+2026-11-20 03:00:50 0627 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:50 0628      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:50 0629      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:50 0630 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:50 0631 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:50 0632 
+2026-11-20 03:00:50 0633 
+2026-11-20 03:00:50 0634 
+2026-11-20 03:00:50 0635 
+2026-11-20 03:00:50 0636 
+2026-11-20 03:00:50 0637 
+2026-11-20 03:00:50 0638 
+2026-11-20 03:00:50 0639 
+2026-11-20 03:00:50 0640 
+2026-11-20 03:00:50 0641 
+2026-11-20 03:00:50 0642 		UnitPrice, 
+2026-11-20 03:00:50 0643 		QtyShipped, 
+2026-11-20 03:00:50 0644 		GrossSales, 
+2026-11-20 03:00:50 0645 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:50 0646 		NetSales, 
+2026-11-20 03:00:50 0647 		OrderDiscountAmt, 
+2026-11-20 03:00:50 0648 		NetSaleAmt,
+2026-11-20 03:00:50 0649 		MaterialCost, 
+2026-11-20 03:00:50 0650 		LaborCost, 
+2026-11-20 03:00:50 0651 		OtherCost,
+2026-11-20 03:00:50 0652 		SGACost, 
+2026-11-20 03:00:50 0653 		TotalCost, 
+2026-11-20 03:00:50 0654 		CommisionAmt
+2026-11-20 03:00:50 0655 FROM
+2026-11-20 03:00:50 0656 [..\Data\FFI_InvoiceDetail2022.csv]
+2026-11-20 03:00:50 0657 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:50      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:50      63,820 lines fetched
+2026-11-20 03:00:50      Joining/Keeping
+2026-11-20 03:00:50 0659 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2022.qvd]
+2026-11-20 03:00:51 0661 DROP Table factsInvoices
+2026-11-20 03:00:51 0663 factsInvoices:
+2026-11-20 03:00:51 0664 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:51 0665 		Document AS InvoiceNo, 
+2026-11-20 03:00:51 0666 		InvoiceDate, 
+2026-11-20 03:00:51 0667 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:51 0668 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:51 0669 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:51 0670 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:51 0671 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:51 0672 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:51 0673 		ShipName, 
+2026-11-20 03:00:51 0674 		ShipCity, 
+2026-11-20 03:00:51 0675 		ShipState, 
+2026-11-20 03:00:51 0676 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:51 0677 		ShipCountry, 
+2026-11-20 03:00:51 0678 		InvHdrProductSales, 
+2026-11-20 03:00:51 0679 		InvHdrGrossSales, 
+2026-11-20 03:00:51 0680 		InvHdrNetSales, 
+2026-11-20 03:00:51 0681 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:51 0682 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:51 0683 		MaterialSurCharge, 
+2026-11-20 03:00:51 0684 		FuelSurCharge, 
+2026-11-20 03:00:51 0685 		Other, 
+2026-11-20 03:00:51 0686 		Tax, 
+2026-11-20 03:00:51 0687 		ShipMethod
+2026-11-20 03:00:51 0688 FROM
+2026-11-20 03:00:51 0689 [..\Data\FFI_InvoiceHeader2023.csv]
+2026-11-20 03:00:51 0690 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:51      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:51      16,582 lines fetched
+2026-11-20 03:00:51 0692 Outer Join(factsInvoices)
+2026-11-20 03:00:51 0693 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:51 0694 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:51 0695 		OrderNo AS OrderNo, 
+2026-11-20 03:00:51 0696 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:51 0697 		OrderLineTag1,
+2026-11-20 03:00:51 0698 		OrderLineTag2, 
+2026-11-20 03:00:51 0699 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:51 0700      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:51 0701      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:51 0702 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:51 0703 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:51 0704 
+2026-11-20 03:00:51 0705 
+2026-11-20 03:00:51 0706 
+2026-11-20 03:00:51 0707 
+2026-11-20 03:00:51 0708 
+2026-11-20 03:00:51 0709 
+2026-11-20 03:00:51 0710 
+2026-11-20 03:00:51 0711 
+2026-11-20 03:00:51 0712 
+2026-11-20 03:00:51 0713 
+2026-11-20 03:00:51 0714 		UnitPrice, 
+2026-11-20 03:00:51 0715 		QtyShipped, 
+2026-11-20 03:00:51 0716 		GrossSales, 
+2026-11-20 03:00:51 0717 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:51 0718 		NetSales, 
+2026-11-20 03:00:51 0719 		OrderDiscountAmt, 
+2026-11-20 03:00:51 0720 		NetSaleAmt,
+2026-11-20 03:00:51 0721 		MaterialCost, 
+2026-11-20 03:00:51 0722 		LaborCost, 
+2026-11-20 03:00:51 0723 		OtherCost,
+2026-11-20 03:00:51 0724 		SGACost, 
+2026-11-20 03:00:51 0725 		TotalCost, 
+2026-11-20 03:00:51 0726 		CommisionAmt
+2026-11-20 03:00:51 0727 FROM
+2026-11-20 03:00:51 0728 [..\Data\FFI_InvoiceDetail2023.csv]
+2026-11-20 03:00:51 0729 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:51      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:51      69,515 lines fetched
+2026-11-20 03:00:51      Joining/Keeping
+2026-11-20 03:00:51 0731 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2023.qvd]
+2026-11-20 03:00:51 0733 DROP Table factsInvoices
+2026-11-20 03:00:51 0735 factsInvoices:
+2026-11-20 03:00:51 0736 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:51 0737 		Document AS InvoiceNo, 
+2026-11-20 03:00:51 0738 		InvoiceDate, 
+2026-11-20 03:00:51 0739 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:51 0740 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:51 0741 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:51 0742 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:51 0743 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:51 0744 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:51 0745 		ShipName, 
+2026-11-20 03:00:51 0746 		ShipCity, 
+2026-11-20 03:00:51 0747 		ShipState, 
+2026-11-20 03:00:51 0748 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:51 0749 		ShipCountry, 
+2026-11-20 03:00:51 0750 		InvHdrProductSales, 
+2026-11-20 03:00:51 0751 		InvHdrGrossSales, 
+2026-11-20 03:00:51 0752 		InvHdrNetSales, 
+2026-11-20 03:00:51 0753 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:51 0754 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:51 0755 		MaterialSurCharge, 
+2026-11-20 03:00:51 0756 		FuelSurCharge, 
+2026-11-20 03:00:51 0757 		Other, 
+2026-11-20 03:00:51 0758 		Tax, 
+2026-11-20 03:00:51 0759 		ShipMethod
+2026-11-20 03:00:51 0760 FROM
+2026-11-20 03:00:51 0761 [..\Data\FFI_InvoiceHeader2024.csv]
+2026-11-20 03:00:51 0762 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:51      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:51      17,350 lines fetched
+2026-11-20 03:00:52 0764 Outer Join(factsInvoices)
+2026-11-20 03:00:52 0765 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:52 0766 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:52 0767 		OrderNo AS OrderNo, 
+2026-11-20 03:00:52 0768 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:52 0769 		OrderLineTag1,
+2026-11-20 03:00:52 0770 		OrderLineTag2, 
+2026-11-20 03:00:52 0771 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:52 0772      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:52 0773      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:52 0774 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:52 0775 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:52 0776 
+2026-11-20 03:00:52 0777 
+2026-11-20 03:00:52 0778 
+2026-11-20 03:00:52 0779 
+2026-11-20 03:00:52 0780 
+2026-11-20 03:00:52 0781 
+2026-11-20 03:00:52 0782 
+2026-11-20 03:00:52 0783 
+2026-11-20 03:00:52 0784 
+2026-11-20 03:00:52 0785 
+2026-11-20 03:00:52 0786 		UnitPrice, 
+2026-11-20 03:00:52 0787 		QtyShipped, 
+2026-11-20 03:00:52 0788 		GrossSales, 
+2026-11-20 03:00:52 0789 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:52 0790 		NetSales, 
+2026-11-20 03:00:52 0791 		OrderDiscountAmt, 
+2026-11-20 03:00:52 0792 		NetSaleAmt,
+2026-11-20 03:00:52 0793 		MaterialCost, 
+2026-11-20 03:00:52 0794 		LaborCost, 
+2026-11-20 03:00:52 0795 		OtherCost,
+2026-11-20 03:00:52 0796 		SGACost, 
+2026-11-20 03:00:52 0797 		TotalCost, 
+2026-11-20 03:00:52 0798 		CommisionAmt
+2026-11-20 03:00:52 0799 FROM
+2026-11-20 03:00:52 0800 [..\Data\FFI_InvoiceDetail2024.csv]
+2026-11-20 03:00:52 0801 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:52      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:52      61,551 lines fetched
+2026-11-20 03:00:52      Joining/Keeping
+2026-11-20 03:00:52 0803 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2024.qvd]
+2026-11-20 03:00:52 0805 DROP Table factsInvoices
+2026-11-20 03:00:52 0807 factsInvoices:
+2026-11-20 03:00:52 0808 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:52 0809 		Document AS InvoiceNo, 
+2026-11-20 03:00:52 0810 		InvoiceDate, 
+2026-11-20 03:00:52 0811 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:52 0812 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:52 0813 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:52 0814 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:52 0815 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:52 0816 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:52 0817 		ShipName, 
+2026-11-20 03:00:52 0818 		ShipCity, 
+2026-11-20 03:00:52 0819 		ShipState, 
+2026-11-20 03:00:52 0820 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:52 0821 		ShipCountry, 
+2026-11-20 03:00:52 0822 		InvHdrProductSales, 
+2026-11-20 03:00:52 0823 		InvHdrGrossSales, 
+2026-11-20 03:00:52 0824 		InvHdrNetSales, 
+2026-11-20 03:00:52 0825 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:52 0826 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:52 0827 		MaterialSurCharge, 
+2026-11-20 03:00:52 0828 		FuelSurCharge, 
+2026-11-20 03:00:52 0829 		Other, 
+2026-11-20 03:00:52 0830 		Tax, 
+2026-11-20 03:00:52 0831 		ShipMethod
+2026-11-20 03:00:52 0832 FROM
+2026-11-20 03:00:52 0833 [..\Data\FFI_InvoiceHeader2025.csv]
+2026-11-20 03:00:52 0834 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:52      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:52      16,037 lines fetched
+2026-11-20 03:00:52 0836 Outer Join(factsInvoices)
+2026-11-20 03:00:52 0837 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:52 0838 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:52 0839 		OrderNo AS OrderNo, 
+2026-11-20 03:00:52 0840 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:52 0841 		OrderLineTag1,
+2026-11-20 03:00:52 0842 		OrderLineTag2, 
+2026-11-20 03:00:52 0843 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:52 0844      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:52 0845      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:52 0846 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:52 0847 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:52 0848 
+2026-11-20 03:00:52 0849 
+2026-11-20 03:00:52 0850 
+2026-11-20 03:00:52 0851 
+2026-11-20 03:00:52 0852 
+2026-11-20 03:00:52 0853 
+2026-11-20 03:00:52 0854 
+2026-11-20 03:00:52 0855 
+2026-11-20 03:00:52 0856 
+2026-11-20 03:00:52 0857 
+2026-11-20 03:00:52 0858 		UnitPrice, 
+2026-11-20 03:00:52 0859 		QtyShipped, 
+2026-11-20 03:00:52 0860 		GrossSales, 
+2026-11-20 03:00:52 0861 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:52 0862 		NetSales, 
+2026-11-20 03:00:52 0863 		OrderDiscountAmt, 
+2026-11-20 03:00:52 0864 		NetSaleAmt,
+2026-11-20 03:00:52 0865 		MaterialCost, 
+2026-11-20 03:00:52 0866 		LaborCost, 
+2026-11-20 03:00:52 0867 		OtherCost,
+2026-11-20 03:00:52 0868 		SGACost, 
+2026-11-20 03:00:52 0869 		TotalCost, 
+2026-11-20 03:00:52 0870 		CommisionAmt
+2026-11-20 03:00:52 0871 FROM
+2026-11-20 03:00:52 0872 [..\Data\FFI_InvoiceDetail2025.csv]
+2026-11-20 03:00:52 0873 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:53      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:53      57,158 lines fetched
+2026-11-20 03:00:53      Joining/Keeping
+2026-11-20 03:00:53 0875 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2025.qvd]
+2026-11-20 03:00:53 0877 DROP Table factsInvoices
+2026-11-20 03:00:53 0879 factsInvoices:
+2026-11-20 03:00:53 0880 LOAD	'FFI' AS CompanyCode,
+2026-11-20 03:00:53 0881 		Document AS InvoiceNo, 
+2026-11-20 03:00:53 0882 		InvoiceDate, 
+2026-11-20 03:00:53 0883 		Num(Floor(InvoiceDate)) AS DateKey,
+2026-11-20 03:00:53 0884 		InvoiceOrderNo AS OrderNo, 
+2026-11-20 03:00:53 0885 		InvoiceOrderDate AS OrderDate, 
+2026-11-20 03:00:53 0886 		InvoiceRequestDate AS RequestDate, 
+2026-11-20 03:00:53 0887 		text(InvoiceCustomerPO) AS CustomerPO, 
+2026-11-20 03:00:53 0888 		text(InvoiceCustomerCode) AS CustomerCode, 
+2026-11-20 03:00:53 0889 		ShipName, 
+2026-11-20 03:00:53 0890 		ShipCity, 
+2026-11-20 03:00:53 0891 		ShipState, 
+2026-11-20 03:00:53 0892 		text(ShipZip) AS ShipZipcode, 
+2026-11-20 03:00:53 0893 		ShipCountry, 
+2026-11-20 03:00:53 0894 		InvHdrProductSales, 
+2026-11-20 03:00:53 0895 		InvHdrGrossSales, 
+2026-11-20 03:00:53 0896 		InvHdrNetSales, 
+2026-11-20 03:00:53 0897 		InvHdrCustDiscountAmt, 
+2026-11-20 03:00:53 0898 		InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:53 0899 		MaterialSurCharge, 
+2026-11-20 03:00:53 0900 		FuelSurCharge, 
+2026-11-20 03:00:53 0901 		Other, 
+2026-11-20 03:00:53 0902 		Tax, 
+2026-11-20 03:00:53 0903 		ShipMethod
+2026-11-20 03:00:53 0904 FROM
+2026-11-20 03:00:53 0905 [..\Data\FFI_InvoiceHeader2026.csv]
+2026-11-20 03:00:53 0906 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:53      	24 fields found: CompanyCode, InvoiceNo, InvoiceDate, DateKey, OrderNo, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, 
+2026-11-20 03:00:53      13,818 lines fetched
+2026-11-20 03:00:53 0908 Outer Join(factsInvoices)
+2026-11-20 03:00:53 0909 LOAD	InvoiceNo AS InvoiceNo, 
+2026-11-20 03:00:53 0910 		InvoiceLineNo AS InvoiceLineNo, 
+2026-11-20 03:00:53 0911 		OrderNo AS OrderNo, 
+2026-11-20 03:00:53 0912 		OrderLineNo AS OrderLineNo, 
+2026-11-20 03:00:53 0913 		OrderLineTag1,
+2026-11-20 03:00:53 0914 		OrderLineTag2, 
+2026-11-20 03:00:53 0915 		text(Style) AS StyleFusionFull, 
+2026-11-20 03:00:53 0916      	text(SubField(Style, ' ', 1)) AS Style,
+2026-11-20 03:00:53 0917      	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS ConfigList,
+2026-11-20 03:00:53 0918 	 	Capitalize(Trim(Mid(Style, index(Style, ' ')))) AS Covers,
+2026-11-20 03:00:53 0919 		'CF-FAB' AS CoverTypeId, 
+2026-11-20 03:00:53 0920 
+2026-11-20 03:00:53 0921 
+2026-11-20 03:00:53 0922 
+2026-11-20 03:00:53 0923 
+2026-11-20 03:00:53 0924 
+2026-11-20 03:00:53 0925 
+2026-11-20 03:00:53 0926 
+2026-11-20 03:00:53 0927 
+2026-11-20 03:00:53 0928 
+2026-11-20 03:00:53 0929 
+2026-11-20 03:00:53 0930 		UnitPrice, 
+2026-11-20 03:00:53 0931 		QtyShipped, 
+2026-11-20 03:00:53 0932 		GrossSales, 
+2026-11-20 03:00:53 0933 		CustDiscAmt AS CustDiscountAmt, 
+2026-11-20 03:00:53 0934 		NetSales, 
+2026-11-20 03:00:53 0935 		OrderDiscountAmt, 
+2026-11-20 03:00:53 0936 		NetSaleAmt,
+2026-11-20 03:00:53 0937 		MaterialCost, 
+2026-11-20 03:00:53 0938 		LaborCost, 
+2026-11-20 03:00:53 0939 		OtherCost,
+2026-11-20 03:00:53 0940 		SGACost, 
+2026-11-20 03:00:53 0941 		TotalCost, 
+2026-11-20 03:00:53 0942 		CommisionAmt
+2026-11-20 03:00:53 0943 FROM
+2026-11-20 03:00:53 0944 [..\Data\FFI_InvoiceDetail2026.csv]
+2026-11-20 03:00:53 0945 (txt, codepage is 1252, embedded labels, delimiter is ',', msq)
+2026-11-20 03:00:53      	24 fields found: InvoiceNo, InvoiceLineNo, OrderNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:53      47,852 lines fetched
+2026-11-20 03:00:53      Joining/Keeping
+2026-11-20 03:00:53 0947 STORE factsInvoices INTO [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices2026.qvd]
+2026-11-20 03:00:53 0949 DROP Table factsInvoices
+2026-11-20 03:00:53 0951 factsInvoices:
+2026-11-20 03:00:53 0952 LOAD CompanyCode,
+2026-11-20 03:00:53 0953 	 InvoiceNo, 
+2026-11-20 03:00:53 0954      OrderNo, 
+2026-11-20 03:00:53 0955      InvoiceDate, 
+2026-11-20 03:00:53 0956      DateKey,
+2026-11-20 03:00:53 0957      OrderDate, 
+2026-11-20 03:00:53 0958      RequestDate, 
+2026-11-20 03:00:53 0959      CustomerPO, 
+2026-11-20 03:00:53 0960      CustomerCode, 
+2026-11-20 03:00:53 0961      ShipName, 
+2026-11-20 03:00:53 0962      ShipCity, 
+2026-11-20 03:00:53 0963      ShipState, 
+2026-11-20 03:00:53 0964      ShipZipcode, 
+2026-11-20 03:00:53 0965      ShipCountry, 
+2026-11-20 03:00:53 0966      InvHdrProductSales, 
+2026-11-20 03:00:53 0967      InvHdrGrossSales, 
+2026-11-20 03:00:53 0968      InvHdrNetSales, 
+2026-11-20 03:00:53 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:53 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:53 0971      MaterialSurCharge, 
+2026-11-20 03:00:53 0972      FuelSurCharge, 
+2026-11-20 03:00:53 0973      Other, 
+2026-11-20 03:00:53 0974      Tax, 
+2026-11-20 03:00:53 0975      ShipMethod, 
+2026-11-20 03:00:53 0976      InvoiceLineNo, 
+2026-11-20 03:00:53 0977      OrderLineNo, 
+2026-11-20 03:00:53 0978 	 OrderLineTag1,
+2026-11-20 03:00:53 0979 	 OrderLineTag2,
+2026-11-20 03:00:53 0980 	 StyleFusionFull, 
+2026-11-20 03:00:53 0981 	 Style, 
+2026-11-20 03:00:53 0982 	 ConfigList,
+2026-11-20 03:00:53 0983 	 Covers,
+2026-11-20 03:00:53 0984 	 CoverTypeId, 
+2026-11-20 03:00:53 0985 
+2026-11-20 03:00:53 0986 
+2026-11-20 03:00:53 0987 
+2026-11-20 03:00:53 0988 
+2026-11-20 03:00:53 0989 
+2026-11-20 03:00:53 0990 
+2026-11-20 03:00:53 0991 
+2026-11-20 03:00:53 0992 
+2026-11-20 03:00:53 0993 
+2026-11-20 03:00:53 0994 
+2026-11-20 03:00:53 0995      UnitPrice, 
+2026-11-20 03:00:53 0996      QtyShipped, 
+2026-11-20 03:00:53 0997      GrossSales, 
+2026-11-20 03:00:53 0998      CustDiscountAmt, 
+2026-11-20 03:00:53 0999      NetSales, 
+2026-11-20 03:00:53 1000      OrderDiscountAmt, 
+2026-11-20 03:00:53 1001      NetSaleAmt, 
+2026-11-20 03:00:53 1002      MaterialCost, 
+2026-11-20 03:00:53 1003      LaborCost, 
+2026-11-20 03:00:53 1004      OtherCost,
+2026-11-20 03:00:53 1005      SGACost, 
+2026-11-20 03:00:53 1006      TotalCost, 
+2026-11-20 03:00:53 1007      CommisionAmt
+2026-11-20 03:00:53 1008 FROM
+2026-11-20 03:00:53 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:53 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      86,945 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      201,590 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      285,801 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      363,619 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      427,508 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      497,120 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      558,796 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      616,008 lines fetched
+2026-11-20 03:00:54 0951 factsInvoices:
+2026-11-20 03:00:54 0952 LOAD CompanyCode,
+2026-11-20 03:00:54 0953 	 InvoiceNo, 
+2026-11-20 03:00:54 0954      OrderNo, 
+2026-11-20 03:00:54 0955      InvoiceDate, 
+2026-11-20 03:00:54 0956      DateKey,
+2026-11-20 03:00:54 0957      OrderDate, 
+2026-11-20 03:00:54 0958      RequestDate, 
+2026-11-20 03:00:54 0959      CustomerPO, 
+2026-11-20 03:00:54 0960      CustomerCode, 
+2026-11-20 03:00:54 0961      ShipName, 
+2026-11-20 03:00:54 0962      ShipCity, 
+2026-11-20 03:00:54 0963      ShipState, 
+2026-11-20 03:00:54 0964      ShipZipcode, 
+2026-11-20 03:00:54 0965      ShipCountry, 
+2026-11-20 03:00:54 0966      InvHdrProductSales, 
+2026-11-20 03:00:54 0967      InvHdrGrossSales, 
+2026-11-20 03:00:54 0968      InvHdrNetSales, 
+2026-11-20 03:00:54 0969      InvHdrCustDiscountAmt, 
+2026-11-20 03:00:54 0970      InvHdrOrderDiscountAmt, 
+2026-11-20 03:00:54 0971      MaterialSurCharge, 
+2026-11-20 03:00:54 0972      FuelSurCharge, 
+2026-11-20 03:00:54 0973      Other, 
+2026-11-20 03:00:54 0974      Tax, 
+2026-11-20 03:00:54 0975      ShipMethod, 
+2026-11-20 03:00:54 0976      InvoiceLineNo, 
+2026-11-20 03:00:54 0977      OrderLineNo, 
+2026-11-20 03:00:54 0978 	 OrderLineTag1,
+2026-11-20 03:00:54 0979 	 OrderLineTag2,
+2026-11-20 03:00:54 0980 	 StyleFusionFull, 
+2026-11-20 03:00:54 0981 	 Style, 
+2026-11-20 03:00:54 0982 	 ConfigList,
+2026-11-20 03:00:54 0983 	 Covers,
+2026-11-20 03:00:54 0984 	 CoverTypeId, 
+2026-11-20 03:00:54 0985 
+2026-11-20 03:00:54 0986 
+2026-11-20 03:00:54 0987 
+2026-11-20 03:00:54 0988 
+2026-11-20 03:00:54 0989 
+2026-11-20 03:00:54 0990 
+2026-11-20 03:00:54 0991 
+2026-11-20 03:00:54 0992 
+2026-11-20 03:00:54 0993 
+2026-11-20 03:00:54 0994 
+2026-11-20 03:00:54 0995      UnitPrice, 
+2026-11-20 03:00:54 0996      QtyShipped, 
+2026-11-20 03:00:54 0997      GrossSales, 
+2026-11-20 03:00:54 0998      CustDiscountAmt, 
+2026-11-20 03:00:54 0999      NetSales, 
+2026-11-20 03:00:54 1000      OrderDiscountAmt, 
+2026-11-20 03:00:54 1001      NetSaleAmt, 
+2026-11-20 03:00:54 1002      MaterialCost, 
+2026-11-20 03:00:54 1003      LaborCost, 
+2026-11-20 03:00:54 1004      OtherCost,
+2026-11-20 03:00:54 1005      SGACost, 
+2026-11-20 03:00:54 1006      TotalCost, 
+2026-11-20 03:00:54 1007      CommisionAmt
+2026-11-20 03:00:54 1008 FROM
+2026-11-20 03:00:54 1009 [..\QVD\InvoiceDetails_FFI\FFI_factsInvoices*.qvd]
+2026-11-20 03:00:54 1010 (qvd)
+2026-11-20 03:00:54      	46 fields found: CompanyCode, InvoiceNo, OrderNo, InvoiceDate, DateKey, OrderDate, RequestDate, CustomerPO, CustomerCode, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, InvHdrProductSales, InvHdrGrossSales, InvHdrNetSales, InvHdrCustDiscountAmt, InvHdrOrderDiscountAmt, MaterialSurCharge, FuelSurCharge, Other, Tax, ShipMethod, InvoiceLineNo, OrderLineNo, OrderLineTag1, OrderLineTag2, StyleFusionFull, Style, ConfigList, Covers, CoverTypeId, UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt, MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommisionAmt, 
+2026-11-20 03:00:54      664,127 lines fetched
+2026-11-20 03:00:54 1012 STORE factsInvoices INTO [..\QVD\factsInvoices_FFI.qvd]
+2026-11-20 03:00:55 1014 DROP Table factsInvoices
+2026-11-20 03:00:55 1016 LET ReloadEndTime = Now()
+2026-11-20 03:00:55 1017 LET ReloadTimeTaken = Interval(ReloadEndTime - ReloadStartTime,'h:mm:ss')
+2026-11-20 03:00:55      Execution finished.

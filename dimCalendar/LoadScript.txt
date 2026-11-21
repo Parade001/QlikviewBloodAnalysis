@@ -1,0 +1,151 @@
+﻿///$tab Main
+SET ThousandSep=',';
+SET DecimalSep='.';
+SET MoneyThousandSep=',';
+SET MoneyDecimalSep='.';
+SET MoneyFormat='$#,##0.00;($#,##0.00)';
+SET TimeFormat='h:mm:ss TT';
+SET DateFormat='M/D/YYYY';
+SET TimestampFormat='M/D/YYYY h:mm:ss[.fff] TT';
+SET MonthNames='Jan;Feb;Mar;Apr;May;Jun;Jul;Aug;Sep;Oct;Nov;Dec';
+SET DayNames='Mon;Tue;Wed;Thu;Fri;Sat;Sun';
+
+Let ReloadStartTime = Now();
+
+//Default values
+LET  BooleanTrue = Dual('True', -1);
+LET  BooleanFalse = Dual('False', 0);
+LET vToday = Today();
+
+LET FiscalYearStartMonth = -6;
+LET FiscalYearStartDay = 1;
+///$tab Mappings
+//Boolean conversion table
+Boolean_Map:
+Mapping 
+LOAD	* Inline [
+		BooleanValue, MapValue
+		'Y', $(BooleanTrue)
+		'Yes', $(BooleanTrue)
+		'T', $(BooleanTrue)
+		'True', $(BooleanTrue)
+		'TRUE', $(BooleanTrue)
+		'N', $(BooleanFalse)
+		'No', $(BooleanFalse)
+		'F', $(BooleanFalse)
+		'False', $(BooleanFalse)
+		'y', $(BooleanTrue)
+		'yes', $(BooleanTrue)
+		't', $(BooleanTrue)
+		'true', $(BooleanTrue)
+		'n', $(BooleanFalse)
+		'no', $(BooleanFalse)
+		'f', $(BooleanFalse)
+		'false', $(BooleanFalse)
+		'FALSE', $(BooleanFalse)
+		'On', $(BooleanTrue)
+		'Off', $(BooleanFalse)
+		'ON', $(BooleanTrue)
+		'OFF', $(BooleanFalse)
+		'on', $(BooleanTrue)
+		'off', $(BooleanFalse)
+		-1, $(BooleanTrue)
+		1, $(BooleanTrue)
+		0, $(BooleanFalse) ];
+///$tab Dates
+//Get date range from Fact sources
+Facts:
+LOAD 
+     DateKey
+FROM
+[..\QVD\factsInvoices.qvd]
+(qvd);
+
+Concatenate(Facts)
+LOAD 
+	DateKey
+FROM
+[..\QVD\factsOpenOrders.qvd]
+(qvd);
+
+MinMaxDate_Temp:
+Load Min(DateKey) AS MIN_DATE,
+	Max(DateKey) AS MAX_DATE
+Resident Facts;
+
+Let Min_Date = Peek('MIN_DATE', 0, MinMaxDate_Temp);
+Let Max_Date = Peek('MAX_DATE', 0, MinMaxDate_Temp);
+
+//To set todays date for test
+//LET vToday = Date(Max_Date);
+
+DROP Tables MinMaxDate_Temp, Facts;
+
+Trace 'Min_Date = $(Min_Date)';
+Trace 'Max_Date = $(Max_Date)';
+
+LET NumOfDays = $(Max_Date) - $(Min_Date);
+
+Trace 'NumOfDays = $(NumOfDays)';
+
+Let FiscalToday = AddMonths(Date($(vToday),'MM/DD/YYYY'),$(FiscalYearStartMonth),1)+$(FiscalYearStartDay);
+
+Date_Src:
+LOAD 
+     Date($(Min_Date) + IterNo(), 'MM/DD/YYYY') AS DateStamp,
+     AddMonths(Date($(Min_Date)+IterNo(), 'MM/DD/YYYY'),$(FiscalYearStartMonth),1)+$(FiscalYearStartDay) AS FiscalDateStamp
+Autogenerate 1 While IterNo() <= $(NumOfDays);
+
+Dates:
+LOAD	Distinct
+		// Date Keys
+		Num(DateStamp) AS DateKey,
+		// Calendar Fields
+		Date(DateStamp,'MM/DD/YYYY') AS Date,
+		Day(DateStamp) as Day,
+		Dual(Month(DateStamp),Num(Month(DateStamp))) AS Month,
+		Dual(Month(DateStamp),Num(Month(DateStamp))) & '-' & Right(Year(DateStamp),2) AS MonthYear,
+		Dual(Date(DateStamp,'MMM-YYYY'),(Year(DateStamp)*100) + Month(DateStamp)) AS YearMonth,
+		Dual('Q' & Ceil(Month(DateStamp)/3),Ceil(Month(DateStamp)/3)) AS Quarter,
+		Num(Month(DateStamp)) AS MonthNum,
+		Year(DateStamp) AS Year,
+		Week(DateStamp) AS Week,
+		Dual(Year(DateStamp) & '-' & 'Q' & Ceil(Month(DateStamp)/3),Ceil(Month(DateStamp)/3)+(Year(DateStamp)*10)) as YearQtr,		
+//		// Fiscal Fields
+//		Date(FiscalDateStamp,'MM-DD-YYYY') AS FiscalDate,
+//		Dual('Q' & Ceil(Month(FiscalDateStamp)/3),Ceil(Month(FiscalDateStamp)/3)) as FiscalQuarter,
+//		Year(FiscalDateStamp) as FiscalYear,
+//		Num(Month(FiscalDateStamp)) as FiscalPeriod,
+		//Sorting
+		Num(Date(DateStamp,'YYYYMMDD')&'') AS YYYYMMDD	    
+RESIDENT Date_Src;
+
+DROP Table Date_Src;
+
+Outer Join(Dates)
+LOAD	Date, 
+		FiscalPeriod, 
+		FiscalQuarter, 
+		FiscalYear,
+		Num(Date) AS DateKey,
+		Day(Date) as Day,
+		Dual(Month(Date),Num(Month(Date))) AS Month,
+		Dual(Month(Date),Num(Month(Date))) & '-' & Right(Year(Date),2) AS MonthYear,
+		Dual(Date(Date,'MMM-YYYY'),(Year(Date)*100) + Month(Date)) AS YearMonth,
+		Dual('Q' & Ceil(Month(Date)/3),Ceil(Month(Date)/3)) AS Quarter,
+		Num(Month(Date)) AS MonthNum,
+		Year(Date) AS Year,
+		Week(Date) AS Week,
+		Dual(Year(Date) & '-' & 'Q' & Ceil(Month(Date)/3),Ceil(Month(Date)/3)+(Year(Date)*10)) as YearQtr,		
+		Num(Date(Date,'YYYYMMDD')&'') AS YYYYMMDD	    
+FROM
+[..\Data\FiscalCalendar.xls]
+(biff, embedded labels, table is [Sheet1$]);
+
+STORE Dates Into [..\QVD\dimCalendar.qvd] (qvd);
+
+//Comment out to see data
+//DROP Table Dates;
+
+LET ReloadEndTime = Now();
+LET ReloadTimeTaken = Interval(ReloadEndTime - ReloadStartTime,'h:mm:ss');
