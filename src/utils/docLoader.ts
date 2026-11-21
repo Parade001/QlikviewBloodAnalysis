@@ -1,0 +1,38 @@
+import readmeOverview from '../../README_QlikView迁帆软交付总览.md?raw';
+import pm01 from '../../01_项目经理/01_迁移评估与立项方案.md?raw';
+import pm02 from '../../01_项目经理/02_完整业务与技术迁移推理图.md?raw';
+import dba01 from '../../02_DBA架构师/01_总体迁移架构图与数仓分层设计.md?raw';
+import dba02 from '../../02_DBA架构师/02_完整ER图与QVW血缘表关系图.md?raw';
+import dba03 from '../../02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md?raw';
+import dev01 from '../../03_高级程序员/01_帆软傻瓜式开发手册.md?raw';
+import dev02 from '../../03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md?raw';
+import analyst01 from '../../04_数据分析师/01_家具制造业务手册与指标口径说明书.md?raw';
+import analyst02 from '../../04_数据分析师/02_全量字段映射字典与黄金对账验收手册.md?raw';
+
+export const DELIVERABLE_CONTENT: Record<string, string> = {
+  'readme-overview': readmeOverview,
+  'pm-01': pm01,
+  'pm-02': pm02,
+  'dba-01': dba01,
+  'dba-02': dba02,
+  'dba-03': dba03,
+  'dev-01': dev01,
+  'dev-02': dev02,
+  'analyst-01': analyst01,
+  'analyst-02': analyst02,
+};
+
+export function resolveDeliverableIdFromHref(href: string): string | null {
+  const decoded = decodeURIComponent(href).replace(/^\.\//, '');
+  if (decoded.includes('01_迁移评估与立项方案')) return 'pm-01';
+  if (decoded.includes('02_完整业务与技术迁移推理图')) return 'pm-02';
+  if (decoded.includes('01_总体迁移架构图与数仓分层设计')) return 'dba-01';
+  if (decoded.includes('02_完整ER图与QVW血缘表关系图')) return 'dba-02';
+  if (decoded.includes('03_数仓建表DDL与帆软宽表查询SQL交付包')) return 'dba-03';
+  if (decoded.includes('01_帆软傻瓜式开发手册')) return 'dev-01';
+  if (decoded.includes('02_QlikView脚本转SQL与ETL落地开发指南')) return 'dev-02';
+  if (decoded.includes('01_家具制造业务手册与指标口径说明书')) return 'analyst-01';
+  if (decoded.includes('02_全量字段映射字典与黄金对账验收手册')) return 'analyst-02';
+  if (decoded.includes('README_QlikView迁帆软交付总览')) return 'readme-overview';
+  return null;
+}

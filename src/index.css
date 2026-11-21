@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  html {
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean Markdown Typography — Zero-Pill, Hairline Dividers, No Thick Left Accent Bars */
+.doc-markdown h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 1.25rem;
+}
+
+.doc-markdown h2 {
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 2.25rem;
+  margin-bottom: 0.875rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #f1f5f9;
+  scroll-margin-top: 5rem;
+}
+
+.doc-markdown h3 {
+  font-size: 1.05rem;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #1e293b;
+  margin-top: 1.5rem;
+  margin-bottom: 0.625rem;
+  scroll-margin-top: 5rem;
+}
+
+.doc-markdown p {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: #334155;
+  margin-bottom: 0.9rem;
+}
+
+.doc-markdown ul,
+.doc-markdown ol {
+  margin-bottom: 1rem;
+  padding-left: 1.35rem;
+  color: #334155;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+.doc-markdown ul {
+  list-style-type: disc;
+}
+
+.doc-markdown ol {
+  list-style-type: decimal;
+}
+
+.doc-markdown li {
+  margin-bottom: 0.35rem;
+}
+
+.doc-markdown blockquote {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  padding: 0.875rem 1.125rem;
+  margin: 1rem 0 1.25rem;
+  color: #334155;
+  font-size: 0.875rem;
+}
+
+.doc-markdown blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.doc-markdown hr {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 2rem 0;
+}
+
+.doc-markdown a {
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.doc-markdown a:hover {
+  color: #1e40af;
+}
+
+.doc-markdown strong {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.doc-markdown :not(pre) > code {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  font-size: 0.8125rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  border: 1px solid #e2e8f0;
+}
+
+.doc-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  margin: 1rem 0 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-markdown thead th {
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-weight: 600;
+  text-align: left;
+  padding: 0.625rem 0.75rem;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #cbd5e1;
+  white-space: nowrap;
+}
+
+.doc-markdown tbody td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  vertical-align: top;
+  line-height: 1.55;
+}
+
+.doc-markdown tbody tr:hover {
+  background-color: #f8fafc;
+}

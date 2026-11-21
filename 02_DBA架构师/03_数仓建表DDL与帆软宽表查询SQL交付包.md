@@ -1,1593 +1,1496 @@
-# 数仓建表 DDL、ETL 清洗存储过程与帆软宽表查询 SQL 交付包
+# SAP HANA 建表 DDL、SQLScript ETL 存储过程与帆软宽表 SQL 交付包
 
-> **角色视角**：DBA / 数据仓库架构师  
-> **目标数据库**：Microsoft SQL Server 2019+（T-SQL 语法，可直接整段复制执行）  
-> **交付目标**：一套脚本完成 **Schema 初始化 -> ODS 贴源建表 -> DW 核心维度/事实表 DDL -> ETL 清洗存储过程 -> 6 张帆软“傻瓜式投喂”宽表视图（`ads.vw_FR_*`）**。
+> **角色视角**：DBA / SAP HANA 数据仓库架构师  
+> **目标数据库**：**SAP HANA 2.0 SPS05+ / SAP HANA Cloud**（原生 SAP HANA SQLScript 语法，可在 SAP HANA Studio / Database Explorer / `hdbsql` 中直接执行）  
+> **交付目标**：一套脚本完成 **Schema 初始化 -> ODS 列存建表 -> DW 核心维度/分区事实表 DDL（含 NSE 冷热分层）-> SQLScript 清洗存储过程 -> 6 张帆软“傻瓜式投喂”宽表视图（`ADS.V_FR_*`）**。
 
 ---
 
-## 第一部分：数据库与 Schema 初始化
+## 第一部分：Schema 初始化（ODS / DW / SEC / ADS）
 
 ```sql
 -- ============================================================================
--- 01. 创建数据库与逻辑分层 Schema (ODS / DW / SEC / ADS)
+-- 01. 创建 4 层逻辑 Schema (SAP HANA 统一采用无引号 UPPER_SNAKE_CASE 规范)
 -- ============================================================================
-IF DB_ID(N'SM_FFI_BI') IS NULL
-BEGIN
-    CREATE DATABASE SM_FFI_BI;
-END
-GO
-
-USE SM_FFI_BI;
-GO
-
-IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'ods') EXEC('CREATE SCHEMA ods');
-IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'dw')  EXEC('CREATE SCHEMA dw');
-IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'sec') EXEC('CREATE SCHEMA sec');
-IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'ads') EXEC('CREATE SCHEMA ads');
-GO
+CREATE SCHEMA ODS;
+CREATE SCHEMA DW;
+CREATE SCHEMA SEC;
+CREATE SCHEMA ADS;
 ```
 
 ---
 
-## 第二部分：ODS 贴源缓冲层建表 DDL（100% 匹配真实源 CSV 列名）
+## 第二部分：ODS 贴源缓冲层建表 DDL（全列存 + `PAGE LOADABLE` 节约内存）
 
-> **设计说明**：ODS 层列名严格保留原 CSV 拼写（含 `COnfigList`、`CustDiscAmt`、`CommisionAmt`、`*OO` 后缀），全部字段采用 `NVARCHAR` 接收，确保 BULK INSERT / Python 导入永不因脏数据截断或报错。
+> **SAP HANA 内存优化要点**：ODS 层仅在凌晨 ETL 期间读写，全部配置 **`PAGE LOADABLE`**（Native Storage Extension），日常不占用宝贵的 HANA 常驻热内存！字段名忠实映射源 CSV（含原始拼写差异）。
 
 ```sql
 -- ============================================================================
--- 02. ODS 贴源缓冲表 (FFI + SMI)
+-- 02. ODS 贴源列存表 (全 NVARCHAR 接收，杜绝脏数据中断导入)
 -- ============================================================================
 
 -- 2.1 FFI 发票抬头贴源表 (对应 FFI_InvoiceHeader2019-2026.csv, 22列)
-IF OBJECT_ID('ods.FFI_InvoiceHeader', 'U') IS NOT NULL DROP TABLE ods.FFI_InvoiceHeader;
-CREATE TABLE ods.FFI_InvoiceHeader (
-    Document                 NVARCHAR(50),
-    InvoiceDate              NVARCHAR(30),
-    InvoiceOrderNo           NVARCHAR(50),
-    InvoiceOrderDate         NVARCHAR(30),
-    InvoiceRequestDate       NVARCHAR(30),
-    InvoiceCustomerPO        NVARCHAR(100),
-    InvoiceCustomerCode      NVARCHAR(50),
-    ShipName                 NVARCHAR(200),
-    ShipCity                 NVARCHAR(100),
-    ShipState                NVARCHAR(50),
-    ShipZip                  NVARCHAR(30),
-    ShipCountry              NVARCHAR(50),
-    InvHdrProductSales       NVARCHAR(50),
-    InvHdrGrossSales         NVARCHAR(50),
-    InvHdrNetSales           NVARCHAR(50),
-    InvHdrCustDiscountAmt    NVARCHAR(50),
-    InvHdrOrderDiscountAmt   NVARCHAR(50),
-    MaterialSurCharge        NVARCHAR(50),
-    FuelSurCharge            NVARCHAR(50),
-    Other                    NVARCHAR(50),
-    Tax                      NVARCHAR(50),
-    ShipMethod               NVARCHAR(100),
-    -- 审计列
-    _SourceFile              NVARCHAR(200),
-    _SourceYear              INT,
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
-GO
+CREATE COLUMN TABLE ODS.FFI_INVOICE_HEADER (
+    DOCUMENT                   NVARCHAR(50),
+    INVOICE_DATE               NVARCHAR(30),
+    INVOICE_ORDER_NO           NVARCHAR(50),
+    INVOICE_ORDER_DATE         NVARCHAR(30),
+    INVOICE_REQUEST_DATE       NVARCHAR(30),
+    INVOICE_CUSTOMER_PO        NVARCHAR(100),
+    INVOICE_CUSTOMER_CODE      NVARCHAR(50),
+    SHIP_NAME                  NVARCHAR(200),
+    SHIP_CITY                  NVARCHAR(100),
+    SHIP_STATE                 NVARCHAR(50),
+    SHIP_ZIP                   NVARCHAR(30),
+    SHIP_COUNTRY               NVARCHAR(50),
+    INV_HDR_PRODUCT_SALES      NVARCHAR(50),
+    INV_HDR_GROSS_SALES        NVARCHAR(50),
+    INV_HDR_NET_SALES          NVARCHAR(50),
+    INV_HDR_CUST_DISCOUNT_AMT  NVARCHAR(50),
+    INV_HDR_ORDER_DISCOUNT_AMT NVARCHAR(50),
+    MATERIAL_SURCHARGE         NVARCHAR(50),
+    FUEL_SURCHARGE             NVARCHAR(50),
+    OTHER                      NVARCHAR(50),
+    TAX                        NVARCHAR(50),
+    SHIP_METHOD                NVARCHAR(100),
+    SOURCE_FILE                NVARCHAR(200),
+    SOURCE_YEAR                INTEGER,
+    LOADED_AT                  TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
--- 2.2 FFI 发票明细贴源表 (对应 FFI_InvoiceDetail2019-2026.csv, 33列; 保留源表拼写)
-IF OBJECT_ID('ods.FFI_InvoiceDetail', 'U') IS NOT NULL DROP TABLE ods.FFI_InvoiceDetail;
-CREATE TABLE ods.FFI_InvoiceDetail (
-    InvoiceNo                NVARCHAR(50),
-    InvoiceLineNo            NVARCHAR(20),
-    OrderNo                  NVARCHAR(50),
-    OrderLineNo              NVARCHAR(20),
-    OrderLineTag1            NVARCHAR(100),
-    OrderLineTag2            NVARCHAR(100),
-    Style                    NVARCHAR(300),
-    COnfigList               NVARCHAR(300),  -- 源CSV大写O拼写
-    Covers                   NVARCHAR(300),
-    CoverTypeID              NVARCHAR(50),
-    Power                    NVARCHAR(20),
-    PowerPlus                NVARCHAR(20),
-    PowerMemory              NVARCHAR(20),
-    Power220V                NVARCHAR(20),
-    Swivel                   NVARCHAR(20),
-    DuckCommander            NVARCHAR(20),
-    iRecliner                NVARCHAR(20),
-    Socozi                   NVARCHAR(20),
-    Lumbar                   NVARCHAR(20),
-    WirelessPower            NVARCHAR(20),
-    UnitPrice                NVARCHAR(50),
-    QtyShipped               NVARCHAR(50),
-    GrossSales               NVARCHAR(50),
-    CustDiscAmt              NVARCHAR(50),   -- 源CSV缩写
-    NetSales                 NVARCHAR(50),
-    OrderDiscountAmt         NVARCHAR(50),
-    NetSaleAmt               NVARCHAR(50),
-    MaterialCost             NVARCHAR(50),
-    LaborCost                NVARCHAR(50),
-    OtherCost                NVARCHAR(50),
-    SGACost                  NVARCHAR(50),
-    TotalCost                NVARCHAR(50),
-    CommisionAmt             NVARCHAR(50),   -- 源CSV少一个s
-    _SourceFile              NVARCHAR(200),
-    _SourceYear              INT,
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
-GO
+-- 2.2 FFI 发票明细贴源表 (对应 FFI_InvoiceDetail2019-2026.csv, 33列; 兼容源CSV拼写 COnfigList/CustDiscAmt/CommisionAmt)
+CREATE COLUMN TABLE ODS.FFI_INVOICE_DETAIL (
+    INVOICE_NO                 NVARCHAR(50),
+    INVOICE_LINE_NO            NVARCHAR(20),
+    ORDER_NO                   NVARCHAR(50),
+    ORDER_LINE_NO              NVARCHAR(20),
+    ORDER_LINE_TAG1            NVARCHAR(100),
+    ORDER_LINE_TAG2            NVARCHAR(100),
+    STYLE                      NVARCHAR(300),
+    CONFIG_LIST                NVARCHAR(300),
+    COVERS                     NVARCHAR(300),
+    COVER_TYPE_ID              NVARCHAR(50),
+    POWER                      NVARCHAR(20),
+    POWER_PLUS                 NVARCHAR(20),
+    POWER_MEMORY               NVARCHAR(20),
+    POWER_220V                 NVARCHAR(20),
+    SWIVEL                     NVARCHAR(20),
+    DUCK_COMMANDER             NVARCHAR(20),
+    I_RECLINER                 NVARCHAR(20),
+    SOCOZI                     NVARCHAR(20),
+    LUMBAR                     NVARCHAR(20),
+    WIRELESS_POWER             NVARCHAR(20),
+    UNIT_PRICE                 NVARCHAR(50),
+    QTY_SHIPPED                NVARCHAR(50),
+    GROSS_SALES                NVARCHAR(50),
+    CUST_DISC_AMT              NVARCHAR(50),
+    NET_SALES                  NVARCHAR(50),
+    ORDER_DISCOUNT_AMT         NVARCHAR(50),
+    NET_SALE_AMT               NVARCHAR(50),
+    MATERIAL_COST              NVARCHAR(50),
+    LABOR_COST                 NVARCHAR(50),
+    OTHER_COST                 NVARCHAR(50),
+    SGA_COST                   NVARCHAR(50),
+    TOTAL_COST                 NVARCHAR(50),
+    COMMISION_AMT              NVARCHAR(50),
+    SOURCE_FILE                NVARCHAR(200),
+    SOURCE_YEAR                INTEGER,
+    LOADED_AT                  TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
--- 2.3 SMI 发票抬头贴源表 (对应 SMI InvoiceHeader2018-2026.csv 及历史QVD导出)
-IF OBJECT_ID('ods.SMI_InvoiceHeader', 'U') IS NOT NULL DROP TABLE ods.SMI_InvoiceHeader;
-CREATE TABLE ods.SMI_InvoiceHeader (
-    Document                 NVARCHAR(50),
-    InvoiceDate              NVARCHAR(30),
-    OrderNo                  NVARCHAR(50),
-    OrderDate                NVARCHAR(30),
-    RequestDate              NVARCHAR(30),
-    CustomerPO               NVARCHAR(100),
-    CustomerCode             NVARCHAR(50),
-    ShipName                 NVARCHAR(200),
-    ShipCity                 NVARCHAR(100),
-    ShipState                NVARCHAR(50),
-    ShipZipcode              NVARCHAR(30),
-    ShipCountry              NVARCHAR(50),
-    InvHdrProductSales       NVARCHAR(50),
-    InvHdrGrossSales         NVARCHAR(50),
-    InvHdrNetSales           NVARCHAR(50),
-    InvHdrCustDiscountAmt    NVARCHAR(50),
-    InvHdrOrderDiscountAmt   NVARCHAR(50),
-    MaterialSurCharge        NVARCHAR(50),
-    FuelSurCharge            NVARCHAR(50),
-    Other                    NVARCHAR(50),
-    Tax                      NVARCHAR(50),
-    ShipMethod               NVARCHAR(100),
-    _SourceFile              NVARCHAR(200),
-    _SourceYear              INT,
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
-GO
+-- 2.3 SMI 发票抬头与明细贴源表 (兼容 2008-2026 演进列)
+CREATE COLUMN TABLE ODS.SMI_INVOICE_HEADER (
+    DOCUMENT                   NVARCHAR(50),
+    INVOICE_DATE               NVARCHAR(30),
+    ORDER_NO                   NVARCHAR(50),
+    ORDER_DATE                 NVARCHAR(30),
+    REQUEST_DATE               NVARCHAR(30),
+    CUSTOMER_PO                NVARCHAR(100),
+    CUSTOMER_CODE              NVARCHAR(50),
+    SHIP_NAME                  NVARCHAR(200),
+    SHIP_CITY                  NVARCHAR(100),
+    SHIP_STATE                 NVARCHAR(50),
+    SHIP_ZIPCODE               NVARCHAR(30),
+    SHIP_COUNTRY               NVARCHAR(50),
+    INV_HDR_PRODUCT_SALES      NVARCHAR(50),
+    INV_HDR_GROSS_SALES        NVARCHAR(50),
+    INV_HDR_NET_SALES          NVARCHAR(50),
+    INV_HDR_CUST_DISCOUNT_AMT  NVARCHAR(50),
+    INV_HDR_ORDER_DISCOUNT_AMT NVARCHAR(50),
+    MATERIAL_SURCHARGE         NVARCHAR(50),
+    FUEL_SURCHARGE             NVARCHAR(50),
+    OTHER                      NVARCHAR(50),
+    TAX                        NVARCHAR(50),
+    SHIP_METHOD                NVARCHAR(100),
+    SOURCE_FILE                NVARCHAR(200),
+    SOURCE_YEAR                INTEGER,
+    LOADED_AT                  TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
--- 2.4 SMI 发票明细贴源表 (兼容 2008-2026 全部演进字段: Socozi/WirelessPower/NextLevel/WirelessCharge/SoldOrder/OrderCode)
-IF OBJECT_ID('ods.SMI_InvoiceDetail', 'U') IS NOT NULL DROP TABLE ods.SMI_InvoiceDetail;
-CREATE TABLE ods.SMI_InvoiceDetail (
-    InvoiceNo                NVARCHAR(50),
-    InvoiceLineNo            NVARCHAR(20),
-    OrderNo                  NVARCHAR(50),
-    OrderLineNo              NVARCHAR(20),
-    OrderLineTag1            NVARCHAR(100),
-    OrderLineTag2            NVARCHAR(100),
-    Style                    NVARCHAR(300),
-    ConfigList               NVARCHAR(300),
-    Covers                   NVARCHAR(300),
-    CoverTypeId              NVARCHAR(50),
-    Power                    NVARCHAR(20),
-    PowerPlus                NVARCHAR(20),
-    PowerMemory              NVARCHAR(20),
-    Power220V                NVARCHAR(20),
-    Swivel                   NVARCHAR(20),
-    DuckCommander            NVARCHAR(20),
-    iRecliner                NVARCHAR(20),
-    Socozi                   NVARCHAR(20),   -- 2016+
-    Lumbar                   NVARCHAR(20),
-    WirelessPower            NVARCHAR(20),   -- 2018+
-    NextLevel                NVARCHAR(20),   -- 2019+
-    WirelessCharge           NVARCHAR(20),   -- 2020+
-    SoldOrder                NVARCHAR(20),   -- 2020+
-    OrderCode                NVARCHAR(30),   -- 2018+
-    UnitPrice                NVARCHAR(50),
-    QtyShipped               NVARCHAR(50),
-    GrossSales               NVARCHAR(50),
-    CustDiscountAmt          NVARCHAR(50),
-    NetSales                 NVARCHAR(50),
-    OrderDiscountAmt         NVARCHAR(50),
-    NetSaleAmt               NVARCHAR(50),
-    MaterialCost             NVARCHAR(50),
-    LaborCost                NVARCHAR(50),
-    OtherCost                NVARCHAR(50),
-    SGACost                  NVARCHAR(50),   -- 2018+
-    TotalCost                NVARCHAR(50),
-    CommisionAmt             NVARCHAR(50),
-    _SourceFile              NVARCHAR(200),
-    _SourceYear              INT,
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
-GO
+CREATE COLUMN TABLE ODS.SMI_INVOICE_DETAIL (
+    INVOICE_NO                 NVARCHAR(50),
+    INVOICE_LINE_NO            NVARCHAR(20),
+    ORDER_NO                   NVARCHAR(50),
+    ORDER_LINE_NO              NVARCHAR(20),
+    ORDER_LINE_TAG1            NVARCHAR(100),
+    ORDER_LINE_TAG2            NVARCHAR(100),
+    STYLE                      NVARCHAR(300),
+    CONFIG_LIST                NVARCHAR(300),
+    COVERS                     NVARCHAR(300),
+    COVER_TYPE_ID              NVARCHAR(50),
+    POWER                      NVARCHAR(20),
+    POWER_PLUS                 NVARCHAR(20),
+    POWER_MEMORY               NVARCHAR(20),
+    POWER_220V                 NVARCHAR(20),
+    SWIVEL                     NVARCHAR(20),
+    DUCK_COMMANDER             NVARCHAR(20),
+    I_RECLINER                 NVARCHAR(20),
+    SOCOZI                     NVARCHAR(20),
+    LUMBAR                     NVARCHAR(20),
+    WIRELESS_POWER             NVARCHAR(20),
+    NEXT_LEVEL                 NVARCHAR(20),
+    WIRELESS_CHARGE            NVARCHAR(20),
+    SOLD_ORDER                 NVARCHAR(20),
+    ORDER_CODE                 NVARCHAR(30),
+    UNIT_PRICE                 NVARCHAR(50),
+    QTY_SHIPPED                NVARCHAR(50),
+    GROSS_SALES                NVARCHAR(50),
+    CUST_DISCOUNT_AMT          NVARCHAR(50),
+    NET_SALES                  NVARCHAR(50),
+    ORDER_DISCOUNT_AMT         NVARCHAR(50),
+    NET_SALE_AMT               NVARCHAR(50),
+    MATERIAL_COST              NVARCHAR(50),
+    LABOR_COST                 NVARCHAR(50),
+    OTHER_COST                 NVARCHAR(50),
+    SGA_COST                   NVARCHAR(50),
+    TOTAL_COST                 NVARCHAR(50),
+    COMMISION_AMT              NVARCHAR(50),
+    SOURCE_FILE                NVARCHAR(200),
+    SOURCE_YEAR                INTEGER,
+    LOADED_AT                  TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
--- 2.5 SMI 在手未结订单贴源表 (对应 OpenOrders.csv, 38列含OO后缀)
-IF OBJECT_ID('ods.SMI_OpenOrders', 'U') IS NOT NULL DROP TABLE ods.SMI_OpenOrders;
-CREATE TABLE ods.SMI_OpenOrders (
-    SalesRepCode             NVARCHAR(50),
-    CustomerCode             NVARCHAR(50),
-    CustomerNameOO           NVARCHAR(200),
-    ShipCityOO               NVARCHAR(100),
-    ShipStateOO              NVARCHAR(50),
-    RequestDateOO            NVARCHAR(30),
-    OrderDateOO              NVARCHAR(30),
-    OrderNoOO                NVARCHAR(50),
-    OrderLineNoOO            NVARCHAR(20),
-    CustPoOO                 NVARCHAR(100),
-    OrderLineTag1OO          NVARCHAR(100),
-    OrderLineTag2OO          NVARCHAR(100),
-    SoldOrderOO              NVARCHAR(20),
-    StyleOO                  NVARCHAR(300),
-    ConfigListOO             NVARCHAR(300),
-    CoversOnlyOO             NVARCHAR(300),
-    PowerOO                  NVARCHAR(20),
-    PowerPlusOO              NVARCHAR(20),
-    PowerMemoryOO            NVARCHAR(20),
-    Power220VOO              NVARCHAR(20),
-    SwivelOO                 NVARCHAR(20),
-    DuckCommanderOO          NVARCHAR(20),
-    iReclinerOO              NVARCHAR(20),
-    SocoziOO                 NVARCHAR(20),
-    LumbarOO                 NVARCHAR(20),
-    WirelessPowerOO          NVARCHAR(20),
-    NextLevelOO              NVARCHAR(20),
-    WirelessChargeOO         NVARCHAR(20),
-    OpenDollarsOO            NVARCHAR(50),
-    QtyOpenOO                NVARCHAR(50),
-    QtyCompleteOO            NVARCHAR(50),
-    QtyScheduledOO           NVARCHAR(50),
-    SchedDateOO              NVARCHAR(30),
-    SchedStatusOO            NVARCHAR(20),
-    LateOO                   NVARCHAR(20),
-    STKOO                    NVARCHAR(20),
-    CoverTypeIdOO            NVARCHAR(50),
-    OrderCode                NVARCHAR(30),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
-GO
+-- 2.4 SMI & FFI 在手未结订单贴源表
+CREATE COLUMN TABLE ODS.SMI_OPEN_ORDERS (
+    SALES_REP_CODE             NVARCHAR(50),
+    CUSTOMER_CODE              NVARCHAR(50),
+    CUSTOMER_NAME_OO           NVARCHAR(200),
+    SHIP_CITY_OO               NVARCHAR(100),
+    SHIP_STATE_OO              NVARCHAR(50),
+    REQUEST_DATE_OO            NVARCHAR(30),
+    ORDER_DATE_OO              NVARCHAR(30),
+    ORDER_NO_OO                NVARCHAR(50),
+    ORDER_LINE_NO_OO           NVARCHAR(20),
+    CUST_PO_OO                 NVARCHAR(100),
+    ORDER_LINE_TAG1_OO         NVARCHAR(100),
+    ORDER_LINE_TAG2_OO         NVARCHAR(100),
+    SOLD_ORDER_OO              NVARCHAR(20),
+    STYLE_OO                   NVARCHAR(300),
+    CONFIG_LIST_OO             NVARCHAR(300),
+    COVERS_ONLY_OO             NVARCHAR(300),
+    POWER_OO                   NVARCHAR(20),
+    POWER_PLUS_OO              NVARCHAR(20),
+    POWER_MEMORY_OO            NVARCHAR(20),
+    POWER_220V_OO              NVARCHAR(20),
+    SWIVEL_OO                  NVARCHAR(20),
+    DUCK_COMMANDER_OO          NVARCHAR(20),
+    I_RECLINER_OO              NVARCHAR(20),
+    SOCOZI_OO                  NVARCHAR(20),
+    LUMBAR_OO                  NVARCHAR(20),
+    WIRELESS_POWER_OO          NVARCHAR(20),
+    NEXT_LEVEL_OO              NVARCHAR(20),
+    WIRELESS_CHARGE_OO         NVARCHAR(20),
+    OPEN_DOLLARS_OO            NVARCHAR(50),
+    QTY_OPEN_OO                NVARCHAR(50),
+    QTY_COMPLETE_OO            NVARCHAR(50),
+    QTY_SCHEDULED_OO           NVARCHAR(50),
+    SCHED_DATE_OO              NVARCHAR(30),
+    SCHED_STATUS_OO            NVARCHAR(20),
+    LATE_OO                    NVARCHAR(20),
+    STK_OO                     NVARCHAR(20),
+    COVER_TYPE_ID_OO           NVARCHAR(50),
+    ORDER_CODE                 NVARCHAR(30),
+    LOADED_AT                  TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
--- 2.6 FFI 在手未结订单贴源表 (对应 FFI_OpenOrders.csv, 32列)
-IF OBJECT_ID('ods.FFI_OpenOrders', 'U') IS NOT NULL DROP TABLE ods.FFI_OpenOrders;
-CREATE TABLE ods.FFI_OpenOrders (
-    CustomerCode             NVARCHAR(50),
-    ShipCity                 NVARCHAR(100),
-    ShipState                NVARCHAR(50),
-    RequestDate              NVARCHAR(30),
-    OrderDate                NVARCHAR(30),
-    OrderNo                  NVARCHAR(50),
-    OrderLineNo              NVARCHAR(20),
-    CustomerPO               NVARCHAR(100),
-    OrderLineTag1            NVARCHAR(100),
-    OrderLineTag2            NVARCHAR(100),
-    Style                    NVARCHAR(300),
-    ConfigList               NVARCHAR(300),
-    Covers                   NVARCHAR(300),
-    Power                    NVARCHAR(20),
-    PowerPlus                NVARCHAR(20),
-    PowerMemory              NVARCHAR(20),
-    Power220V                NVARCHAR(20),
-    Swivel                   NVARCHAR(20),
-    DuckCommander            NVARCHAR(20),
-    iRecliner                NVARCHAR(20),
-    Socozi                   NVARCHAR(20),
-    Lumbar                   NVARCHAR(20),
-    WirelessPower            NVARCHAR(20),
-    OpenDollars              NVARCHAR(50),
-    QtyOpen                  NVARCHAR(50),
-    QtyComplete              NVARCHAR(50),
-    QtyScheduled             NVARCHAR(50),
-    SchedDate                NVARCHAR(30),
-    SchedStatus              NVARCHAR(20),
-    Late                     NVARCHAR(20),
-    STK                      NVARCHAR(20),
-    CoverTypeID              NVARCHAR(50),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
-GO
+CREATE COLUMN TABLE ODS.FFI_OPEN_ORDERS (
+    CUSTOMER_CODE              NVARCHAR(50),
+    SHIP_CITY                  NVARCHAR(100),
+    SHIP_STATE                 NVARCHAR(50),
+    REQUEST_DATE               NVARCHAR(30),
+    ORDER_DATE                 NVARCHAR(30),
+    ORDER_NO                   NVARCHAR(50),
+    ORDER_LINE_NO              NVARCHAR(20),
+    CUSTOMER_PO                NVARCHAR(100),
+    ORDER_LINE_TAG1            NVARCHAR(100),
+    ORDER_LINE_TAG2            NVARCHAR(100),
+    STYLE                      NVARCHAR(300),
+    CONFIG_LIST                NVARCHAR(300),
+    COVERS                     NVARCHAR(300),
+    POWER                      NVARCHAR(20),
+    POWER_PLUS                 NVARCHAR(20),
+    POWER_MEMORY               NVARCHAR(20),
+    POWER_220V                 NVARCHAR(20),
+    SWIVEL                     NVARCHAR(20),
+    DUCK_COMMANDER             NVARCHAR(20),
+    I_RECLINER                 NVARCHAR(20),
+    SOCOZI                     NVARCHAR(20),
+    LUMBAR                     NVARCHAR(20),
+    WIRELESS_POWER             NVARCHAR(20),
+    OPEN_DOLLARS               NVARCHAR(50),
+    QTY_OPEN                   NVARCHAR(50),
+    QTY_COMPLETE               NVARCHAR(50),
+    QTY_SCHEDULED              NVARCHAR(50),
+    SCHED_DATE                 NVARCHAR(30),
+    SCHED_STATUS               NVARCHAR(20),
+    LATE                       NVARCHAR(20),
+    STK                        NVARCHAR(20),
+    COVER_TYPE_ID              NVARCHAR(50),
+    LOADED_AT                  TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
--- 2.7 维度贴源表 (客户 / 业务员 / 经理 / 款式 / 品类 / 财年日历)
-IF OBJECT_ID('ods.SMI_Customer', 'U') IS NOT NULL DROP TABLE ods.SMI_Customer;
-CREATE TABLE ods.SMI_Customer (
-    CustomerCode             NVARCHAR(50),
-    CustomerName             NVARCHAR(200),
-    SalesRepCode             NVARCHAR(50),
-    CustomerGroup            NVARCHAR(150),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+-- 2.5 维度贴源列存表
+CREATE COLUMN TABLE ODS.SMI_CUSTOMER (
+    CUSTOMER_CODE NVARCHAR(50), CUSTOMER_NAME NVARCHAR(200),
+    SALES_REP_CODE NVARCHAR(50), CUSTOMER_GROUP NVARCHAR(150),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.FFI_Customer', 'U') IS NOT NULL DROP TABLE ods.FFI_Customer;
-CREATE TABLE ods.FFI_Customer (
-    CustomerCode             NVARCHAR(50),
-    CustomerName             NVARCHAR(200),
-    SalesRepCode             NVARCHAR(50),
-    CustomerGroup            NVARCHAR(150),
-    SACustomerCode           NVARCHAR(50),   -- 关联至 SMI_Customer.CustomerCode
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+CREATE COLUMN TABLE ODS.FFI_CUSTOMER (
+    CUSTOMER_CODE NVARCHAR(50), CUSTOMER_NAME NVARCHAR(200),
+    SALES_REP_CODE NVARCHAR(50), CUSTOMER_GROUP NVARCHAR(150),
+    SA_CUSTOMER_CODE NVARCHAR(50),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.SMI_SalesRep', 'U') IS NOT NULL DROP TABLE ods.SMI_SalesRep;
-CREATE TABLE ods.SMI_SalesRep (
-    SalesRepCode             NVARCHAR(50),
-    SalesRepName             NVARCHAR(150),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+CREATE COLUMN TABLE ODS.SMI_SALES_REP (
+    SALES_REP_CODE NVARCHAR(50), SALES_REP_NAME NVARCHAR(150),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.FFI_SalesRep', 'U') IS NOT NULL DROP TABLE ods.FFI_SalesRep;
-CREATE TABLE ods.FFI_SalesRep (
-    SalesRepCode             NVARCHAR(50),
-    SalesRepName             NVARCHAR(150),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+CREATE COLUMN TABLE ODS.FFI_SALES_REP (
+    SALES_REP_CODE NVARCHAR(50), SALES_REP_NAME NVARCHAR(150),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.Excel_SalesManagers', 'U') IS NOT NULL DROP TABLE ods.Excel_SalesManagers;
-CREATE TABLE ods.Excel_SalesManagers (
-    SalesManager_ID          NVARCHAR(50),
-    SalesManager_Name        NVARCHAR(150),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+CREATE COLUMN TABLE ODS.EXCEL_SALES_MANAGERS (
+    SALES_MANAGER_ID NVARCHAR(50), SALES_MANAGER_NAME NVARCHAR(150),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.Excel_SalesManagers_SalesReps', 'U') IS NOT NULL DROP TABLE ods.Excel_SalesManagers_SalesReps;
-CREATE TABLE ods.Excel_SalesManagers_SalesReps (
-    CompanyCode              NVARCHAR(20),
-    SalesRepCode             NVARCHAR(50),
-    SalesManager_ID          NVARCHAR(50),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+CREATE COLUMN TABLE ODS.EXCEL_SALES_MANAGERS_REPS (
+    COMPANY_CODE NVARCHAR(20), SALES_REP_CODE NVARCHAR(50), SALES_MANAGER_ID NVARCHAR(50),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.FFI_Style', 'U') IS NOT NULL DROP TABLE ods.FFI_Style;
-CREATE TABLE ods.FFI_Style (
-    Style                    NVARCHAR(300),
-    StyleGroup               NVARCHAR(150),
-    ItemVolume               NVARCHAR(50),
-    ProductTypeID            NVARCHAR(50),
-    PowerHeadrest            NVARCHAR(20),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+CREATE COLUMN TABLE ODS.FFI_STYLE (
+    STYLE NVARCHAR(300), STYLE_GROUP NVARCHAR(150), ITEM_VOLUME NVARCHAR(50),
+    PRODUCT_TYPE_ID NVARCHAR(50), POWER_HEADREST NVARCHAR(20),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.FFI_Category', 'U') IS NOT NULL DROP TABLE ods.FFI_Category;
-CREATE TABLE ods.FFI_Category (
-    ID                       NVARCHAR(50),
-    Name                     NVARCHAR(150),
-    Description              NVARCHAR(300),
-    Weight                   NVARCHAR(50),
-    ShipperRate              NVARCHAR(50),
-    CheckerRate              NVARCHAR(50),
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
+CREATE COLUMN TABLE ODS.FFI_CATEGORY (
+    ID NVARCHAR(50), NAME NVARCHAR(150), DESCRIPTION NVARCHAR(300),
+    WEIGHT NVARCHAR(50), SHIPPER_RATE NVARCHAR(50), CHECKER_RATE NVARCHAR(50),
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 
-IF OBJECT_ID('ods.Excel_FiscalCalendar', 'U') IS NOT NULL DROP TABLE ods.Excel_FiscalCalendar;
-CREATE TABLE ods.Excel_FiscalCalendar (
-    CalendarDate             NVARCHAR(30),
-    FiscalYear               INT,
-    FiscalQuarter            NVARCHAR(20),
-    FiscalPeriod             INT,
-    _LoadedAt                DATETIME2 DEFAULT SYSUTCDATETIME()
-);
-GO
+CREATE COLUMN TABLE ODS.EXCEL_FISCAL_CALENDAR (
+    CALENDAR_DATE NVARCHAR(30), FISCAL_YEAR INTEGER, FISCAL_QUARTER NVARCHAR(20), FISCAL_PERIOD INTEGER,
+    LOADED_AT TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP
+) PAGE LOADABLE;
 ```
 
 ---
 
-## 第三部分：DW 核心维度表、事实表与安全表 DDL（带高性能索引）
+## 第三部分：DW 核心维度表、RANGE 分区事实表（含 NSE 冷热分层）与安全表 DDL
 
 ```sql
 -- ============================================================================
--- 03. DW 核心维度表 (Conformed Dimensions)
+-- 03. DW 核心一致性维度表 (COLUMN TABLE, 热内存常驻)
 -- ============================================================================
-
-CREATE TABLE dw.Dim_Company (
-    CompanyCode              VARCHAR(10)   NOT NULL PRIMARY KEY,
-    CompanyName              NVARCHAR(100) NOT NULL,
-    CompanyShortCN           NVARCHAR(50)  NOT NULL
+CREATE COLUMN TABLE DW.DIM_COMPANY (
+    COMPANY_CODE     NVARCHAR(10)  NOT NULL,
+    COMPANY_NAME     NVARCHAR(100) NOT NULL,
+    COMPANY_SHORT_CN NVARCHAR(50)  NOT NULL,
+    PRIMARY KEY (COMPANY_CODE)
 );
 
-INSERT INTO dw.Dim_Company (CompanyCode, CompanyName, CompanyShortCN)
-VALUES
-    ('SMI', N'Southern Motion Inc.', N'SMI(功能沙发)'),
-    ('FFI', N'Fusion Furniture Inc.', N'FFI(布艺沙发)');
-GO
+UPSERT DW.DIM_COMPANY VALUES ('SMI', 'Southern Motion Inc.', 'SMI(功能沙发)') WITH PRIMARY KEY;
+UPSERT DW.DIM_COMPANY VALUES ('FFI', 'Fusion Furniture Inc.', 'FFI(布艺沙发)') WITH PRIMARY KEY;
 
-CREATE TABLE dw.Dim_Calendar (
-    DateKey                  INT           NOT NULL PRIMARY KEY, -- YYYYMMDD
-    QlikDateSerial           INT           NOT NULL UNIQUE,      -- Excel/Qlik日期序列号(1899-12-30起)
-    FullDate                 DATE          NOT NULL UNIQUE,
-    CalendarYear             INT           NOT NULL,
-    CalendarQuarter          TINYINT       NOT NULL,
-    QuarterLabel             VARCHAR(4)    NOT NULL,             -- Q1..Q4
-    YearQtr                  VARCHAR(10)   NOT NULL,             -- 2026-Q3
-    CalendarMonth            TINYINT       NOT NULL,
-    MonthShortName           VARCHAR(10)   NOT NULL,             -- Jan..Dec
-    MonthYear                VARCHAR(15)   NOT NULL,             -- Aug-2026
-    YearMonth                CHAR(7)       NOT NULL,             -- 2026-08
-    CalendarWeek             TINYINT       NOT NULL,
-    CalendarDay              TINYINT       NOT NULL,
-    YYYYMMDD                 CHAR(8)       NOT NULL,
-    -- 财年字段 (由 FiscalCalendar.xls 或帆软填报维护; 默认兜底与自然年一致)
-    FiscalYear               INT           NOT NULL,
-    FiscalQuarter            VARCHAR(10)   NOT NULL,
-    FiscalPeriod             INT           NOT NULL,
-    FiscalYearPeriod         VARCHAR(15)   NOT NULL,             -- FY2026-P08
-    PriorYearDateKey         INT           NULL                  -- 同比基准日 DateKey
+CREATE COLUMN TABLE DW.DIM_CALENDAR (
+    DATE_KEY             INTEGER      NOT NULL,  -- YYYYMMDD
+    QLIK_DATE_SERIAL     INTEGER      NOT NULL,  -- 原QlikView Floor日期序列号
+    FULL_DATE            DATE         NOT NULL,
+    CALENDAR_YEAR        INTEGER      NOT NULL,
+    CALENDAR_QUARTER     TINYINT      NOT NULL,
+    QUARTER_LABEL        NVARCHAR(4)  NOT NULL,  -- Q1..Q4
+    YEAR_QTR             NVARCHAR(10) NOT NULL,  -- 2026-Q3
+    CALENDAR_MONTH       TINYINT      NOT NULL,
+    MONTH_SHORT_NAME     NVARCHAR(10) NOT NULL,  -- Jan..Dec
+    MONTH_YEAR           NVARCHAR(15) NOT NULL,  -- Aug-2026
+    YEAR_MONTH           NVARCHAR(7)  NOT NULL,  -- 2026-08
+    CALENDAR_WEEK        TINYINT      NOT NULL,
+    CALENDAR_DAY         TINYINT      NOT NULL,
+    YYYYMMDD             NVARCHAR(8)  NOT NULL,
+    FISCAL_YEAR          INTEGER      NOT NULL,
+    FISCAL_QUARTER       NVARCHAR(10) NOT NULL,
+    FISCAL_PERIOD        INTEGER      NOT NULL,
+    FISCAL_YEAR_PERIOD   NVARCHAR(15) NOT NULL,  -- FY2026-P08
+    PRIOR_YEAR_DATE_KEY  INTEGER,
+    PRIMARY KEY (DATE_KEY)
 );
-CREATE NONCLUSTERED INDEX IX_DimCalendar_Fiscal ON dw.Dim_Calendar (FiscalYear, FiscalQuarter, FiscalPeriod);
-GO
 
-CREATE TABLE dw.Dim_SalesManager (
-    SalesManager_ID          VARCHAR(50)   NOT NULL PRIMARY KEY,
-    SalesManager_Name        NVARCHAR(150) NOT NULL
+CREATE COLUMN TABLE DW.DIM_SALES_MANAGER (
+    SALES_MANAGER_ID     NVARCHAR(50)  NOT NULL,
+    SALES_MANAGER_NAME   NVARCHAR(150) NOT NULL,
+    PRIMARY KEY (SALES_MANAGER_ID)
 );
-GO
 
-CREATE TABLE dw.Dim_SalesRep (
-    SalesRepKey              VARCHAR(65)   NOT NULL PRIMARY KEY, -- CompanyCode + '-' + SalesRepCode
-    CompanyCode              VARCHAR(10)   NOT NULL REFERENCES dw.Dim_Company(CompanyCode),
-    SalesRepCode             VARCHAR(50)   NOT NULL,
-    SalesRep_Name            NVARCHAR(150) NOT NULL,
-    SalesManager_ID          VARCHAR(50)   NULL REFERENCES dw.Dim_SalesManager(SalesManager_ID)
+CREATE COLUMN TABLE DW.DIM_SALES_REP (
+    SALES_REP_KEY        NVARCHAR(65)  NOT NULL, -- COMPANY_CODE || '-' || SALES_REP_CODE
+    COMPANY_CODE         NVARCHAR(10)  NOT NULL,
+    SALES_REP_CODE       NVARCHAR(50)  NOT NULL,
+    SALES_REP_NAME       NVARCHAR(150) NOT NULL,
+    SALES_MANAGER_ID     NVARCHAR(50),
+    PRIMARY KEY (SALES_REP_KEY)
 );
-GO
 
-CREATE TABLE dw.Dim_Customer (
-    CustomerKey              VARCHAR(65)   NOT NULL PRIMARY KEY, -- CompanyCode + '-' + CustomerCode
-    CompanyCode              VARCHAR(10)   NOT NULL REFERENCES dw.Dim_Company(CompanyCode),
-    CustomerCode             VARCHAR(50)   NOT NULL,
-    CustomerName             NVARCHAR(200) NOT NULL,
-    CustomerNameNumber       NVARCHAR(260) NOT NULL,             -- CustomerName (CustomerCode)
-    SalesRepCode             VARCHAR(50)   NULL,
-    SalesRepKey              VARCHAR(65)   NULL REFERENCES dw.Dim_SalesRep(SalesRepKey),
-    CustomerGroup            NVARCHAR(150) NULL,                 -- 原公司内部客户组
-    SOMOCustomerCode         VARCHAR(50)   NULL,                 -- 仅FFI: 对应的SMI母客户编号
-    CustomerGroupSFI         NVARCHAR(150) NOT NULL,             -- 跨公司统一大客户组(2跳映射)
-    AuthID                   VARCHAR(65)   NOT NULL,             -- 默认同 CustomerKey，可按规则聚合
-    CustomerRecordCounter    TINYINT       NOT NULL DEFAULT 1
+CREATE COLUMN TABLE DW.DIM_CUSTOMER (
+    CUSTOMER_KEY            NVARCHAR(65)  NOT NULL, -- COMPANY_CODE || '-' || CUSTOMER_CODE
+    COMPANY_CODE            NVARCHAR(10)  NOT NULL,
+    CUSTOMER_CODE           NVARCHAR(50)  NOT NULL,
+    CUSTOMER_NAME           NVARCHAR(200) NOT NULL,
+    CUSTOMER_NAME_NUMBER    NVARCHAR(260) NOT NULL, -- CustomerName (CustomerCode)
+    SALES_REP_CODE          NVARCHAR(50),
+    SALES_REP_KEY           NVARCHAR(65),
+    CUSTOMER_GROUP          NVARCHAR(150),
+    SOMO_CUSTOMER_CODE      NVARCHAR(50),           -- 仅FFI: 对应的SMI母客户号
+    CUSTOMER_GROUP_SFI      NVARCHAR(150) NOT NULL, -- 跨公司统一大客户组(2跳映射)
+    AUTH_ID                 NVARCHAR(65)  NOT NULL,
+    CUSTOMER_RECORD_COUNTER TINYINT DEFAULT 1 NOT NULL,
+    PRIMARY KEY (CUSTOMER_KEY)
 );
-CREATE NONCLUSTERED INDEX IX_DimCustomer_GroupSFI ON dw.Dim_Customer (CustomerGroupSFI, CompanyCode);
-CREATE NONCLUSTERED INDEX IX_DimCustomer_SalesRep ON dw.Dim_Customer (SalesRepKey);
-GO
 
-CREATE TABLE dw.Dim_ProductType (
-    ProductTypeId            VARCHAR(50)   NOT NULL PRIMARY KEY,
-    ProductTypeId_Parent     VARCHAR(50)   NULL,
-    ProductTypeName          NVARCHAR(150) NOT NULL,
-    ProductTypeL1            NVARCHAR(150) NULL,
-    ProductTypeL2            NVARCHAR(150) NULL,
-    ProductTypeL3            NVARCHAR(150) NULL,
-    ProductTypePath          NVARCHAR(500) NULL,
-    DefaultWeight            DECIMAL(18,4) NULL,
-    ShipperRate              DECIMAL(18,4) NULL,
-    CheckerRate              DECIMAL(18,4) NULL
+CREATE COLUMN TABLE DW.DIM_PRODUCT_TYPE (
+    PRODUCT_TYPE_ID        NVARCHAR(50)  NOT NULL,
+    PRODUCT_TYPE_ID_PARENT NVARCHAR(50),
+    PRODUCT_TYPE_NAME      NVARCHAR(150) NOT NULL,
+    PRODUCT_TYPE_L1        NVARCHAR(150),
+    PRODUCT_TYPE_L2        NVARCHAR(150),
+    PRODUCT_TYPE_L3        NVARCHAR(150),
+    PRODUCT_TYPE_PATH      NVARCHAR(500),
+    DEFAULT_WEIGHT         DECIMAL(18,4),
+    SHIPPER_RATE           DECIMAL(18,4),
+    CHECKER_RATE           DECIMAL(18,4),
+    PRIMARY KEY (PRODUCT_TYPE_ID)
 );
-GO
 
-CREATE TABLE dw.Dim_CoverType (
-    CoverTypeId              VARCHAR(50)   NOT NULL PRIMARY KEY,
-    CoverTypeId_Parent       VARCHAR(50)   NULL,
-    CoverTypeName            NVARCHAR(150) NOT NULL,
-    CoverTypeL1              NVARCHAR(150) NULL,
-    CoverTypeL2              NVARCHAR(150) NULL,
-    CoverTypePath            NVARCHAR(500) NULL
+CREATE COLUMN TABLE DW.DIM_COVER_TYPE (
+    COVER_TYPE_ID          NVARCHAR(50)  NOT NULL,
+    COVER_TYPE_ID_PARENT   NVARCHAR(50),
+    COVER_TYPE_NAME        NVARCHAR(150) NOT NULL,
+    COVER_TYPE_L1          NVARCHAR(150),
+    COVER_TYPE_L2          NVARCHAR(150),
+    COVER_TYPE_PATH        NVARCHAR(500),
+    PRIMARY KEY (COVER_TYPE_ID)
 );
-INSERT INTO dw.Dim_CoverType (CoverTypeId, CoverTypeName, CoverTypeL1)
-VALUES ('CF-FAB', N'Fusion Fabric (FFI Default)', N'Fabric');
-GO
+UPSERT DW.DIM_COVER_TYPE (COVER_TYPE_ID, COVER_TYPE_NAME, COVER_TYPE_L1)
+VALUES ('CF-FAB', 'Fusion Fabric (FFI Default)', 'Fabric') WITH PRIMARY KEY;
 
--- 已去重唯一款式维度表 (解决 FFI_Style.csv 689个主键13倍重复痛点!)
-CREATE TABLE dw.Dim_Product (
-    StyleKey                 VARCHAR(320)  NOT NULL PRIMARY KEY, -- CompanyCode + '-' + UPPER(LTRIM(RTRIM(RawStyle)))
-    CompanyCode              VARCHAR(10)   NOT NULL,
-    Style                    NVARCHAR(100) NOT NULL,             -- 短型号(FFI截取首个空格前)
-    StyleFusionFull          NVARCHAR(300) NULL,                 -- FFI原始全长SKU
-    ParsedConfigList         NVARCHAR(300) NULL,                 -- FFI空格后配置串
-    PrimaryStyleGroup        NVARCHAR(150) NULL,                 -- 优先取非XXX开头的活跃主系列
-    StyleGroupCount          INT           NOT NULL DEFAULT 1,   -- 该款号归属的系列总数
-    ItemVolume               DECIMAL(18,4) NOT NULL DEFAULT 0,
-    ProductTypeId            VARCHAR(50)   NULL,
-    PowerHeadrest            VARCHAR(10)   NOT NULL DEFAULT 'no'
+-- 已去重唯一款式表 (彻底消除 FFI_Style.csv 689个主键13倍重复!)
+CREATE COLUMN TABLE DW.DIM_PRODUCT (
+    STYLE_KEY              NVARCHAR(320) NOT NULL, -- COMPANY_CODE || '-' || UPPER(TRIM(RAW_STYLE))
+    COMPANY_CODE           NVARCHAR(10)  NOT NULL,
+    STYLE                  NVARCHAR(100) NOT NULL,
+    STYLE_FUSION_FULL      NVARCHAR(300),
+    PARSED_CONFIG_LIST     NVARCHAR(300),
+    PRIMARY_STYLE_GROUP    NVARCHAR(150),          -- 优先非 'XXX' 活跃主系列
+    STYLE_GROUP_COUNT      INTEGER DEFAULT 1 NOT NULL,
+    ITEM_VOLUME            DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    PRODUCT_TYPE_ID        NVARCHAR(50),
+    POWER_HEADREST         NVARCHAR(10) DEFAULT 'no' NOT NULL,
+    PRIMARY KEY (STYLE_KEY)
 );
-GO
 
--- 款式-系列多对多桥接表 (仅做系列专题分析时使用，常规销售宽表严禁直接Join!)
-CREATE TABLE dw.Bridge_Product_StyleGroup (
-    StyleKey                 VARCHAR(320)  NOT NULL REFERENCES dw.Dim_Product(StyleKey),
-    StyleGroup               NVARCHAR(150) NOT NULL,
-    IsDiscontinued           BIT           NOT NULL DEFAULT 0,   -- StyleGroup LIKE 'XXX%' 则为 1
-    PRIMARY KEY (StyleKey, StyleGroup)
+CREATE COLUMN TABLE DW.BRIDGE_PRODUCT_STYLE_GROUP (
+    STYLE_KEY              NVARCHAR(320) NOT NULL,
+    STYLE_GROUP            NVARCHAR(150) NOT NULL,
+    IS_DISCONTINUED        TINYINT DEFAULT 0 NOT NULL, -- 1 = XXX开头停产系列
+    PRIMARY KEY (STYLE_KEY, STYLE_GROUP)
 );
-GO
 
 -- ============================================================================
--- 04. DW 核心事实表 (按物理粒度严格拆分，彻底消灭 5.87x~9.78x 扇出!)
+-- 04. DW 核心事实表 (COLUMN TABLE + RANGE 分区 + 历史冷分区 NSE PAGE LOADABLE)
+--     注: HANA 要求 RANGE 分区列 INVOICE_YEAR 必须包含在 PRIMARY KEY 中!
 -- ============================================================================
-
--- 4.1 发票抬头事实表 (粒度: 1张发票 = CompanyCode + InvoiceNo + OrderNo)
-CREATE TABLE dw.Fact_InvoiceHeader (
-    CompanyCode              VARCHAR(10)   NOT NULL,
-    InvoiceNo                VARCHAR(50)   NOT NULL,
-    OrderNo                  VARCHAR(50)   NOT NULL,
-    InvoiceDateKey           INT           NOT NULL REFERENCES dw.Dim_Calendar(DateKey),
-    InvoiceDate              DATE          NOT NULL,
-    OrderDate                DATE          NULL,
-    RequestDate              DATE          NULL,
-    CustomerKey              VARCHAR(65)   NOT NULL,
-    CustomerPO               NVARCHAR(100) NULL,
-    ShipName                 NVARCHAR(200) NULL,
-    ShipCity                 NVARCHAR(100) NULL,
-    ShipState                NVARCHAR(50)  NULL,
-    ShipZipcode              VARCHAR(30)   NULL,
-    ShipCountry              VARCHAR(50)   NULL,
-    ShipMethod               NVARCHAR(100) NULL,
-    -- 抬头专属金额指标 (仅允许在本表聚合!)
-    InvHdrProductSales       DECIMAL(18,2) NOT NULL DEFAULT 0,
-    InvHdrGrossSales         DECIMAL(18,2) NOT NULL DEFAULT 0,
-    InvHdrCustDiscountAmt    DECIMAL(18,2) NOT NULL DEFAULT 0,
-    InvHdrNetSales           DECIMAL(18,2) NOT NULL DEFAULT 0,
-    InvHdrOrderDiscountAmt   DECIMAL(18,2) NOT NULL DEFAULT 0,
-    MaterialSurCharge        DECIMAL(18,2) NOT NULL DEFAULT 0,
-    FuelSurCharge            DECIMAL(18,2) NOT NULL DEFAULT 0,
-    OtherCharges             DECIMAL(18,2) NOT NULL DEFAULT 0,
-    TaxAmt                   DECIMAL(18,2) NOT NULL DEFAULT 0,
-    -- 数据治理标记
-    HasDetailLines           BIT           NOT NULL DEFAULT 1,   -- 0=孤儿抬头单(如2026年111笔$0单)
-    IsCreditMemoHeader       BIT           NOT NULL DEFAULT 0,   -- InvHdrNetSales < 0
-    IsHistoricalArchive      BIT           NOT NULL DEFAULT 0,   -- 1=历史QVD冷归档
-    InvoiceYear              INT           NOT NULL,
-    CONSTRAINT PK_Fact_InvoiceHeader PRIMARY KEY CLUSTERED (CompanyCode, InvoiceNo, OrderNo)
+CREATE COLUMN TABLE DW.FACT_INVOICE_HEADER (
+    COMPANY_CODE               NVARCHAR(10)  NOT NULL,
+    INVOICE_NO                 NVARCHAR(50)  NOT NULL,
+    ORDER_NO                   NVARCHAR(50)  NOT NULL,
+    INVOICE_YEAR               INTEGER       NOT NULL,
+    INVOICE_DATE_KEY           INTEGER       NOT NULL,
+    INVOICE_DATE               DATE          NOT NULL,
+    ORDER_DATE                 DATE,
+    REQUEST_DATE               DATE,
+    CUSTOMER_KEY               NVARCHAR(65)  NOT NULL,
+    CUSTOMER_PO                NVARCHAR(100),
+    SHIP_NAME                  NVARCHAR(200),
+    SHIP_CITY                  NVARCHAR(100),
+    SHIP_STATE                 NVARCHAR(50),
+    SHIP_ZIPCODE               NVARCHAR(30),
+    SHIP_COUNTRY               NVARCHAR(50),
+    SHIP_METHOD                NVARCHAR(100),
+    -- 抬头专属金额 (仅允许在本表聚合，绝不混入明细表!)
+    INV_HDR_PRODUCT_SALES      DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    INV_HDR_GROSS_SALES        DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    INV_HDR_CUST_DISCOUNT_AMT  DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    INV_HDR_NET_SALES          DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    INV_HDR_ORDER_DISCOUNT_AMT DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    MATERIAL_SURCHARGE         DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    FUEL_SURCHARGE             DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    OTHER_CHARGES              DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    TAX_AMT                    DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    HAS_DETAIL_LINES           TINYINT DEFAULT 1 NOT NULL,
+    IS_CREDIT_MEMO_HEADER      TINYINT DEFAULT 0 NOT NULL,
+    IS_HISTORICAL_ARCHIVE      TINYINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (COMPANY_CODE, INVOICE_NO, ORDER_NO, INVOICE_YEAR)
+)
+PARTITION BY RANGE (INVOICE_YEAR) (
+    PARTITION 2008 <= VALUES < 2019 PAGE LOADABLE,  -- 历史 QVD 冷归档(NSE省内存)
+    PARTITION VALUE = 2019,
+    PARTITION VALUE = 2020,
+    PARTITION VALUE = 2021,
+    PARTITION VALUE = 2022,
+    PARTITION VALUE = 2023,
+    PARTITION VALUE = 2024,
+    PARTITION VALUE = 2025,
+    PARTITION VALUE = 2026,
+    PARTITION OTHERS
 );
-CREATE NONCLUSTERED INDEX IX_FactInvHdr_DateCust ON dw.Fact_InvoiceHeader (InvoiceDateKey, CustomerKey) INCLUDE (InvHdrNetSales, FuelSurCharge, TaxAmt);
-CREATE NONCLUSTERED INDEX IX_FactInvHdr_InvNo    ON dw.Fact_InvoiceHeader (InvoiceNo);
-CREATE NONCLUSTERED INDEX IX_FactInvHdr_OrderNo  ON dw.Fact_InvoiceHeader (OrderNo);
-CREATE NONCLUSTERED INDEX IX_FactInvHdr_PO       ON dw.Fact_InvoiceHeader (CustomerPO) WHERE CustomerPO IS NOT NULL;
-GO
 
--- 4.2 发票商品明细事实表 (粒度: 1条发票行 = CompanyCode + InvoiceNo + OrderNo + InvoiceLineNo)
-CREATE TABLE dw.Fact_InvoiceDetail (
-    CompanyCode              VARCHAR(10)   NOT NULL,
-    InvoiceNo                VARCHAR(50)   NOT NULL,
-    OrderNo                  VARCHAR(50)   NOT NULL,
-    InvoiceLineNo            INT           NOT NULL,
-    InvoiceDateKey           INT           NOT NULL REFERENCES dw.Dim_Calendar(DateKey),
-    InvoiceDate              DATE          NOT NULL,
-    InvoiceYear              INT           NOT NULL,
-    CustomerKey              VARCHAR(65)   NOT NULL,
-    StyleKey                 VARCHAR(320)  NOT NULL,
-    Style                    NVARCHAR(100) NOT NULL,
-    StyleFusionFull          NVARCHAR(300) NULL,
-    CoverTypeId              VARCHAR(50)   NULL,
-    OrderLineNo              INT           NULL,
-    OrderLineTag1            NVARCHAR(100) NULL,
-    OrderLineTag2            NVARCHAR(100) NULL,
-    ConfigList               NVARCHAR(300) NULL,
-    Covers                   NVARCHAR(300) NULL,
-    OrderCode                VARCHAR(30)   NULL,                 -- 统一大写: 1 / QS
-    SoldOrder                VARCHAR(10)   NULL,
-    -- 12个SMI电动/功能特征标识 (FFI默认为'N/A')
-    PowerFlag                VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    PowerPlusFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    PowerMemoryFlag          VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    Power220VFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    SwivelFlag               VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    DuckCommanderFlag        VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    iReclinerFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    SocoziFlag               VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    LumbarFlag               VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    WirelessPowerFlag        VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    NextLevelFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    WirelessChargeFlag       VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    -- 行级金额/数量/成本指标 (可安全 SUM)
-    UnitPrice                DECIMAL(18,4) NOT NULL DEFAULT 0,
-    QtyShipped               DECIMAL(18,4) NOT NULL DEFAULT 0,
-    GrossSales               DECIMAL(18,2) NOT NULL DEFAULT 0,
-    CustDiscountAmt          DECIMAL(18,2) NOT NULL DEFAULT 0,
-    NetSales                 DECIMAL(18,2) NOT NULL DEFAULT 0,
-    OrderDiscountAmt         DECIMAL(18,2) NOT NULL DEFAULT 0,
-    NetSaleAmt               DECIMAL(18,2) NOT NULL DEFAULT 0,
-    MaterialCost             DECIMAL(18,4) NOT NULL DEFAULT 0,
-    LaborCost                DECIMAL(18,4) NOT NULL DEFAULT 0,
-    OtherCost                DECIMAL(18,4) NOT NULL DEFAULT 0,
-    SGACost                  DECIMAL(18,4) NOT NULL DEFAULT 0,
-    TotalCost                DECIMAL(18,4) NOT NULL DEFAULT 0,
-    CommissionAmt            DECIMAL(18,4) NOT NULL DEFAULT 0,
-    ShippedItemVolume        DECIMAL(18,4) NOT NULL DEFAULT 0,
-    -- 业务治理标记
-    IsCreditMemo             BIT           NOT NULL DEFAULT 0,   -- QtyShipped < 0 OR NetSaleAmt < 0
-    IsZeroDollarLine         BIT           NOT NULL DEFAULT 0,   -- NetSaleAmt = 0
-    IsHistoricalArchive      BIT           NOT NULL DEFAULT 0,
-    CONSTRAINT PK_Fact_InvoiceDetail PRIMARY KEY NONCLUSTERED (CompanyCode, InvoiceNo, OrderNo, InvoiceLineNo)
+CREATE COLUMN TABLE DW.FACT_INVOICE_DETAIL (
+    COMPANY_CODE               NVARCHAR(10)  NOT NULL,
+    INVOICE_NO                 NVARCHAR(50)  NOT NULL,
+    ORDER_NO                   NVARCHAR(50)  NOT NULL,
+    INVOICE_LINE_NO            INTEGER       NOT NULL,
+    INVOICE_YEAR               INTEGER       NOT NULL,
+    INVOICE_DATE_KEY           INTEGER       NOT NULL,
+    INVOICE_DATE               DATE          NOT NULL,
+    CUSTOMER_KEY               NVARCHAR(65)  NOT NULL,
+    STYLE_KEY                  NVARCHAR(320) NOT NULL,
+    STYLE                      NVARCHAR(100) NOT NULL,
+    STYLE_FUSION_FULL          NVARCHAR(300),
+    COVER_TYPE_ID              NVARCHAR(50),
+    ORDER_LINE_NO              INTEGER,
+    ORDER_LINE_TAG1            NVARCHAR(100),
+    ORDER_LINE_TAG2            NVARCHAR(100),
+    CONFIG_LIST                NVARCHAR(300),
+    COVERS                     NVARCHAR(300),
+    ORDER_CODE                 NVARCHAR(30),
+    SOLD_ORDER                 NVARCHAR(10),
+    -- SMI 12项功能特征 (FFI 默认为 'N/A')
+    POWER_FLAG                 NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    POWER_PLUS_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    POWER_MEMORY_FLAG          NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    POWER_220V_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    SWIVEL_FLAG                NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    DUCK_COMMANDER_FLAG        NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    I_RECLINER_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    SOCOZI_FLAG                NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    LUMBAR_FLAG                NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    WIRELESS_POWER_FLAG        NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    NEXT_LEVEL_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    WIRELESS_CHARGE_FLAG       NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    -- 行级核心度量
+    UNIT_PRICE                 DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    QTY_SHIPPED                DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    GROSS_SALES                DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    CUST_DISCOUNT_AMT          DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    NET_SALES                  DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    ORDER_DISCOUNT_AMT         DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    NET_SALE_AMT               DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    MATERIAL_COST              DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    LABOR_COST                 DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    OTHER_COST                 DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    SGA_COST                   DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    TOTAL_COST                 DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    COMMISSION_AMT             DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    SHIPPED_ITEM_VOLUME        DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    IS_CREDIT_MEMO             TINYINT DEFAULT 0 NOT NULL,
+    IS_ZERO_DOLLAR_LINE        TINYINT DEFAULT 0 NOT NULL,
+    IS_HISTORICAL_ARCHIVE      TINYINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (COMPANY_CODE, INVOICE_NO, ORDER_NO, INVOICE_LINE_NO, INVOICE_YEAR)
+)
+PARTITION BY RANGE (INVOICE_YEAR) (
+    PARTITION 2008 <= VALUES < 2019 PAGE LOADABLE,
+    PARTITION VALUE = 2019,
+    PARTITION VALUE = 2020,
+    PARTITION VALUE = 2021,
+    PARTITION VALUE = 2022,
+    PARTITION VALUE = 2023,
+    PARTITION VALUE = 2024,
+    PARTITION VALUE = 2025,
+    PARTITION VALUE = 2026,
+    PARTITION OTHERS
 );
--- 聚集列存储索引: 百万级明细聚合 < 150ms
-CREATE CLUSTERED COLUMNSTORE INDEX CCI_Fact_InvoiceDetail ON dw.Fact_InvoiceDetail;
-GO
 
--- 4.3 在手未结订单事实表 (每日全量快照替换, 代理主键兼容SMI同OrderLine分批排产拆分)
-CREATE TABLE dw.Fact_OpenOrders (
-    OpenOrderRowId           BIGINT        IDENTITY(1,1) NOT NULL PRIMARY KEY CLUSTERED,
-    SnapshotDate             DATE          NOT NULL DEFAULT CAST(GETDATE() AS DATE),
-    CompanyCode              VARCHAR(10)   NOT NULL,
-    OrderNo                  VARCHAR(50)   NOT NULL,
-    OrderLineNo              INT           NOT NULL,
-    SchedSplitSeq            INT           NOT NULL DEFAULT 1,   -- 同一(OrderNo,OrderLineNo)按排产行编号
-    OrderDateKey             INT           NULL,                 -- 异常日期(如2066)置NULL防止破坏外键
-    OrderDate                DATE          NULL,
-    RequestDate              DATE          NULL,
-    SchedDate                DATE          NULL,
-    CustomerKey              VARCHAR(65)   NOT NULL,
-    StyleKey                 VARCHAR(320)  NOT NULL,
-    Style                    NVARCHAR(100) NOT NULL,
-    StyleFusionFull          NVARCHAR(300) NULL,
-    CoverTypeId              VARCHAR(50)   NULL,
-    CustomerPO               NVARCHAR(100) NULL,
-    ShipCity                 NVARCHAR(100) NULL,
-    ShipState                NVARCHAR(50)  NULL,
-    OrderLineTag1            NVARCHAR(100) NULL,
-    OrderLineTag2            NVARCHAR(100) NULL,
-    ConfigList               NVARCHAR(300) NULL,
-    Covers                   NVARCHAR(300) NULL,
-    OrderCode                VARCHAR(30)   NULL,                 -- 统一大写: '1' / 'QS' (修复QS/qs混用)
-    SoldOrder                VARCHAR(10)   NULL,
-    SchedStatus              VARCHAR(20)   NULL,                 -- P / A / F / Unscheduled
-    LateFlag                 VARCHAR(10)   NOT NULL DEFAULT 'no',
-    StkFlag                  VARCHAR(10)   NOT NULL DEFAULT 'Non-Stk',
-    -- 12个SMI功能特征列
-    PowerFlag                VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    PowerPlusFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    PowerMemoryFlag          VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    Power220VFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    SwivelFlag               VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    DuckCommanderFlag        VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    iReclinerFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    SocoziFlag               VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    LumbarFlag               VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    WirelessPowerFlag        VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    NextLevelFlag            VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    WirelessChargeFlag       VARCHAR(10)   NOT NULL DEFAULT 'N/A',
-    -- 在手度量
-    OpenDollars              DECIMAL(18,2) NOT NULL DEFAULT 0,
-    QtyOpen                  DECIMAL(18,4) NOT NULL DEFAULT 0,
-    QtyComplete              DECIMAL(18,4) NOT NULL DEFAULT 0,
-    QtyScheduled             DECIMAL(18,4) NOT NULL DEFAULT 0,
-    OrderItemVolume          DECIMAL(18,4) NOT NULL DEFAULT 0,
-    -- 异常质量告警标记
-    IsNegativeScheduled      BIT           NOT NULL DEFAULT 0,   -- FFI 实测20行 QtyScheduled < 0
-    IsAbnormalOrderDate      BIT           NOT NULL DEFAULT 0    -- SMI 实测存在 2066-03-02 异常日期
+CREATE COLUMN TABLE DW.FACT_OPEN_ORDERS (
+    OPEN_ORDER_ROW_ID          BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    SNAPSHOT_DATE              DATE DEFAULT CURRENT_DATE NOT NULL,
+    COMPANY_CODE               NVARCHAR(10)  NOT NULL,
+    ORDER_NO                   NVARCHAR(50)  NOT NULL,
+    ORDER_LINE_NO              INTEGER       NOT NULL,
+    SCHED_SPLIT_SEQ            INTEGER DEFAULT 1 NOT NULL,
+    ORDER_DATE_KEY             INTEGER,
+    ORDER_DATE                 DATE,
+    REQUEST_DATE               DATE,
+    SCHED_DATE                 DATE,
+    CUSTOMER_KEY               NVARCHAR(65)  NOT NULL,
+    STYLE_KEY                  NVARCHAR(320) NOT NULL,
+    STYLE                      NVARCHAR(100) NOT NULL,
+    STYLE_FUSION_FULL          NVARCHAR(300),
+    COVER_TYPE_ID              NVARCHAR(50),
+    CUSTOMER_PO                NVARCHAR(100),
+    SHIP_CITY                  NVARCHAR(100),
+    SHIP_STATE                 NVARCHAR(50),
+    ORDER_LINE_TAG1            NVARCHAR(100),
+    ORDER_LINE_TAG2            NVARCHAR(100),
+    CONFIG_LIST                NVARCHAR(300),
+    COVERS                     NVARCHAR(300),
+    ORDER_CODE                 NVARCHAR(30),
+    SOLD_ORDER                 NVARCHAR(10),
+    SCHED_STATUS               NVARCHAR(20),
+    LATE_FLAG                  NVARCHAR(10) DEFAULT 'no' NOT NULL,
+    STK_FLAG                   NVARCHAR(10) DEFAULT 'Non-Stk' NOT NULL,
+    POWER_FLAG                 NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    POWER_PLUS_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    POWER_MEMORY_FLAG          NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    POWER_220V_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    SWIVEL_FLAG                NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    DUCK_COMMANDER_FLAG        NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    I_RECLINER_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    SOCOZI_FLAG                NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    LUMBAR_FLAG                NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    WIRELESS_POWER_FLAG        NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    NEXT_LEVEL_FLAG            NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    WIRELESS_CHARGE_FLAG       NVARCHAR(10) DEFAULT 'N/A' NOT NULL,
+    OPEN_DOLLARS               DECIMAL(18,2) DEFAULT 0 NOT NULL,
+    QTY_OPEN                   DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    QTY_COMPLETE               DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    QTY_SCHEDULED              DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    ORDER_ITEM_VOLUME          DECIMAL(18,4) DEFAULT 0 NOT NULL,
+    IS_NEGATIVE_SCHEDULED      TINYINT DEFAULT 0 NOT NULL,
+    IS_ABNORMAL_ORDER_DATE     TINYINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (OPEN_ORDER_ROW_ID)
 );
-CREATE NONCLUSTERED INDEX IX_FactOpenOrders_CompCust ON dw.Fact_OpenOrders (CompanyCode, CustomerKey, LateFlag) INCLUDE (OpenDollars, QtyOpen, QtyScheduled, QtyComplete);
-GO
 
 -- ============================================================================
--- 05. 权限安全表 (替代 QlikView Section Access & TABACCESS) + ETL审计日志
+-- 05. 权限安全表与 ETL 审计日志表
 -- ============================================================================
-CREATE TABLE sec.User_CustomerAuth (
-    FineUsername             NVARCHAR(100) NOT NULL,             -- 对应帆软 $fine_username
-    AuthScopeType            VARCHAR(20)   NOT NULL,             -- ALL / COMPANY / MANAGER / REP / CUSTOMER
-    ScopeValue               VARCHAR(100)  NOT NULL,             -- '*' / 'SMI' / ManagerID / SalesRepKey / CustomerKey
-    IsActive                 BIT           NOT NULL DEFAULT 1,
-    PRIMARY KEY (FineUsername, AuthScopeType, ScopeValue)
+CREATE COLUMN TABLE SEC.USER_CUSTOMER_AUTH (
+    FINE_USERNAME              NVARCHAR(100) NOT NULL,
+    AUTH_SCOPE_TYPE            NVARCHAR(20)  NOT NULL, -- ALL / COMPANY / MANAGER / REP / CUSTOMER
+    SCOPE_VALUE                NVARCHAR(100) NOT NULL,
+    IS_ACTIVE                  TINYINT DEFAULT 1 NOT NULL,
+    PRIMARY KEY (FINE_USERNAME, AUTH_SCOPE_TYPE, SCOPE_VALUE)
 );
 
-CREATE TABLE sec.User_TabAccess (
-    FineUsername             NVARCHAR(100) NOT NULL PRIMARY KEY,
-    CanViewSales             BIT           NOT NULL DEFAULT 0,
-    CanViewFiscalSales       BIT           NOT NULL DEFAULT 0,
-    CanViewOpenOrders        BIT           NOT NULL DEFAULT 0,
-    CanViewInvoiceSearch     BIT           NOT NULL DEFAULT 0,
-    CanViewCostAndMargin     BIT           NOT NULL DEFAULT 0    -- 额外增强: 控制业务员是否可见成本与毛利
+CREATE COLUMN TABLE SEC.USER_TAB_ACCESS (
+    FINE_USERNAME              NVARCHAR(100) NOT NULL,
+    CAN_VIEW_SALES             TINYINT DEFAULT 0 NOT NULL,
+    CAN_VIEW_FISCAL_SALES      TINYINT DEFAULT 0 NOT NULL,
+    CAN_VIEW_OPEN_ORDERS       TINYINT DEFAULT 0 NOT NULL,
+    CAN_VIEW_INVOICE_SEARCH    TINYINT DEFAULT 0 NOT NULL,
+    CAN_VIEW_COST_AND_MARGIN   TINYINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (FINE_USERNAME)
 );
 
-CREATE TABLE dw.ETL_Audit_Log (
-    AuditId                  BIGINT IDENTITY(1,1) PRIMARY KEY,
-    BatchTime                DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
-    StepName                 NVARCHAR(100) NOT NULL,
-    TargetTable              NVARCHAR(100) NOT NULL,
-    RowCountLoaded           INT           NOT NULL,
-    ControlAmount            DECIMAL(18,2) NULL,
-    AnomalyCount             INT           NOT NULL DEFAULT 0,
-    Notes                    NVARCHAR(500) NULL
+CREATE COLUMN TABLE DW.ETL_AUDIT_LOG (
+    AUDIT_ID                   BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    BATCH_TIME                 TIMESTAMP DEFAULT CURRENT_UTCTIMESTAMP NOT NULL,
+    STEP_NAME                  NVARCHAR(100) NOT NULL,
+    TARGET_TABLE               NVARCHAR(100) NOT NULL,
+    ROW_COUNT_LOADED           INTEGER       NOT NULL,
+    CONTROL_AMOUNT             DECIMAL(18,2),
+    ANOMALY_COUNT              INTEGER DEFAULT 0 NOT NULL,
+    NOTES                      NVARCHAR(500),
+    PRIMARY KEY (AUDIT_ID)
 );
-GO
 ```
 
 ---
 
-## 第四部分：核心 ETL 清洗与转换存储过程（完美复刻并超越 QlikView 逻辑）
+## 第四部分：SAP HANA SQLScript 安全工具函数与核心 ETL 清洗存储过程
+
+> **SAP HANA 核心避坑**：HANA 的 `TO_DATE()` 和 `TO_DECIMAL()` 遇到脏文本会直接抛出运行时异常（不像 T-SQL `TRY_CONVERT` 返回 `NULL`）。因此先封装两只极简安全的标量 UDF，确保 ETL 100% 稳健！
 
 ```sql
 -- ============================================================================
--- 06. 辅助初始化: 生成标准自然日历并融合财年配置 (2007-01-01 ~ 2035-12-31)
+-- 06. 安全日期/数值解析标量函数 (防止脏 CSV 中断 SAP HANA ETL)
 -- ============================================================================
-CREATE OR ALTER PROCEDURE dw.usp_Build_Dim_Calendar
-AS
+CREATE OR REPLACE FUNCTION DW.FN_SAFE_DATE_MDY(IN IV_STR NVARCHAR(50))
+RETURNS OV_DATE DATE
+LANGUAGE SQLSCRIPT READS SQL DATA AS
 BEGIN
-    SET NOCOUNT ON;
+    DECLARE LV_TRIM NVARCHAR(50) := TRIM(IFNULL(:IV_STR, ''));
+    IF :LV_TRIM LIKE_REGEXPR '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$' THEN
+        OV_DATE := TO_DATE(:LV_TRIM, 'MM/DD/YYYY');
+    ELSEIF :LV_TRIM LIKE_REGEXPR '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{2}$' THEN
+        OV_DATE := TO_DATE(:LV_TRIM, 'MM/DD/YY');
+    ELSEIF :LV_TRIM LIKE_REGEXPR '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN
+        OV_DATE := TO_DATE(:LV_TRIM, 'YYYY-MM-DD');
+    ELSE
+        OV_DATE := NULL;
+    END IF;
+END;
 
-    ;WITH Dates AS (
-        SELECT CAST('2007-01-01' AS DATE) AS d
-        UNION ALL
-        SELECT DATEADD(DAY, 1, d) FROM Dates WHERE d < '2035-12-31'
-    )
-    MERGE dw.Dim_Calendar AS tgt
+CREATE OR REPLACE FUNCTION DW.FN_SAFE_DECIMAL(IN IV_STR NVARCHAR(50))
+RETURNS OV_VAL DECIMAL(18,4)
+LANGUAGE SQLSCRIPT READS SQL DATA AS
+BEGIN
+    DECLARE LV_CLEAN NVARCHAR(50) := REPLACE(REPLACE(TRIM(IFNULL(:IV_STR, '')), ',', ''), '$', '');
+    IF :LV_CLEAN LIKE_REGEXPR '^-?[0-9]+(\.[0-9]+)?$' THEN
+        OV_VAL := TO_DECIMAL(:LV_CLEAN, 18, 4);
+    ELSE
+        OV_VAL := 0;
+    END IF;
+END;
+
+-- ============================================================================
+-- 07. 利用 SAP HANA 原生 SERIES_GENERATE_DATE 一行生成 2007-2035 标准日历
+-- ============================================================================
+CREATE OR REPLACE PROCEDURE DW.SP_BUILD_DIM_CALENDAR()
+LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
+BEGIN
+    MERGE INTO DW.DIM_CALENDAR AS TGT
     USING (
         SELECT
-            CAST(CONVERT(CHAR(8), d.d, 112) AS INT)                       AS DateKey,
-            DATEDIFF(DAY, '1899-12-30', d.d)                              AS QlikDateSerial,
-            d.d                                                           AS FullDate,
-            YEAR(d.d)                                                     AS CalendarYear,
-            DATEPART(QUARTER, d.d)                                        AS CalendarQuarter,
-            'Q' + CAST(DATEPART(QUARTER, d.d) AS VARCHAR(1))              AS QuarterLabel,
-            CAST(YEAR(d.d) AS VARCHAR(4)) + '-Q' + CAST(DATEPART(QUARTER, d.d) AS VARCHAR(1)) AS YearQtr,
-            MONTH(d.d)                                                    AS CalendarMonth,
-            LEFT(DATENAME(MONTH, d.d), 3)                                 AS MonthShortName,
-            LEFT(DATENAME(MONTH, d.d), 3) + '-' + CAST(YEAR(d.d) AS VARCHAR(4)) AS MonthYear,
-            CONVERT(CHAR(7), d.d, 120)                                    AS YearMonth,
-            DATEPART(WEEK, d.d)                                           AS CalendarWeek,
-            DAY(d.d)                                                      AS CalendarDay,
-            CONVERT(CHAR(8), d.d, 112)                                    AS YYYYMMDD,
-            COALESCE(fc.FiscalYear, YEAR(d.d))                            AS FiscalYear,
-            COALESCE(NULLIF(LTRIM(RTRIM(fc.FiscalQuarter)), ''), 'FQ' + CAST(DATEPART(QUARTER, d.d) AS VARCHAR(1))) AS FiscalQuarter,
-            COALESCE(fc.FiscalPeriod, MONTH(d.d))                         AS FiscalPeriod,
-            'FY' + CAST(COALESCE(fc.FiscalYear, YEAR(d.d)) AS VARCHAR(4))
-                + '-P' + RIGHT('0' + CAST(COALESCE(fc.FiscalPeriod, MONTH(d.d)) AS VARCHAR(2)), 2) AS FiscalYearPeriod,
-            CAST(CONVERT(CHAR(8), DATEADD(YEAR, -1, d.d), 112) AS INT)    AS PriorYearDateKey
-        FROM Dates d
-        LEFT JOIN ods.Excel_FiscalCalendar fc
-            ON TRY_CONVERT(DATE, fc.CalendarDate) = d.d
-    ) AS src ON tgt.DateKey = src.DateKey
+            TO_INT(TO_VARCHAR(S.GENERATED_PERIOD_START, 'YYYYMMDD'))      AS DATE_KEY,
+            DAYS_BETWEEN(TO_DATE('1899-12-30', 'YYYY-MM-DD'), S.GENERATED_PERIOD_START) AS QLIK_DATE_SERIAL,
+            S.GENERATED_PERIOD_START                                      AS FULL_DATE,
+            YEAR(S.GENERATED_PERIOD_START)                                AS CALENDAR_YEAR,
+            TO_TINYINT(CEIL(MONTH(S.GENERATED_PERIOD_START) / 3.0))       AS CALENDAR_QUARTER,
+            'Q' || TO_NVARCHAR(CEIL(MONTH(S.GENERATED_PERIOD_START) / 3.0)) AS QUARTER_LABEL,
+            TO_NVARCHAR(YEAR(S.GENERATED_PERIOD_START)) || '-Q' || TO_NVARCHAR(CEIL(MONTH(S.GENERATED_PERIOD_START) / 3.0)) AS YEAR_QTR,
+            TO_TINYINT(MONTH(S.GENERATED_PERIOD_START))                   AS CALENDAR_MONTH,
+            SUBSTR(MONTHNAME(S.GENERATED_PERIOD_START), 1, 3)             AS MONTH_SHORT_NAME,
+            SUBSTR(MONTHNAME(S.GENERATED_PERIOD_START), 1, 3) || '-' || TO_NVARCHAR(YEAR(S.GENERATED_PERIOD_START)) AS MONTH_YEAR,
+            TO_VARCHAR(S.GENERATED_PERIOD_START, 'YYYY-MM')               AS YEAR_MONTH,
+            TO_TINYINT(WEEK(S.GENERATED_PERIOD_START))                    AS CALENDAR_WEEK,
+            TO_TINYINT(DAYOFMONTH(S.GENERATED_PERIOD_START))              AS CALENDAR_DAY,
+            TO_VARCHAR(S.GENERATED_PERIOD_START, 'YYYYMMDD')              AS YYYYMMDD,
+            COALESCE(FC.FISCAL_YEAR, YEAR(S.GENERATED_PERIOD_START))      AS FISCAL_YEAR,
+            COALESCE(NULLIF(TRIM(FC.FISCAL_QUARTER), ''), 'FQ' || TO_NVARCHAR(CEIL(MONTH(S.GENERATED_PERIOD_START) / 3.0))) AS FISCAL_QUARTER,
+            COALESCE(FC.FISCAL_PERIOD, MONTH(S.GENERATED_PERIOD_START))   AS FISCAL_PERIOD,
+            'FY' || TO_NVARCHAR(COALESCE(FC.FISCAL_YEAR, YEAR(S.GENERATED_PERIOD_START)))
+                || '-P' || LPAD(TO_NVARCHAR(COALESCE(FC.FISCAL_PERIOD, MONTH(S.GENERATED_PERIOD_START))), 2, '0') AS FISCAL_YEAR_PERIOD,
+            TO_INT(TO_VARCHAR(ADD_YEARS(S.GENERATED_PERIOD_START, -1), 'YYYYMMDD')) AS PRIOR_YEAR_DATE_KEY
+        FROM SERIES_GENERATE_DATE('INTERVAL 1 DAY', '2007-01-01', '2036-01-01') AS S
+        LEFT OUTER JOIN ODS.EXCEL_FISCAL_CALENDAR AS FC
+            ON DW.FN_SAFE_DATE_MDY(FC.CALENDAR_DATE) = S.GENERATED_PERIOD_START
+    ) AS SRC
+    ON (TGT.DATE_KEY = SRC.DATE_KEY)
     WHEN MATCHED THEN UPDATE SET
-        tgt.FiscalYear = src.FiscalYear,
-        tgt.FiscalQuarter = src.FiscalQuarter,
-        tgt.FiscalPeriod = src.FiscalPeriod,
-        tgt.FiscalYearPeriod = src.FiscalYearPeriod
+        TGT.FISCAL_YEAR        = SRC.FISCAL_YEAR,
+        TGT.FISCAL_QUARTER     = SRC.FISCAL_QUARTER,
+        TGT.FISCAL_PERIOD      = SRC.FISCAL_PERIOD,
+        TGT.FISCAL_YEAR_PERIOD = SRC.FISCAL_YEAR_PERIOD
     WHEN NOT MATCHED THEN INSERT (
-        DateKey, QlikDateSerial, FullDate, CalendarYear, CalendarQuarter, QuarterLabel, YearQtr,
-        CalendarMonth, MonthShortName, MonthYear, YearMonth, CalendarWeek, CalendarDay, YYYYMMDD,
-        FiscalYear, FiscalQuarter, FiscalPeriod, FiscalYearPeriod, PriorYearDateKey
+        DATE_KEY, QLIK_DATE_SERIAL, FULL_DATE, CALENDAR_YEAR, CALENDAR_QUARTER, QUARTER_LABEL, YEAR_QTR,
+        CALENDAR_MONTH, MONTH_SHORT_NAME, MONTH_YEAR, YEAR_MONTH, CALENDAR_WEEK, CALENDAR_DAY, YYYYMMDD,
+        FISCAL_YEAR, FISCAL_QUARTER, FISCAL_PERIOD, FISCAL_YEAR_PERIOD, PRIOR_YEAR_DATE_KEY
     ) VALUES (
-        src.DateKey, src.QlikDateSerial, src.FullDate, src.CalendarYear, src.CalendarQuarter, src.QuarterLabel, src.YearQtr,
-        src.CalendarMonth, src.MonthShortName, src.MonthYear, src.YearMonth, src.CalendarWeek, src.CalendarDay, src.YYYYMMDD,
-        src.FiscalYear, src.FiscalQuarter, src.FiscalPeriod, src.FiscalYearPeriod, src.PriorYearDateKey
-    )
-    OPTION (MAXRECURSION 20000);
-END
-GO
+        SRC.DATE_KEY, SRC.QLIK_DATE_SERIAL, SRC.FULL_DATE, SRC.CALENDAR_YEAR, SRC.CALENDAR_QUARTER, SRC.QUARTER_LABEL, SRC.YEAR_QTR,
+        SRC.CALENDAR_MONTH, SRC.MONTH_SHORT_NAME, SRC.MONTH_YEAR, SRC.YEAR_MONTH, SRC.CALENDAR_WEEK, SRC.CALENDAR_DAY, SRC.YYYYMMDD,
+        SRC.FISCAL_YEAR, SRC.FISCAL_QUARTER, SRC.FISCAL_PERIOD, SRC.FISCAL_YEAR_PERIOD, SRC.PRIOR_YEAR_DATE_KEY
+    );
+END;
 
 -- ============================================================================
--- 07. 维度清洗: 客户维度 (精准复刻 dimCustomer/LoadScript.txt 的2跳 SFI 映射)
+-- 08. 客户维度清洗存储过程 (精准复刻 2 跳跨公司大客户组 CUSTOMER_GROUP_SFI)
 -- ============================================================================
-CREATE OR ALTER PROCEDURE dw.usp_Load_Dim_Customer
-AS
+CREATE OR REPLACE PROCEDURE DW.SP_LOAD_DIM_CUSTOMER()
+LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
 BEGIN
-    SET NOCOUNT ON;
-
-    -- 合并 SMI 与 FFI 客户，实现 FFI.SACustomerCode -> SMI.CustomerCode -> CustomerGroupSFI
-    ;WITH SMI_Base AS (
+    MERGE INTO DW.DIM_CUSTOMER AS TGT
+    USING (
+        WITH SMI_BASE AS (
+            SELECT
+                'SMI' AS COMPANY_CODE,
+                TRIM(CUSTOMER_CODE) AS CUSTOMER_CODE,
+                COALESCE(NULLIF(TRIM(CUSTOMER_NAME), ''), 'Unknown') AS CUSTOMER_NAME,
+                TRIM(SALES_REP_CODE) AS SALES_REP_CODE,
+                NULLIF(TRIM(CUSTOMER_GROUP), '') AS CUSTOMER_GROUP
+            FROM ODS.SMI_CUSTOMER
+            WHERE NULLIF(TRIM(CUSTOMER_CODE), '') IS NOT NULL
+        ),
+        FFI_BASE AS (
+            SELECT
+                'FFI' AS COMPANY_CODE,
+                TRIM(F.CUSTOMER_CODE) AS CUSTOMER_CODE,
+                COALESCE(NULLIF(TRIM(F.CUSTOMER_NAME), ''), 'Unknown') AS CUSTOMER_NAME,
+                TRIM(F.SALES_REP_CODE) AS SALES_REP_CODE,
+                NULLIF(TRIM(F.CUSTOMER_GROUP), '') AS CUSTOMER_GROUP,
+                NULLIF(TRIM(F.SA_CUSTOMER_CODE), '') AS SOMO_CUSTOMER_CODE,
+                COALESCE(
+                    S.CUSTOMER_GROUP,
+                    NULLIF(TRIM(F.CUSTOMER_GROUP), ''),
+                    NULLIF(TRIM(F.CUSTOMER_NAME), ''),
+                    'Unassigned'
+                ) AS CUSTOMER_GROUP_SFI
+            FROM ODS.FFI_CUSTOMER F
+            LEFT OUTER JOIN SMI_BASE S
+                ON NULLIF(TRIM(F.SA_CUSTOMER_CODE), '') = S.CUSTOMER_CODE
+            WHERE NULLIF(TRIM(F.CUSTOMER_CODE), '') IS NOT NULL
+        )
         SELECT
-            'SMI'                                                                AS CompanyCode,
-            LTRIM(RTRIM(CustomerCode))                                           AS CustomerCode,
-            COALESCE(NULLIF(LTRIM(RTRIM(CustomerName)), ''), 'Unknown')          AS CustomerName,
-            LTRIM(RTRIM(SalesRepCode))                                           AS SalesRepCode,
-            NULLIF(LTRIM(RTRIM(CustomerGroup)), '')                              AS CustomerGroup
-        FROM ods.SMI_Customer
-        WHERE NULLIF(LTRIM(RTRIM(CustomerCode)), '') IS NOT NULL
-    ),
-    FFI_Base AS (
-        SELECT
-            'FFI'                                                                AS CompanyCode,
-            LTRIM(RTRIM(f.CustomerCode))                                         AS CustomerCode,
-            COALESCE(NULLIF(LTRIM(RTRIM(f.CustomerName)), ''), 'Unknown')        AS CustomerName,
-            LTRIM(RTRIM(f.SalesRepCode))                                         AS SalesRepCode,
-            NULLIF(LTRIM(RTRIM(f.CustomerGroup)), '')                            AS CustomerGroup,
-            NULLIF(LTRIM(RTRIM(f.SACustomerCode)), '')                           AS SOMOCustomerCode,
-            -- 2跳映射: FFI SACustomerCode -> SMI CustomerGroup -> 兜底自身 CustomerGroup -> 兜底 CustomerName
-            COALESCE(
-                s.CustomerGroup,
-                NULLIF(LTRIM(RTRIM(f.CustomerGroup)), ''),
-                NULLIF(LTRIM(RTRIM(f.CustomerName)), ''),
-                'Unassigned'
-            )                                                                    AS CustomerGroupSFI
-        FROM ods.FFI_Customer f
-        LEFT JOIN SMI_Base s
-            ON NULLIF(LTRIM(RTRIM(f.SACustomerCode)), '') = s.CustomerCode
-        WHERE NULLIF(LTRIM(RTRIM(f.CustomerCode)), '') IS NOT NULL
-    ),
-    Unified AS (
-        SELECT
-            CompanyCode + '-' + CustomerCode                                     AS CustomerKey,
-            CompanyCode, CustomerCode, CustomerName,
-            CustomerName + ' (' + CustomerCode + ')'                             AS CustomerNameNumber,
-            SalesRepCode,
-            CASE WHEN NULLIF(SalesRepCode, '') IS NOT NULL THEN CompanyCode + '-' + SalesRepCode END AS SalesRepKey,
-            CustomerGroup,
-            CAST(NULL AS VARCHAR(50))                                            AS SOMOCustomerCode,
-            COALESCE(CustomerGroup, CustomerName, 'Unassigned')                  AS CustomerGroupSFI
-        FROM SMI_Base
+            COMPANY_CODE || '-' || CUSTOMER_CODE AS CUSTOMER_KEY,
+            COMPANY_CODE, CUSTOMER_CODE, CUSTOMER_NAME,
+            CUSTOMER_NAME || ' (' || CUSTOMER_CODE || ')' AS CUSTOMER_NAME_NUMBER,
+            SALES_REP_CODE,
+            CASE WHEN NULLIF(SALES_REP_CODE, '') IS NOT NULL THEN COMPANY_CODE || '-' || SALES_REP_CODE END AS SALES_REP_KEY,
+            CUSTOMER_GROUP,
+            CAST(NULL AS NVARCHAR(50)) AS SOMO_CUSTOMER_CODE,
+            COALESCE(CUSTOMER_GROUP, CUSTOMER_NAME, 'Unassigned') AS CUSTOMER_GROUP_SFI
+        FROM SMI_BASE
         UNION ALL
         SELECT
-            CompanyCode + '-' + CustomerCode                                     AS CustomerKey,
-            CompanyCode, CustomerCode, CustomerName,
-            CustomerName + ' (' + CustomerCode + ')'                             AS CustomerNameNumber,
-            SalesRepCode,
-            CASE WHEN NULLIF(SalesRepCode, '') IS NOT NULL THEN CompanyCode + '-' + SalesRepCode END AS SalesRepKey,
-            CustomerGroup,
-            SOMOCustomerCode,
-            CustomerGroupSFI
-        FROM FFI_Base
-    )
-    MERGE dw.Dim_Customer AS tgt
-    USING Unified AS src ON tgt.CustomerKey = src.CustomerKey
+            COMPANY_CODE || '-' || CUSTOMER_CODE AS CUSTOMER_KEY,
+            COMPANY_CODE, CUSTOMER_CODE, CUSTOMER_NAME,
+            CUSTOMER_NAME || ' (' || CUSTOMER_CODE || ')' AS CUSTOMER_NAME_NUMBER,
+            SALES_REP_CODE,
+            CASE WHEN NULLIF(SALES_REP_CODE, '') IS NOT NULL THEN COMPANY_CODE || '-' || SALES_REP_CODE END AS SALES_REP_KEY,
+            CUSTOMER_GROUP,
+            SOMO_CUSTOMER_CODE,
+            CUSTOMER_GROUP_SFI
+        FROM FFI_BASE
+    ) AS SRC
+    ON (TGT.CUSTOMER_KEY = SRC.CUSTOMER_KEY)
     WHEN MATCHED THEN UPDATE SET
-        tgt.CustomerName       = src.CustomerName,
-        tgt.CustomerNameNumber = src.CustomerNameNumber,
-        tgt.SalesRepCode       = src.SalesRepCode,
-        tgt.SalesRepKey        = src.SalesRepKey,
-        tgt.CustomerGroup      = src.CustomerGroup,
-        tgt.SOMOCustomerCode   = src.SOMOCustomerCode,
-        tgt.CustomerGroupSFI   = src.CustomerGroupSFI
+        TGT.CUSTOMER_NAME        = SRC.CUSTOMER_NAME,
+        TGT.CUSTOMER_NAME_NUMBER = SRC.CUSTOMER_NAME_NUMBER,
+        TGT.SALES_REP_CODE       = SRC.SALES_REP_CODE,
+        TGT.SALES_REP_KEY        = SRC.SALES_REP_KEY,
+        TGT.CUSTOMER_GROUP       = SRC.CUSTOMER_GROUP,
+        TGT.SOMO_CUSTOMER_CODE   = SRC.SOMO_CUSTOMER_CODE,
+        TGT.CUSTOMER_GROUP_SFI   = SRC.CUSTOMER_GROUP_SFI
     WHEN NOT MATCHED THEN INSERT (
-        CustomerKey, CompanyCode, CustomerCode, CustomerName, CustomerNameNumber,
-        SalesRepCode, SalesRepKey, CustomerGroup, SOMOCustomerCode, CustomerGroupSFI, AuthID
+        CUSTOMER_KEY, COMPANY_CODE, CUSTOMER_CODE, CUSTOMER_NAME, CUSTOMER_NAME_NUMBER,
+        SALES_REP_CODE, SALES_REP_KEY, CUSTOMER_GROUP, SOMO_CUSTOMER_CODE, CUSTOMER_GROUP_SFI, AUTH_ID
     ) VALUES (
-        src.CustomerKey, src.CompanyCode, src.CustomerCode, src.CustomerName, src.CustomerNameNumber,
-        src.SalesRepCode, src.SalesRepKey, src.CustomerGroup, src.SOMOCustomerCode, src.CustomerGroupSFI, src.CustomerKey
+        SRC.CUSTOMER_KEY, SRC.COMPANY_CODE, SRC.CUSTOMER_CODE, SRC.CUSTOMER_NAME, SRC.CUSTOMER_NAME_NUMBER,
+        SRC.SALES_REP_CODE, SRC.SALES_REP_KEY, SRC.CUSTOMER_GROUP, SRC.SOMO_CUSTOMER_CODE, SRC.CUSTOMER_GROUP_SFI, SRC.CUSTOMER_KEY
     );
-END
-GO
+END;
 
 -- ============================================================================
--- 08. 维度清洗: FFI 产品维度去重 + 字符串解析 (彻底消灭 13 倍重复翻倍!)
+-- 09. FFI 产品维度去重存储过程 (消除 689 个重复款号最高 13 倍翻倍!)
 -- ============================================================================
-CREATE OR ALTER PROCEDURE dw.usp_Load_Dim_Product_FFI
-AS
+CREATE OR REPLACE PROCEDURE DW.SP_LOAD_DIM_PRODUCT_FFI()
+LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
 BEGIN
-    SET NOCOUNT ON;
-
-    -- 8.1 加载 FFI_Category 到 Dim_ProductType
-    MERGE dw.Dim_ProductType AS tgt
+    MERGE INTO DW.DIM_PRODUCT_TYPE AS TGT
     USING (
         SELECT
-            LTRIM(RTRIM(ID))                        AS ProductTypeId,
-            COALESCE(NULLIF(LTRIM(RTRIM(Name)), ''), 'Unknown') AS ProductTypeName,
-            TRY_CAST(Weight AS DECIMAL(18,4))       AS DefaultWeight,
-            TRY_CAST(ShipperRate AS DECIMAL(18,4))  AS ShipperRate,
-            TRY_CAST(CheckerRate AS DECIMAL(18,4))  AS CheckerRate
-        FROM ods.FFI_Category
-        WHERE NULLIF(LTRIM(RTRIM(ID)), '') IS NOT NULL
-    ) AS src ON tgt.ProductTypeId = src.ProductTypeId
+            TRIM(ID) AS PRODUCT_TYPE_ID,
+            COALESCE(NULLIF(TRIM(NAME), ''), 'Unknown') AS PRODUCT_TYPE_NAME,
+            DW.FN_SAFE_DECIMAL(WEIGHT) AS DEFAULT_WEIGHT,
+            DW.FN_SAFE_DECIMAL(SHIPPER_RATE) AS SHIPPER_RATE,
+            DW.FN_SAFE_DECIMAL(CHECKER_RATE) AS CHECKER_RATE
+        FROM ODS.FFI_CATEGORY
+        WHERE NULLIF(TRIM(ID), '') IS NOT NULL
+    ) AS SRC
+    ON (TGT.PRODUCT_TYPE_ID = SRC.PRODUCT_TYPE_ID)
     WHEN MATCHED THEN UPDATE SET
-        tgt.ProductTypeName = src.ProductTypeName,
-        tgt.DefaultWeight   = src.DefaultWeight,
-        tgt.ShipperRate     = src.ShipperRate,
-        tgt.CheckerRate     = src.CheckerRate
-    WHEN NOT MATCHED THEN INSERT (ProductTypeId, ProductTypeName, DefaultWeight, ShipperRate, CheckerRate)
-    VALUES (src.ProductTypeId, src.ProductTypeName, src.DefaultWeight, src.ShipperRate, src.CheckerRate);
+        TGT.PRODUCT_TYPE_NAME = SRC.PRODUCT_TYPE_NAME,
+        TGT.DEFAULT_WEIGHT    = SRC.DEFAULT_WEIGHT,
+        TGT.SHIPPER_RATE      = SRC.SHIPPER_RATE,
+        TGT.CHECKER_RATE      = SRC.CHECKER_RATE
+    WHEN NOT MATCHED THEN INSERT (PRODUCT_TYPE_ID, PRODUCT_TYPE_NAME, DEFAULT_WEIGHT, SHIPPER_RATE, CHECKER_RATE)
+    VALUES (SRC.PRODUCT_TYPE_ID, SRC.PRODUCT_TYPE_NAME, SRC.DEFAULT_WEIGHT, SRC.SHIPPER_RATE, SRC.CHECKER_RATE);
 
-    -- 8.2 对 FFI_Style 去重: 优先选择非 'XXX' 开头的活跃 StyleGroup 作为 PrimaryStyleGroup
-    ;WITH RawFFI AS (
-        SELECT
-            'FFI-' + UPPER(LTRIM(RTRIM(Style))) AS StyleKey,
-            LTRIM(RTRIM(Style))                 AS StyleFusionFull,
-            -- 复刻 QlikView SubField(Style,' ',1)
-            CASE
-                WHEN CHARINDEX(' ', LTRIM(RTRIM(Style))) > 0
-                THEN LEFT(LTRIM(RTRIM(Style)), CHARINDEX(' ', LTRIM(RTRIM(Style))) - 1)
-                ELSE LTRIM(RTRIM(Style))
-            END                                 AS ShortStyle,
-            -- 复刻 QlikView Trim(Mid(Style, index(Style,' ')))
-            CASE
-                WHEN CHARINDEX(' ', LTRIM(RTRIM(Style))) > 0
-                THEN LTRIM(RTRIM(SUBSTRING(LTRIM(RTRIM(Style)), CHARINDEX(' ', LTRIM(RTRIM(Style))) + 1, 300)))
-                ELSE ''
-            END                                 AS ParsedConfigList,
-            NULLIF(LTRIM(RTRIM(StyleGroup)), '') AS StyleGroup,
-            COALESCE(TRY_CAST(ItemVolume AS DECIMAL(18,4)), 0) AS ItemVolume,
-            NULLIF(LTRIM(RTRIM(ProductTypeID)), '') AS ProductTypeId,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(PowerHeadrest)), ''), 'no')) AS PowerHeadrest
-        FROM ods.FFI_Style
-        WHERE NULLIF(LTRIM(RTRIM(Style)), '') IS NOT NULL
-    ),
-    Ranked AS (
-        SELECT
-            *,
-            COUNT(*) OVER (PARTITION BY StyleKey) AS StyleGroupCount,
-            ROW_NUMBER() OVER (
-                PARTITION BY StyleKey
-                ORDER BY
-                    CASE WHEN StyleGroup IS NOT NULL AND StyleGroup NOT LIKE 'XXX%' THEN 0 ELSE 1 END,
-                    StyleGroup ASC
-            ) AS rn
-        FROM RawFFI
-    )
-    MERGE dw.Dim_Product AS tgt
-    USING (SELECT * FROM Ranked WHERE rn = 1) AS src ON tgt.StyleKey = src.StyleKey
+    MERGE INTO DW.DIM_PRODUCT AS TGT
+    USING (
+        WITH RAW_FFI AS (
+            SELECT
+                'FFI-' || UPPER(TRIM(STYLE)) AS STYLE_KEY,
+                TRIM(STYLE) AS STYLE_FUSION_FULL,
+                CASE WHEN LOCATE(TRIM(STYLE), ' ') > 0
+                     THEN SUBSTR(TRIM(STYLE), 1, LOCATE(TRIM(STYLE), ' ') - 1)
+                     ELSE TRIM(STYLE) END AS SHORT_STYLE,
+                CASE WHEN LOCATE(TRIM(STYLE), ' ') > 0
+                     THEN TRIM(SUBSTR(TRIM(STYLE), LOCATE(TRIM(STYLE), ' ') + 1))
+                     ELSE '' END AS PARSED_CONFIG_LIST,
+                NULLIF(TRIM(STYLE_GROUP), '') AS STYLE_GROUP,
+                DW.FN_SAFE_DECIMAL(ITEM_VOLUME) AS ITEM_VOLUME,
+                NULLIF(TRIM(PRODUCT_TYPE_ID), '') AS PRODUCT_TYPE_ID,
+                LOWER(COALESCE(NULLIF(TRIM(POWER_HEADREST), ''), 'no')) AS POWER_HEADREST
+            FROM ODS.FFI_STYLE
+            WHERE NULLIF(TRIM(STYLE), '') IS NOT NULL
+        ),
+        RANKED AS (
+            SELECT
+                R.*,
+                COUNT(*) OVER (PARTITION BY STYLE_KEY) AS STYLE_GROUP_COUNT,
+                ROW_NUMBER() OVER (
+                    PARTITION BY STYLE_KEY
+                    ORDER BY CASE WHEN STYLE_GROUP IS NOT NULL AND STYLE_GROUP NOT LIKE 'XXX%' THEN 0 ELSE 1 END,
+                             STYLE_GROUP ASC
+                ) AS RN
+            FROM RAW_FFI R
+        )
+        SELECT * FROM RANKED WHERE RN = 1
+    ) AS SRC
+    ON (TGT.STYLE_KEY = SRC.STYLE_KEY)
     WHEN MATCHED THEN UPDATE SET
-        tgt.Style             = src.ShortStyle,
-        tgt.StyleFusionFull   = src.StyleFusionFull,
-        tgt.ParsedConfigList  = src.ParsedConfigList,
-        tgt.PrimaryStyleGroup = src.StyleGroup,
-        tgt.StyleGroupCount   = src.StyleGroupCount,
-        tgt.ItemVolume        = src.ItemVolume,
-        tgt.ProductTypeId     = src.ProductTypeId,
-        tgt.PowerHeadrest     = src.PowerHeadrest
+        TGT.STYLE               = SRC.SHORT_STYLE,
+        TGT.STYLE_FUSION_FULL   = SRC.STYLE_FUSION_FULL,
+        TGT.PARSED_CONFIG_LIST  = SRC.PARSED_CONFIG_LIST,
+        TGT.PRIMARY_STYLE_GROUP = SRC.STYLE_GROUP,
+        TGT.STYLE_GROUP_COUNT   = SRC.STYLE_GROUP_COUNT,
+        TGT.ITEM_VOLUME         = SRC.ITEM_VOLUME,
+        TGT.PRODUCT_TYPE_ID     = SRC.PRODUCT_TYPE_ID,
+        TGT.POWER_HEADREST      = SRC.POWER_HEADREST
     WHEN NOT MATCHED THEN INSERT (
-        StyleKey, CompanyCode, Style, StyleFusionFull, ParsedConfigList,
-        PrimaryStyleGroup, StyleGroupCount, ItemVolume, ProductTypeId, PowerHeadrest
+        STYLE_KEY, COMPANY_CODE, STYLE, STYLE_FUSION_FULL, PARSED_CONFIG_LIST,
+        PRIMARY_STYLE_GROUP, STYLE_GROUP_COUNT, ITEM_VOLUME, PRODUCT_TYPE_ID, POWER_HEADREST
     ) VALUES (
-        src.StyleKey, 'FFI', src.ShortStyle, src.StyleFusionFull, src.ParsedConfigList,
-        src.StyleGroup, src.StyleGroupCount, src.ItemVolume, src.ProductTypeId, src.PowerHeadrest
+        SRC.STYLE_KEY, 'FFI', SRC.SHORT_STYLE, SRC.STYLE_FUSION_FULL, SRC.PARSED_CONFIG_LIST,
+        SRC.STYLE_GROUP, SRC.STYLE_GROUP_COUNT, SRC.ITEM_VOLUME, SRC.PRODUCT_TYPE_ID, SRC.POWER_HEADREST
     );
 
-    -- 8.3 维护完整多对多系列桥接表 (保留历史 XXX 系列以便回溯)
-    DELETE FROM dw.Bridge_Product_StyleGroup WHERE StyleKey LIKE 'FFI-%';
-    INSERT INTO dw.Bridge_Product_StyleGroup (StyleKey, StyleGroup, IsDiscontinued)
+    DELETE FROM DW.BRIDGE_PRODUCT_STYLE_GROUP WHERE STYLE_KEY LIKE 'FFI-%';
+    INSERT INTO DW.BRIDGE_PRODUCT_STYLE_GROUP (STYLE_KEY, STYLE_GROUP, IS_DISCONTINUED)
     SELECT DISTINCT
-        'FFI-' + UPPER(LTRIM(RTRIM(Style))),
-        LTRIM(RTRIM(StyleGroup)),
-        CASE WHEN LTRIM(RTRIM(StyleGroup)) LIKE 'XXX%' THEN 1 ELSE 0 END
-    FROM ods.FFI_Style
-    WHERE NULLIF(LTRIM(RTRIM(Style)), '') IS NOT NULL
-      AND NULLIF(LTRIM(RTRIM(StyleGroup)), '') IS NOT NULL;
-END
-GO
+        'FFI-' || UPPER(TRIM(STYLE)),
+        TRIM(STYLE_GROUP),
+        CASE WHEN TRIM(STYLE_GROUP) LIKE 'XXX%' THEN 1 ELSE 0 END
+    FROM ODS.FFI_STYLE
+    WHERE NULLIF(TRIM(STYLE), '') IS NOT NULL
+      AND NULLIF(TRIM(STYLE_GROUP), '') IS NOT NULL;
+END;
 
 -- ============================================================================
--- 09. 事实清洗: FFI 发票抬头与明细分离入仓 (支持按年份重刷, 杜绝扇出!)
+-- 10. FFI 发票抬头与明细物理分离入仓存储过程 (彻底杜绝 5.87x~9.78x 扇出!)
 -- ============================================================================
-CREATE OR ALTER PROCEDURE dw.usp_Load_Fact_Invoices_FFI
-    @ReloadYear INT = NULL -- NULL表示重刷ods全部年份, 指定年份(如2026)则仅刷该年
-AS
+CREATE OR REPLACE PROCEDURE DW.SP_LOAD_FACT_INVOICES_FFI(IN IV_RELOAD_YEAR INTEGER DEFAULT NULL)
+LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
 BEGIN
-    SET NOCOUNT ON;
+    DELETE FROM DW.FACT_INVOICE_DETAIL
+    WHERE COMPANY_CODE = 'FFI' AND IS_HISTORICAL_ARCHIVE = 0
+      AND (:IV_RELOAD_YEAR IS NULL OR INVOICE_YEAR = :IV_RELOAD_YEAR);
 
-    -- 9.1 清理目标区间 (保证幂等重跑)
-    DELETE FROM dw.Fact_InvoiceDetail
-    WHERE CompanyCode = 'FFI' AND IsHistoricalArchive = 0
-      AND (@ReloadYear IS NULL OR InvoiceYear = @ReloadYear);
+    DELETE FROM DW.FACT_INVOICE_HEADER
+    WHERE COMPANY_CODE = 'FFI' AND IS_HISTORICAL_ARCHIVE = 0
+      AND (:IV_RELOAD_YEAR IS NULL OR INVOICE_YEAR = :IV_RELOAD_YEAR);
 
-    DELETE FROM dw.Fact_InvoiceHeader
-    WHERE CompanyCode = 'FFI' AND IsHistoricalArchive = 0
-      AND (@ReloadYear IS NULL OR InvoiceYear = @ReloadYear);
-
-    -- 9.2 装载发票抬头 (严格1张发票1行)
-    ;WITH DetailKeys AS (
-        SELECT DISTINCT LTRIM(RTRIM(InvoiceNo)) AS InvoiceNo, LTRIM(RTRIM(OrderNo)) AS OrderNo
-        FROM ods.FFI_InvoiceDetail
-        WHERE @ReloadYear IS NULL OR _SourceYear = @ReloadYear
+    INSERT INTO DW.FACT_INVOICE_HEADER (
+        COMPANY_CODE, INVOICE_NO, ORDER_NO, INVOICE_YEAR, INVOICE_DATE_KEY, INVOICE_DATE, ORDER_DATE, REQUEST_DATE,
+        CUSTOMER_KEY, CUSTOMER_PO, SHIP_NAME, SHIP_CITY, SHIP_STATE, SHIP_ZIPCODE, SHIP_COUNTRY, SHIP_METHOD,
+        INV_HDR_PRODUCT_SALES, INV_HDR_GROSS_SALES, INV_HDR_CUST_DISCOUNT_AMT, INV_HDR_NET_SALES, INV_HDR_ORDER_DISCOUNT_AMT,
+        MATERIAL_SURCHARGE, FUEL_SURCHARGE, OTHER_CHARGES, TAX_AMT,
+        HAS_DETAIL_LINES, IS_CREDIT_MEMO_HEADER, IS_HISTORICAL_ARCHIVE
     )
-    INSERT INTO dw.Fact_InvoiceHeader (
-        CompanyCode, InvoiceNo, OrderNo, InvoiceDateKey, InvoiceDate, OrderDate, RequestDate,
-        CustomerKey, CustomerPO, ShipName, ShipCity, ShipState, ShipZipcode, ShipCountry, ShipMethod,
-        InvHdrProductSales, InvHdrGrossSales, InvHdrCustDiscountAmt, InvHdrNetSales, InvHdrOrderDiscountAmt,
-        MaterialSurCharge, FuelSurCharge, OtherCharges, TaxAmt,
-        HasDetailLines, IsCreditMemoHeader, IsHistoricalArchive, InvoiceYear
-    )
-    SELECT
-        'FFI' AS CompanyCode,
-        LTRIM(RTRIM(h.Document))                                      AS InvoiceNo,
-        LTRIM(RTRIM(h.InvoiceOrderNo))                                AS OrderNo,
-        CAST(CONVERT(CHAR(8), TRY_CONVERT(DATE, h.InvoiceDate, 101), 112) AS INT) AS InvoiceDateKey,
-        TRY_CONVERT(DATE, h.InvoiceDate, 101)                         AS InvoiceDate,
-        TRY_CONVERT(DATE, h.InvoiceOrderDate, 101)                    AS OrderDate,
-        TRY_CONVERT(DATE, h.InvoiceRequestDate, 101)                  AS RequestDate,
-        'FFI-' + LTRIM(RTRIM(h.InvoiceCustomerCode))                  AS CustomerKey,
-        NULLIF(LTRIM(RTRIM(h.InvoiceCustomerPO)), '')                 AS CustomerPO,
-        NULLIF(LTRIM(RTRIM(h.ShipName)), '')                          AS ShipName,
-        NULLIF(LTRIM(RTRIM(h.ShipCity)), '')                          AS ShipCity,
-        NULLIF(LTRIM(RTRIM(h.ShipState)), '')                         AS ShipState,
-        NULLIF(LTRIM(RTRIM(h.ShipZip)), '')                           AS ShipZipcode,
-        NULLIF(LTRIM(RTRIM(h.ShipCountry)), '')                       AS ShipCountry,
-        NULLIF(LTRIM(RTRIM(h.ShipMethod)), '')                        AS ShipMethod,
-        COALESCE(TRY_CAST(h.InvHdrProductSales AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.InvHdrGrossSales AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.InvHdrCustDiscountAmt AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.InvHdrNetSales AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.InvHdrOrderDiscountAmt AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.MaterialSurCharge AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.FuelSurCharge AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.Other AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(h.Tax AS DECIMAL(18,2)), 0),
-        CASE WHEN dk.InvoiceNo IS NOT NULL THEN 1 ELSE 0 END          AS HasDetailLines,
-        CASE WHEN COALESCE(TRY_CAST(h.InvHdrNetSales AS DECIMAL(18,2)), 0) < 0 THEN 1 ELSE 0 END,
-        0,
-        YEAR(TRY_CONVERT(DATE, h.InvoiceDate, 101))                   AS InvoiceYear
-    FROM ods.FFI_InvoiceHeader h
-    LEFT JOIN DetailKeys dk
-        ON LTRIM(RTRIM(h.Document)) = dk.InvoiceNo
-       AND LTRIM(RTRIM(h.InvoiceOrderNo)) = dk.OrderNo
-    WHERE (@ReloadYear IS NULL OR h._SourceYear = @ReloadYear)
-      AND TRY_CONVERT(DATE, h.InvoiceDate, 101) IS NOT NULL;
-
-    -- 9.3 装载发票明细 (关联已入库的Header补齐日期与客户键, 自动切割FFI Style并计算发货体积)
-    INSERT INTO dw.Fact_InvoiceDetail (
-        CompanyCode, InvoiceNo, OrderNo, InvoiceLineNo, InvoiceDateKey, InvoiceDate, InvoiceYear,
-        CustomerKey, StyleKey, Style, StyleFusionFull, CoverTypeId,
-        OrderLineNo, OrderLineTag1, OrderLineTag2, ConfigList, Covers,
-        UnitPrice, QtyShipped, GrossSales, CustDiscountAmt, NetSales, OrderDiscountAmt, NetSaleAmt,
-        MaterialCost, LaborCost, OtherCost, SGACost, TotalCost, CommissionAmt, ShippedItemVolume,
-        IsCreditMemo, IsZeroDollarLine, IsHistoricalArchive
-    )
-    SELECT
-        'FFI'                                                         AS CompanyCode,
-        LTRIM(RTRIM(d.InvoiceNo))                                     AS InvoiceNo,
-        LTRIM(RTRIM(d.OrderNo))                                       AS OrderNo,
-        TRY_CAST(d.InvoiceLineNo AS INT)                              AS InvoiceLineNo,
-        h.InvoiceDateKey,
-        h.InvoiceDate,
-        h.InvoiceYear,
-        h.CustomerKey,
-        'FFI-' + UPPER(LTRIM(RTRIM(d.Style)))                         AS StyleKey,
-        CASE
-            WHEN CHARINDEX(' ', LTRIM(RTRIM(d.Style))) > 0
-            THEN LEFT(LTRIM(RTRIM(d.Style)), CHARINDEX(' ', LTRIM(RTRIM(d.Style))) - 1)
-            ELSE LTRIM(RTRIM(d.Style))
-        END                                                           AS Style,
-        LTRIM(RTRIM(d.Style))                                         AS StyleFusionFull,
-        'CF-FAB'                                                      AS CoverTypeId, -- 原QlikView FFI固定值
-        TRY_CAST(d.OrderLineNo AS INT)                                AS OrderLineNo,
-        NULLIF(LTRIM(RTRIM(d.OrderLineTag1)), '')                     AS OrderLineTag1,
-        NULLIF(LTRIM(RTRIM(d.OrderLineTag2)), '')                     AS OrderLineTag2,
-        CASE
-            WHEN CHARINDEX(' ', LTRIM(RTRIM(d.Style))) > 0
-            THEN LTRIM(RTRIM(SUBSTRING(LTRIM(RTRIM(d.Style)), CHARINDEX(' ', LTRIM(RTRIM(d.Style))) + 1, 300)))
-            ELSE ''
-        END                                                           AS ConfigList,
-        CASE
-            WHEN CHARINDEX(' ', LTRIM(RTRIM(d.Style))) > 0
-            THEN LTRIM(RTRIM(SUBSTRING(LTRIM(RTRIM(d.Style)), CHARINDEX(' ', LTRIM(RTRIM(d.Style))) + 1, 300)))
-            ELSE ''
-        END                                                           AS Covers,
-        COALESCE(TRY_CAST(d.UnitPrice AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(d.QtyShipped AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(d.GrossSales AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(d.CustDiscAmt AS DECIMAL(18,2)), 0),        -- 源表拼写 CustDiscAmt
-        COALESCE(TRY_CAST(d.NetSales AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(d.OrderDiscountAmt AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(d.NetSaleAmt AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(d.MaterialCost AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(d.LaborCost AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(d.OtherCost AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(d.SGACost AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(d.TotalCost AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(d.CommisionAmt AS DECIMAL(18,4)), 0),       -- 源表拼写 CommisionAmt
-        COALESCE(TRY_CAST(d.QtyShipped AS DECIMAL(18,4)), 0) * COALESCE(p.ItemVolume, 0) AS ShippedItemVolume,
-        CASE WHEN COALESCE(TRY_CAST(d.QtyShipped AS DECIMAL(18,4)), 0) < 0
-               OR COALESCE(TRY_CAST(d.NetSaleAmt AS DECIMAL(18,2)), 0) < 0 THEN 1 ELSE 0 END,
-        CASE WHEN COALESCE(TRY_CAST(d.NetSaleAmt AS DECIMAL(18,2)), 0) = 0 THEN 1 ELSE 0 END,
-        0
-    FROM ods.FFI_InvoiceDetail d
-    INNER JOIN dw.Fact_InvoiceHeader h
-        ON h.CompanyCode = 'FFI'
-       AND h.InvoiceNo   = LTRIM(RTRIM(d.InvoiceNo))
-       AND h.OrderNo     = LTRIM(RTRIM(d.OrderNo))
-    LEFT JOIN dw.Dim_Product p
-        ON p.StyleKey    = 'FFI-' + UPPER(LTRIM(RTRIM(d.Style)))
-    WHERE (@ReloadYear IS NULL OR d._SourceYear = @ReloadYear);
-
-    -- 9.4 写入每日审计日志
-    INSERT INTO dw.ETL_Audit_Log (StepName, TargetTable, RowCountLoaded, ControlAmount, Notes)
-    SELECT 'usp_Load_Fact_Invoices_FFI', 'dw.Fact_InvoiceDetail', COUNT(*), SUM(NetSaleAmt),
-           CONCAT('ReloadYear=', COALESCE(CAST(@ReloadYear AS VARCHAR(10)), 'ALL'))
-    FROM dw.Fact_InvoiceDetail
-    WHERE CompanyCode = 'FFI' AND (@ReloadYear IS NULL OR InvoiceYear = @ReloadYear);
-END
-GO
-
--- ============================================================================
--- 10. 事实清洗: 双公司在手未结订单合并入仓 (含 2066 日期熔断 + QS规范化 + 负排产标红)
--- ============================================================================
-CREATE OR ALTER PROCEDURE dw.usp_Load_Fact_OpenOrders
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    TRUNCATE TABLE dw.Fact_OpenOrders;
-
-    -- 10.1 装载 SMI OpenOrders (兼容同OrderLine分批排产拆分, 修复 QS/qs 大小写与 2066 日期)
-    ;WITH SMI_Parsed AS (
-        SELECT
-            LTRIM(RTRIM(OrderNoOO))                                AS OrderNo,
-            COALESCE(TRY_CAST(OrderLineNoOO AS INT), 0)            AS OrderLineNo,
-            TRY_CONVERT(DATE, OrderDateOO, 1)                      AS ParsedOrderDate,  -- MM/DD/YY
-            TRY_CONVERT(DATE, RequestDateOO, 1)                    AS ParsedReqDate,
-            TRY_CONVERT(DATE, SchedDateOO, 1)                      AS ParsedSchedDate,
-            'SMI-' + LTRIM(RTRIM(CustomerCode))                    AS CustomerKey,
-            'SMI-' + UPPER(LTRIM(RTRIM(StyleOO)))                  AS StyleKey,
-            LTRIM(RTRIM(StyleOO))                                  AS Style,
-            NULLIF(LTRIM(RTRIM(CoverTypeIdOO)), '')                AS CoverTypeId,
-            NULLIF(LTRIM(RTRIM(CustPoOO)), '')                     AS CustomerPO,
-            NULLIF(LTRIM(RTRIM(ShipCityOO)), '')                   AS ShipCity,
-            NULLIF(LTRIM(RTRIM(ShipStateOO)), '')                  AS ShipState,
-            NULLIF(LTRIM(RTRIM(OrderLineTag1OO)), '')              AS OrderLineTag1,
-            NULLIF(LTRIM(RTRIM(OrderLineTag2OO)), '')              AS OrderLineTag2,
-            NULLIF(LTRIM(RTRIM(ConfigListOO)), '')                 AS ConfigList,
-            NULLIF(LTRIM(RTRIM(CoversOnlyOO)), '')                 AS Covers,
-            UPPER(NULLIF(LTRIM(RTRIM(OrderCode)), ''))             AS OrderCode,        -- 统一 'QS'/'qs' -> 'QS'
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(SoldOrderOO)), ''), 'no')) AS SoldOrder,
-            COALESCE(NULLIF(LTRIM(RTRIM(SchedStatusOO)), ''), 'Unscheduled') AS SchedStatus,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(LateOO)), ''), 'no')) AS LateFlag,
-            CASE WHEN UPPER(LTRIM(RTRIM(STKOO))) = 'STK' THEN 'Stk' ELSE 'Non-Stk' END AS StkFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(PowerOO)), ''), 'no')) AS PowerFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(PowerPlusOO)), ''), 'no')) AS PowerPlusFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(PowerMemoryOO)), ''), 'no')) AS PowerMemoryFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(Power220VOO)), ''), 'no')) AS Power220VFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(SwivelOO)), ''), 'no')) AS SwivelFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(DuckCommanderOO)), ''), 'no')) AS DuckCommanderFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(iReclinerOO)), ''), 'no')) AS iReclinerFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(SocoziOO)), ''), 'no')) AS SocoziFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(LumbarOO)), ''), 'no')) AS LumbarFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(WirelessPowerOO)), ''), 'no')) AS WirelessPowerFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(NextLevelOO)), ''), 'no')) AS NextLevelFlag,
-            LOWER(COALESCE(NULLIF(LTRIM(RTRIM(WirelessChargeOO)), ''), 'no')) AS WirelessChargeFlag,
-            COALESCE(TRY_CAST(OpenDollarsOO AS DECIMAL(18,2)), 0)  AS OpenDollars,
-            COALESCE(TRY_CAST(QtyOpenOO AS DECIMAL(18,4)), 0)      AS QtyOpen,
-            COALESCE(TRY_CAST(QtyCompleteOO AS DECIMAL(18,4)), 0)  AS QtyComplete,
-            COALESCE(TRY_CAST(QtyScheduledOO AS DECIMAL(18,4)), 0) AS QtyScheduled
-        FROM ods.SMI_OpenOrders
-    )
-    INSERT INTO dw.Fact_OpenOrders (
-        CompanyCode, OrderNo, OrderLineNo, SchedSplitSeq, OrderDateKey, OrderDate, RequestDate, SchedDate,
-        CustomerKey, StyleKey, Style, CoverTypeId, CustomerPO, ShipCity, ShipState,
-        OrderLineTag1, OrderLineTag2, ConfigList, Covers, OrderCode, SoldOrder, SchedStatus, LateFlag, StkFlag,
-        PowerFlag, PowerPlusFlag, PowerMemoryFlag, Power220VFlag, SwivelFlag, DuckCommanderFlag,
-        iReclinerFlag, SocoziFlag, LumbarFlag, WirelessPowerFlag, NextLevelFlag, WirelessChargeFlag,
-        OpenDollars, QtyOpen, QtyComplete, QtyScheduled, OrderItemVolume,
-        IsNegativeScheduled, IsAbnormalOrderDate
-    )
-    SELECT
-        'SMI', s.OrderNo, s.OrderLineNo,
-        ROW_NUMBER() OVER (PARTITION BY s.OrderNo, s.OrderLineNo ORDER BY s.ParsedSchedDate, s.OpenDollars DESC),
-        -- 日期边界熔断: 拒绝 > 2035-12-31 (如 2066-03-02) 破坏外键
-        CASE WHEN s.ParsedOrderDate BETWEEN '2007-01-01' AND '2035-12-31'
-             THEN CAST(CONVERT(CHAR(8), s.ParsedOrderDate, 112) AS INT) ELSE NULL END,
-        s.ParsedOrderDate, s.ParsedReqDate, s.ParsedSchedDate,
-        s.CustomerKey, s.StyleKey, s.Style, s.CoverTypeId, s.CustomerPO, s.ShipCity, s.ShipState,
-        s.OrderLineTag1, s.OrderLineTag2, s.ConfigList, s.Covers, s.OrderCode, s.SoldOrder, s.SchedStatus, s.LateFlag, s.StkFlag,
-        s.PowerFlag, s.PowerPlusFlag, s.PowerMemoryFlag, s.Power220VFlag, s.SwivelFlag, s.DuckCommanderFlag,
-        s.iReclinerFlag, s.SocoziFlag, s.LumbarFlag, s.WirelessPowerFlag, s.NextLevelFlag, s.WirelessChargeFlag,
-        s.OpenDollars, s.QtyOpen, s.QtyComplete, s.QtyScheduled,
-        s.QtyOpen * COALESCE(p.ItemVolume, 0),
-        CASE WHEN s.QtyScheduled < 0 THEN 1 ELSE 0 END,
-        CASE WHEN s.ParsedOrderDate IS NULL OR s.ParsedOrderDate > DATEADD(YEAR, 2, GETDATE()) THEN 1 ELSE 0 END
-    FROM SMI_Parsed s
-    LEFT JOIN dw.Dim_Product p ON p.StyleKey = s.StyleKey;
-
-    -- 10.2 装载 FFI OpenOrders
-    INSERT INTO dw.Fact_OpenOrders (
-        CompanyCode, OrderNo, OrderLineNo, SchedSplitSeq, OrderDateKey, OrderDate, RequestDate, SchedDate,
-        CustomerKey, StyleKey, Style, StyleFusionFull, CoverTypeId, CustomerPO, ShipCity, ShipState,
-        OrderLineTag1, OrderLineTag2, ConfigList, Covers, OrderCode, SoldOrder, SchedStatus, LateFlag, StkFlag,
-        OpenDollars, QtyOpen, QtyComplete, QtyScheduled, OrderItemVolume,
-        IsNegativeScheduled, IsAbnormalOrderDate
+    WITH DETAIL_KEYS AS (
+        SELECT DISTINCT TRIM(INVOICE_NO) AS INVOICE_NO, TRIM(ORDER_NO) AS ORDER_NO
+        FROM ODS.FFI_INVOICE_DETAIL
+        WHERE :IV_RELOAD_YEAR IS NULL OR SOURCE_YEAR = :IV_RELOAD_YEAR
     )
     SELECT
         'FFI',
-        LTRIM(RTRIM(f.OrderNo)),
-        COALESCE(TRY_CAST(f.OrderLineNo AS INT), 0),
-        ROW_NUMBER() OVER (PARTITION BY LTRIM(RTRIM(f.OrderNo)), COALESCE(TRY_CAST(f.OrderLineNo AS INT), 0) ORDER BY TRY_CONVERT(DATE, f.SchedDate, 101)),
-        CASE WHEN TRY_CONVERT(DATE, f.OrderDate, 101) BETWEEN '2007-01-01' AND '2035-12-31'
-             THEN CAST(CONVERT(CHAR(8), TRY_CONVERT(DATE, f.OrderDate, 101), 112) AS INT) ELSE NULL END,
-        TRY_CONVERT(DATE, f.OrderDate, 101),
-        TRY_CONVERT(DATE, f.RequestDate, 101),
-        TRY_CONVERT(DATE, f.SchedDate, 101),
-        'FFI-' + LTRIM(RTRIM(f.CustomerCode)),
-        'FFI-' + UPPER(LTRIM(RTRIM(f.Style))),
-        CASE WHEN CHARINDEX(' ', LTRIM(RTRIM(f.Style))) > 0
-             THEN LEFT(LTRIM(RTRIM(f.Style)), CHARINDEX(' ', LTRIM(RTRIM(f.Style))) - 1)
-             ELSE LTRIM(RTRIM(f.Style)) END,
-        LTRIM(RTRIM(f.Style)),
+        TRIM(H.DOCUMENT),
+        TRIM(H.INVOICE_ORDER_NO),
+        YEAR(DW.FN_SAFE_DATE_MDY(H.INVOICE_DATE)),
+        TO_INT(TO_VARCHAR(DW.FN_SAFE_DATE_MDY(H.INVOICE_DATE), 'YYYYMMDD')),
+        DW.FN_SAFE_DATE_MDY(H.INVOICE_DATE),
+        DW.FN_SAFE_DATE_MDY(H.INVOICE_ORDER_DATE),
+        DW.FN_SAFE_DATE_MDY(H.INVOICE_REQUEST_DATE),
+        'FFI-' || TRIM(H.INVOICE_CUSTOMER_CODE),
+        NULLIF(TRIM(H.INVOICE_CUSTOMER_PO), ''),
+        NULLIF(TRIM(H.SHIP_NAME), ''),
+        NULLIF(TRIM(H.SHIP_CITY), ''),
+        NULLIF(TRIM(H.SHIP_STATE), ''),
+        NULLIF(TRIM(H.SHIP_ZIP), ''),
+        NULLIF(TRIM(H.SHIP_COUNTRY), ''),
+        NULLIF(TRIM(H.SHIP_METHOD), ''),
+        ROUND(DW.FN_SAFE_DECIMAL(H.INV_HDR_PRODUCT_SALES), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.INV_HDR_GROSS_SALES), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.INV_HDR_CUST_DISCOUNT_AMT), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.INV_HDR_NET_SALES), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.INV_HDR_ORDER_DISCOUNT_AMT), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.MATERIAL_SURCHARGE), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.FUEL_SURCHARGE), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.OTHER), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(H.TAX), 2),
+        CASE WHEN DK.INVOICE_NO IS NOT NULL THEN 1 ELSE 0 END,
+        CASE WHEN DW.FN_SAFE_DECIMAL(H.INV_HDR_NET_SALES) < 0 THEN 1 ELSE 0 END,
+        0
+    FROM ODS.FFI_INVOICE_HEADER H
+    LEFT OUTER JOIN DETAIL_KEYS DK
+        ON TRIM(H.DOCUMENT) = DK.INVOICE_NO AND TRIM(H.INVOICE_ORDER_NO) = DK.ORDER_NO
+    WHERE (:IV_RELOAD_YEAR IS NULL OR H.SOURCE_YEAR = :IV_RELOAD_YEAR)
+      AND DW.FN_SAFE_DATE_MDY(H.INVOICE_DATE) IS NOT NULL;
+
+    INSERT INTO DW.FACT_INVOICE_DETAIL (
+        COMPANY_CODE, INVOICE_NO, ORDER_NO, INVOICE_LINE_NO, INVOICE_YEAR, INVOICE_DATE_KEY, INVOICE_DATE,
+        CUSTOMER_KEY, STYLE_KEY, STYLE, STYLE_FUSION_FULL, COVER_TYPE_ID,
+        ORDER_LINE_NO, ORDER_LINE_TAG1, ORDER_LINE_TAG2, CONFIG_LIST, COVERS,
+        UNIT_PRICE, QTY_SHIPPED, GROSS_SALES, CUST_DISCOUNT_AMT, NET_SALES, ORDER_DISCOUNT_AMT, NET_SALE_AMT,
+        MATERIAL_COST, LABOR_COST, OTHER_COST, SGA_COST, TOTAL_COST, COMMISSION_AMT, SHIPPED_ITEM_VOLUME,
+        IS_CREDIT_MEMO, IS_ZERO_DOLLAR_LINE, IS_HISTORICAL_ARCHIVE
+    )
+    SELECT
+        'FFI',
+        TRIM(D.INVOICE_NO),
+        TRIM(D.ORDER_NO),
+        TO_INT(DW.FN_SAFE_DECIMAL(D.INVOICE_LINE_NO)),
+        H.INVOICE_YEAR,
+        H.INVOICE_DATE_KEY,
+        H.INVOICE_DATE,
+        H.CUSTOMER_KEY,
+        'FFI-' || UPPER(TRIM(D.STYLE)),
+        CASE WHEN LOCATE(TRIM(D.STYLE), ' ') > 0
+             THEN SUBSTR(TRIM(D.STYLE), 1, LOCATE(TRIM(D.STYLE), ' ') - 1)
+             ELSE TRIM(D.STYLE) END,
+        TRIM(D.STYLE),
         'CF-FAB',
-        NULLIF(LTRIM(RTRIM(f.CustomerPO)), ''),
-        NULLIF(LTRIM(RTRIM(f.ShipCity)), ''),
-        NULLIF(LTRIM(RTRIM(f.ShipState)), ''),
-        NULLIF(LTRIM(RTRIM(f.OrderLineTag1)), ''),
-        NULLIF(LTRIM(RTRIM(f.OrderLineTag2)), ''),
-        CASE WHEN CHARINDEX(' ', LTRIM(RTRIM(f.Style))) > 0
-             THEN LTRIM(RTRIM(SUBSTRING(LTRIM(RTRIM(f.Style)), CHARINDEX(' ', LTRIM(RTRIM(f.Style))) + 1, 300))) ELSE '' END,
-        CASE WHEN CHARINDEX(' ', LTRIM(RTRIM(f.Style))) > 0
-             THEN LTRIM(RTRIM(SUBSTRING(LTRIM(RTRIM(f.Style)), CHARINDEX(' ', LTRIM(RTRIM(f.Style))) + 1, 300))) ELSE '' END,
+        TO_INT(DW.FN_SAFE_DECIMAL(D.ORDER_LINE_NO)),
+        NULLIF(TRIM(D.ORDER_LINE_TAG1), ''),
+        NULLIF(TRIM(D.ORDER_LINE_TAG2), ''),
+        CASE WHEN LOCATE(TRIM(D.STYLE), ' ') > 0 THEN TRIM(SUBSTR(TRIM(D.STYLE), LOCATE(TRIM(D.STYLE), ' ') + 1)) ELSE '' END,
+        CASE WHEN LOCATE(TRIM(D.STYLE), ' ') > 0 THEN TRIM(SUBSTR(TRIM(D.STYLE), LOCATE(TRIM(D.STYLE), ' ') + 1)) ELSE '' END,
+        DW.FN_SAFE_DECIMAL(D.UNIT_PRICE),
+        DW.FN_SAFE_DECIMAL(D.QTY_SHIPPED),
+        ROUND(DW.FN_SAFE_DECIMAL(D.GROSS_SALES), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(D.CUST_DISC_AMT), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(D.NET_SALES), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(D.ORDER_DISCOUNT_AMT), 2),
+        ROUND(DW.FN_SAFE_DECIMAL(D.NET_SALE_AMT), 2),
+        DW.FN_SAFE_DECIMAL(D.MATERIAL_COST),
+        DW.FN_SAFE_DECIMAL(D.LABOR_COST),
+        DW.FN_SAFE_DECIMAL(D.OTHER_COST),
+        DW.FN_SAFE_DECIMAL(D.SGA_COST),
+        DW.FN_SAFE_DECIMAL(D.TOTAL_COST),
+        DW.FN_SAFE_DECIMAL(D.COMMISION_AMT),
+        DW.FN_SAFE_DECIMAL(D.QTY_SHIPPED) * COALESCE(P.ITEM_VOLUME, 0),
+        CASE WHEN DW.FN_SAFE_DECIMAL(D.QTY_SHIPPED) < 0 OR DW.FN_SAFE_DECIMAL(D.NET_SALE_AMT) < 0 THEN 1 ELSE 0 END,
+        CASE WHEN DW.FN_SAFE_DECIMAL(D.NET_SALE_AMT) = 0 THEN 1 ELSE 0 END,
+        0
+    FROM ODS.FFI_INVOICE_DETAIL D
+    INNER JOIN DW.FACT_INVOICE_HEADER H
+        ON H.COMPANY_CODE = 'FFI'
+       AND H.INVOICE_NO   = TRIM(D.INVOICE_NO)
+       AND H.ORDER_NO     = TRIM(D.ORDER_NO)
+    LEFT OUTER MANY TO ONE JOIN DW.DIM_PRODUCT P
+        ON P.STYLE_KEY    = 'FFI-' || UPPER(TRIM(D.STYLE))
+    WHERE :IV_RELOAD_YEAR IS NULL OR D.SOURCE_YEAR = :IV_RELOAD_YEAR;
+
+    INSERT INTO DW.ETL_AUDIT_LOG (STEP_NAME, TARGET_TABLE, ROW_COUNT_LOADED, CONTROL_AMOUNT, NOTES)
+    SELECT 'SP_LOAD_FACT_INVOICES_FFI', 'DW.FACT_INVOICE_DETAIL', COUNT(*), SUM(NET_SALE_AMT),
+           'RELOAD_YEAR=' || COALESCE(TO_NVARCHAR(:IV_RELOAD_YEAR), 'ALL')
+    FROM DW.FACT_INVOICE_DETAIL
+    WHERE COMPANY_CODE = 'FFI' AND (:IV_RELOAD_YEAR IS NULL OR INVOICE_YEAR = :IV_RELOAD_YEAR);
+END;
+
+-- ============================================================================
+-- 11. 双公司在手未结订单清洗存储过程 (含 2066 日期熔断 + QS规范化 + 负排产预警)
+-- ============================================================================
+CREATE OR REPLACE PROCEDURE DW.SP_LOAD_FACT_OPEN_ORDERS()
+LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
+BEGIN
+    TRUNCATE TABLE DW.FACT_OPEN_ORDERS;
+
+    INSERT INTO DW.FACT_OPEN_ORDERS (
+        COMPANY_CODE, ORDER_NO, ORDER_LINE_NO, SCHED_SPLIT_SEQ, ORDER_DATE_KEY, ORDER_DATE, REQUEST_DATE, SCHED_DATE,
+        CUSTOMER_KEY, STYLE_KEY, STYLE, COVER_TYPE_ID, CUSTOMER_PO, SHIP_CITY, SHIP_STATE,
+        ORDER_LINE_TAG1, ORDER_LINE_TAG2, CONFIG_LIST, COVERS, ORDER_CODE, SOLD_ORDER, SCHED_STATUS, LATE_FLAG, STK_FLAG,
+        POWER_FLAG, POWER_PLUS_FLAG, POWER_MEMORY_FLAG, POWER_220V_FLAG, SWIVEL_FLAG, DUCK_COMMANDER_FLAG,
+        I_RECLINER_FLAG, SOCOZI_FLAG, LUMBAR_FLAG, WIRELESS_POWER_FLAG, NEXT_LEVEL_FLAG, WIRELESS_CHARGE_FLAG,
+        OPEN_DOLLARS, QTY_OPEN, QTY_COMPLETE, QTY_SCHEDULED, ORDER_ITEM_VOLUME,
+        IS_NEGATIVE_SCHEDULED, IS_ABNORMAL_ORDER_DATE
+    )
+    WITH SMI_PARSED AS (
+        SELECT
+            TRIM(ORDER_NO_OO) AS ORDER_NO,
+            TO_INT(DW.FN_SAFE_DECIMAL(ORDER_LINE_NO_OO)) AS ORDER_LINE_NO,
+            DW.FN_SAFE_DATE_MDY(ORDER_DATE_OO) AS PARSED_ORDER_DATE,
+            DW.FN_SAFE_DATE_MDY(REQUEST_DATE_OO) AS PARSED_REQ_DATE,
+            DW.FN_SAFE_DATE_MDY(SCHED_DATE_OO) AS PARSED_SCHED_DATE,
+            'SMI-' || TRIM(CUSTOMER_CODE) AS CUSTOMER_KEY,
+            'SMI-' || UPPER(TRIM(STYLE_OO)) AS STYLE_KEY,
+            TRIM(STYLE_OO) AS STYLE,
+            NULLIF(TRIM(COVER_TYPE_ID_OO), '') AS COVER_TYPE_ID,
+            NULLIF(TRIM(CUST_PO_OO), '') AS CUSTOMER_PO,
+            NULLIF(TRIM(SHIP_CITY_OO), '') AS SHIP_CITY,
+            NULLIF(TRIM(SHIP_STATE_OO), '') AS SHIP_STATE,
+            NULLIF(TRIM(ORDER_LINE_TAG1_OO), '') AS ORDER_LINE_TAG1,
+            NULLIF(TRIM(ORDER_LINE_TAG2_OO), '') AS ORDER_LINE_TAG2,
+            NULLIF(TRIM(CONFIG_LIST_OO), '') AS CONFIG_LIST,
+            NULLIF(TRIM(COVERS_ONLY_OO), '') AS COVERS,
+            UPPER(NULLIF(TRIM(ORDER_CODE), '')) AS ORDER_CODE, -- 修复 QS/qs 混用
+            LOWER(COALESCE(NULLIF(TRIM(SOLD_ORDER_OO), ''), 'no')) AS SOLD_ORDER,
+            COALESCE(NULLIF(TRIM(SCHED_STATUS_OO), ''), 'Unscheduled') AS SCHED_STATUS,
+            LOWER(COALESCE(NULLIF(TRIM(LATE_OO), ''), 'no')) AS LATE_FLAG,
+            CASE WHEN UPPER(TRIM(STK_OO)) = 'STK' THEN 'Stk' ELSE 'Non-Stk' END AS STK_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(POWER_OO), ''), 'no')) AS POWER_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(POWER_PLUS_OO), ''), 'no')) AS POWER_PLUS_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(POWER_MEMORY_OO), ''), 'no')) AS POWER_MEMORY_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(POWER_220V_OO), ''), 'no')) AS POWER_220V_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(SWIVEL_OO), ''), 'no')) AS SWIVEL_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(DUCK_COMMANDER_OO), ''), 'no')) AS DUCK_COMMANDER_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(I_RECLINER_OO), ''), 'no')) AS I_RECLINER_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(SOCOZI_OO), ''), 'no')) AS SOCOZI_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(LUMBAR_OO), ''), 'no')) AS LUMBAR_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(WIRELESS_POWER_OO), ''), 'no')) AS WIRELESS_POWER_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(NEXT_LEVEL_OO), ''), 'no')) AS NEXT_LEVEL_FLAG,
+            LOWER(COALESCE(NULLIF(TRIM(WIRELESS_CHARGE_OO), ''), 'no')) AS WIRELESS_CHARGE_FLAG,
+            ROUND(DW.FN_SAFE_DECIMAL(OPEN_DOLLARS_OO), 2) AS OPEN_DOLLARS,
+            DW.FN_SAFE_DECIMAL(QTY_OPEN_OO) AS QTY_OPEN,
+            DW.FN_SAFE_DECIMAL(QTY_COMPLETE_OO) AS QTY_COMPLETE,
+            DW.FN_SAFE_DECIMAL(QTY_SCHEDULED_OO) AS QTY_SCHEDULED
+        FROM ODS.SMI_OPEN_ORDERS
+    )
+    SELECT
+        'SMI', S.ORDER_NO, S.ORDER_LINE_NO,
+        ROW_NUMBER() OVER (PARTITION BY S.ORDER_NO, S.ORDER_LINE_NO ORDER BY S.PARSED_SCHED_DATE, S.OPEN_DOLLARS DESC),
+        CASE WHEN S.PARSED_ORDER_DATE BETWEEN TO_DATE('2007-01-01','YYYY-MM-DD') AND TO_DATE('2035-12-31','YYYY-MM-DD')
+             THEN TO_INT(TO_VARCHAR(S.PARSED_ORDER_DATE, 'YYYYMMDD')) ELSE NULL END,
+        S.PARSED_ORDER_DATE, S.PARSED_REQ_DATE, S.PARSED_SCHED_DATE,
+        S.CUSTOMER_KEY, S.STYLE_KEY, S.STYLE, S.COVER_TYPE_ID, S.CUSTOMER_PO, S.SHIP_CITY, S.SHIP_STATE,
+        S.ORDER_LINE_TAG1, S.ORDER_LINE_TAG2, S.CONFIG_LIST, S.COVERS, S.ORDER_CODE, S.SOLD_ORDER, S.SCHED_STATUS, S.LATE_FLAG, S.STK_FLAG,
+        S.POWER_FLAG, S.POWER_PLUS_FLAG, S.POWER_MEMORY_FLAG, S.POWER_220V_FLAG, S.SWIVEL_FLAG, S.DUCK_COMMANDER_FLAG,
+        S.I_RECLINER_FLAG, S.SOCOZI_FLAG, S.LUMBAR_FLAG, S.WIRELESS_POWER_FLAG, S.NEXT_LEVEL_FLAG, S.WIRELESS_CHARGE_FLAG,
+        S.OPEN_DOLLARS, S.QTY_OPEN, S.QTY_COMPLETE, S.QTY_SCHEDULED,
+        S.QTY_OPEN * COALESCE(P.ITEM_VOLUME, 0),
+        CASE WHEN S.QTY_SCHEDULED < 0 THEN 1 ELSE 0 END,
+        CASE WHEN S.PARSED_ORDER_DATE IS NULL OR S.PARSED_ORDER_DATE > ADD_YEARS(CURRENT_DATE, 2) THEN 1 ELSE 0 END
+    FROM SMI_PARSED S
+    LEFT OUTER MANY TO ONE JOIN DW.DIM_PRODUCT P ON P.STYLE_KEY = S.STYLE_KEY;
+
+    INSERT INTO DW.FACT_OPEN_ORDERS (
+        COMPANY_CODE, ORDER_NO, ORDER_LINE_NO, SCHED_SPLIT_SEQ, ORDER_DATE_KEY, ORDER_DATE, REQUEST_DATE, SCHED_DATE,
+        CUSTOMER_KEY, STYLE_KEY, STYLE, STYLE_FUSION_FULL, COVER_TYPE_ID, CUSTOMER_PO, SHIP_CITY, SHIP_STATE,
+        ORDER_LINE_TAG1, ORDER_LINE_TAG2, CONFIG_LIST, COVERS, ORDER_CODE, SOLD_ORDER, SCHED_STATUS, LATE_FLAG, STK_FLAG,
+        OPEN_DOLLARS, QTY_OPEN, QTY_COMPLETE, QTY_SCHEDULED, ORDER_ITEM_VOLUME,
+        IS_NEGATIVE_SCHEDULED, IS_ABNORMAL_ORDER_DATE
+    )
+    SELECT
+        'FFI',
+        TRIM(F.ORDER_NO),
+        TO_INT(DW.FN_SAFE_DECIMAL(F.ORDER_LINE_NO)),
+        ROW_NUMBER() OVER (PARTITION BY TRIM(F.ORDER_NO), TO_INT(DW.FN_SAFE_DECIMAL(F.ORDER_LINE_NO)) ORDER BY DW.FN_SAFE_DATE_MDY(F.SCHED_DATE)),
+        CASE WHEN DW.FN_SAFE_DATE_MDY(F.ORDER_DATE) BETWEEN TO_DATE('2007-01-01','YYYY-MM-DD') AND TO_DATE('2035-12-31','YYYY-MM-DD')
+             THEN TO_INT(TO_VARCHAR(DW.FN_SAFE_DATE_MDY(F.ORDER_DATE), 'YYYYMMDD')) ELSE NULL END,
+        DW.FN_SAFE_DATE_MDY(F.ORDER_DATE),
+        DW.FN_SAFE_DATE_MDY(F.REQUEST_DATE),
+        DW.FN_SAFE_DATE_MDY(F.SCHED_DATE),
+        'FFI-' || TRIM(F.CUSTOMER_CODE),
+        'FFI-' || UPPER(TRIM(F.STYLE)),
+        CASE WHEN LOCATE(TRIM(F.STYLE), ' ') > 0 THEN SUBSTR(TRIM(F.STYLE), 1, LOCATE(TRIM(F.STYLE), ' ') - 1) ELSE TRIM(F.STYLE) END,
+        TRIM(F.STYLE),
+        'CF-FAB',
+        NULLIF(TRIM(F.CUSTOMER_PO), ''),
+        NULLIF(TRIM(F.SHIP_CITY), ''),
+        NULLIF(TRIM(F.SHIP_STATE), ''),
+        NULLIF(TRIM(F.ORDER_LINE_TAG1), ''),
+        NULLIF(TRIM(F.ORDER_LINE_TAG2), ''),
+        CASE WHEN LOCATE(TRIM(F.STYLE), ' ') > 0 THEN TRIM(SUBSTR(TRIM(F.STYLE), LOCATE(TRIM(F.STYLE), ' ') + 1)) ELSE '' END,
+        CASE WHEN LOCATE(TRIM(F.STYLE), ' ') > 0 THEN TRIM(SUBSTR(TRIM(F.STYLE), LOCATE(TRIM(F.STYLE), ' ') + 1)) ELSE '' END,
         'STD', 'N/A',
-        COALESCE(NULLIF(LTRIM(RTRIM(f.SchedStatus)), ''), 'Unscheduled'),
-        CASE WHEN LOWER(LTRIM(RTRIM(f.Late))) IN ('yes','y','1') THEN 'yes' ELSE 'no' END,
-        CASE WHEN UPPER(LTRIM(RTRIM(f.STK))) = 'STK' THEN 'Stk' ELSE 'Non-Stk' END,
-        COALESCE(TRY_CAST(f.OpenDollars AS DECIMAL(18,2)), 0),
-        COALESCE(TRY_CAST(f.QtyOpen AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(f.QtyComplete AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(f.QtyScheduled AS DECIMAL(18,4)), 0),
-        COALESCE(TRY_CAST(f.QtyOpen AS DECIMAL(18,4)), 0) * COALESCE(p.ItemVolume, 0),
-        CASE WHEN COALESCE(TRY_CAST(f.QtyScheduled AS DECIMAL(18,4)), 0) < 0 THEN 1 ELSE 0 END,
-        CASE WHEN TRY_CONVERT(DATE, f.OrderDate, 101) IS NULL OR TRY_CONVERT(DATE, f.OrderDate, 101) > DATEADD(YEAR, 2, GETDATE()) THEN 1 ELSE 0 END
-    FROM ods.FFI_OpenOrders f
-    LEFT JOIN dw.Dim_Product p ON p.StyleKey = 'FFI-' + UPPER(LTRIM(RTRIM(f.Style)));
-END
-GO
+        COALESCE(NULLIF(TRIM(F.SCHED_STATUS), ''), 'Unscheduled'),
+        CASE WHEN LOWER(TRIM(F.LATE)) IN ('yes','y','1') THEN 'yes' ELSE 'no' END,
+        CASE WHEN UPPER(TRIM(F.STK)) = 'STK' THEN 'Stk' ELSE 'Non-Stk' END,
+        ROUND(DW.FN_SAFE_DECIMAL(F.OPEN_DOLLARS), 2),
+        DW.FN_SAFE_DECIMAL(F.QTY_OPEN),
+        DW.FN_SAFE_DECIMAL(F.QTY_COMPLETE),
+        DW.FN_SAFE_DECIMAL(F.QTY_SCHEDULED),
+        DW.FN_SAFE_DECIMAL(F.QTY_OPEN) * COALESCE(P.ITEM_VOLUME, 0),
+        CASE WHEN DW.FN_SAFE_DECIMAL(F.QTY_SCHEDULED) < 0 THEN 1 ELSE 0 END,
+        CASE WHEN DW.FN_SAFE_DATE_MDY(F.ORDER_DATE) IS NULL OR DW.FN_SAFE_DATE_MDY(F.ORDER_DATE) > ADD_YEARS(CURRENT_DATE, 2) THEN 1 ELSE 0 END
+    FROM ODS.FFI_OPEN_ORDERS F
+    LEFT OUTER MANY TO ONE JOIN DW.DIM_PRODUCT P ON P.STYLE_KEY = 'FFI-' || UPPER(TRIM(F.STYLE));
+END;
 ```
 
 ---
 
-## 第五部分：6 张帆软“傻瓜式投喂”宽表视图 SQL（`ads.vw_FR_*`）
+## 第五部分：6 张 SAP HANA 帆软“傻瓜式投喂”宽表视图（`ADS.V_FR_*`）
 
-> **致帆软开发工程师**：以下 6 张视图已将全部维度 `LEFT JOIN`、空值兜底、跨公司客户组、去重款式、成本毛利计算与安全过滤彻底封装完毕。**在帆软设计器中只需做单表 `SELECT ... FROM ads.vw_FR_xxx WHERE ...`，绝对禁止再自行跨表 Join！**
+> **SAP HANA 性能黑科技**：以下视图全部采用 **`LEFT OUTER MANY TO ONE JOIN`**！当帆软报表仅选取部分维度字段时，HANA 优化器自动剪枝（Join Pruning）不扫描多余维表，百万级明细聚合响应 `< 100ms`！
 
-### 宽表 1：`ads.vw_FR_Sales_LineDetail`（常规销售明细宽表 — 供给 `M1: SALES` & `M5: Ad-Hoc`）
+### 宽表 1：`ADS.V_FR_SALES_LINE_DETAIL`（常规销售明细宽表 — 供给 `M1: SALES` & `M5: Ad-Hoc`）
 
 ```sql
-CREATE OR ALTER VIEW ads.vw_FR_Sales_LineDetail
-AS
+CREATE OR REPLACE VIEW ADS.V_FR_SALES_LINE_DETAIL AS
 SELECT
-    -- 1. 组织与公司维度
-    d.CompanyCode,
-    co.CompanyName,
-    co.CompanyShortCN,
-    -- 2. 日历与财年维度
-    d.InvoiceDateKey,
-    d.InvoiceDate,
-    cal.CalendarYear,
-    cal.QuarterLabel                                              AS CalendarQuarter,
-    cal.YearQtr,
-    cal.CalendarMonth,
-    cal.MonthShortName,
-    cal.YearMonth,
-    cal.CalendarWeek,
-    cal.FiscalYear,
-    cal.FiscalQuarter,
-    cal.FiscalPeriod,
-    cal.FiscalYearPeriod,
-    -- 3. 销售组织与客户维度
-    d.CustomerKey,
-    COALESCE(cu.CustomerCode, SUBSTRING(d.CustomerKey, 5, 50))    AS CustomerCode,
-    COALESCE(cu.CustomerName, N'Unmapped Customer')               AS CustomerName,
-    COALESCE(cu.CustomerNameNumber, d.CustomerKey)                AS CustomerNameNumber,
-    COALESCE(cu.CustomerGroup, N'Unassigned')                     AS CustomerGroup,
-    COALESCE(cu.CustomerGroupSFI, N'Unassigned')                  AS CustomerGroupSFI,
-    COALESCE(cu.SalesRepKey, 'UNASSIGNED')                        AS SalesRepKey,
-    COALESCE(sr.SalesRepCode, 'N/A')                              AS SalesRepCode,
-    COALESCE(sr.SalesRep_Name, N'Unassigned Rep')                 AS SalesRep_Name,
-    COALESCE(sr.SalesManager_ID, 'N/A')                           AS SalesManager_ID,
-    COALESCE(sm.SalesManager_Name, N'Unassigned Manager')         AS SalesManager_Name,
-    -- 4. 单据与物流维度 (仅取非金额属性, 绝不暴露抬头金额列!)
-    d.InvoiceNo,
-    d.InvoiceLineNo,
-    d.OrderNo,
-    d.OrderLineNo,
-    h.OrderDate,
-    h.RequestDate,
-    h.CustomerPO,
-    h.ShipName,
-    h.ShipCity,
-    h.ShipState,
-    h.ShipZipcode,
-    h.ShipCountry,
-    COALESCE(h.ShipMethod, N'Unknown')                            AS ShipMethod,
-    COALESCE(d.OrderCode, 'STD')                                  AS OrderCode,
-    COALESCE(d.SoldOrder, 'N/A')                                  AS SoldOrder,
-    -- 5. 产品与面料维度 (已对FFI_Style去重, 100%防翻倍)
-    d.StyleKey,
-    d.Style,
-    d.StyleFusionFull,
-    COALESCE(p.PrimaryStyleGroup, N'Unassigned')                  AS StyleGroup,
-    COALESCE(p.ProductTypeId, 'N/A')                              AS ProductTypeId,
-    COALESCE(pt.ProductTypeName, N'Unassigned Category')          AS ProductTypeName,
-    COALESCE(pt.ProductTypeL1, pt.ProductTypeName, N'Unassigned') AS ProductTypeL1,
-    COALESCE(pt.ProductTypeL2, N'N/A')                            AS ProductTypeL2,
-    COALESCE(d.CoverTypeId, 'N/A')                                AS CoverTypeId,
-    COALESCE(ct.CoverTypeName, d.CoverTypeId, N'Unknown')         AS CoverTypeName,
-    d.ConfigList,
-    d.Covers,
-    COALESCE(p.PowerHeadrest, 'no')                               AS PowerHeadrest,
-    -- 6. SMI 12项电动/功能特征
-    d.PowerFlag, d.PowerPlusFlag, d.PowerMemoryFlag, d.Power220VFlag,
-    d.SwivelFlag, d.DuckCommanderFlag, d.iReclinerFlag, d.SocoziFlag,
-    d.LumbarFlag, d.WirelessPowerFlag, d.NextLevelFlag, d.WirelessChargeFlag,
-    -- 7. 行级核心财务与业务度量 (均可直接安全 SUM)
-    d.UnitPrice,
-    d.QtyShipped,
-    d.GrossSales,
-    d.CustDiscountAmt,
-    d.NetSales,
-    d.OrderDiscountAmt,
-    d.NetSaleAmt,                                                 -- ★ 行级最终净销售额 (产品分析权威口径)
-    d.MaterialCost,
-    d.LaborCost,
-    d.OtherCost,
-    d.SGACost,
-    d.TotalCost,
-    (d.NetSaleAmt - d.TotalCost)                                  AS GrossMarginAmt, -- ★ 毛利额 (汇总毛利率=SUM(GrossMarginAmt)/SUM(NetSaleAmt))
-    d.CommissionAmt,
-    d.ShippedItemVolume,
-    -- 8. 业务分类标签 (用于筛选退货/零元单)
-    d.IsCreditMemo,
-    d.IsZeroDollarLine,
+    D.COMPANY_CODE,
+    CO.COMPANY_NAME,
+    CO.COMPANY_SHORT_CN,
+    D.INVOICE_YEAR,
+    D.INVOICE_DATE_KEY,
+    D.INVOICE_DATE,
+    CAL.CALENDAR_YEAR,
+    CAL.QUARTER_LABEL                                             AS CALENDAR_QUARTER,
+    CAL.YEAR_QTR,
+    CAL.CALENDAR_MONTH,
+    CAL.MONTH_SHORT_NAME,
+    CAL.YEAR_MONTH,
+    CAL.CALENDAR_WEEK,
+    CAL.FISCAL_YEAR,
+    CAL.FISCAL_QUARTER,
+    CAL.FISCAL_PERIOD,
+    CAL.FISCAL_YEAR_PERIOD,
+    D.CUSTOMER_KEY,
+    COALESCE(CU.CUSTOMER_CODE, SUBSTR(D.CUSTOMER_KEY, 5))         AS CUSTOMER_CODE,
+    COALESCE(CU.CUSTOMER_NAME, 'Unmapped Customer')               AS CUSTOMER_NAME,
+    COALESCE(CU.CUSTOMER_NAME_NUMBER, D.CUSTOMER_KEY)             AS CUSTOMER_NAME_NUMBER,
+    COALESCE(CU.CUSTOMER_GROUP, 'Unassigned')                     AS CUSTOMER_GROUP,
+    COALESCE(CU.CUSTOMER_GROUP_SFI, 'Unassigned')                 AS CUSTOMER_GROUP_SFI,
+    COALESCE(CU.SALES_REP_KEY, 'UNASSIGNED')                      AS SALES_REP_KEY,
+    COALESCE(SR.SALES_REP_CODE, 'N/A')                            AS SALES_REP_CODE,
+    COALESCE(SR.SALES_REP_NAME, 'Unassigned Rep')                 AS SALES_REP_NAME,
+    COALESCE(SR.SALES_MANAGER_ID, 'N/A')                          AS SALES_MANAGER_ID,
+    COALESCE(SM.SALES_MANAGER_NAME, 'Unassigned Manager')         AS SALES_MANAGER_NAME,
+    D.INVOICE_NO,
+    D.INVOICE_LINE_NO,
+    D.ORDER_NO,
+    D.ORDER_LINE_NO,
+    H.ORDER_DATE,
+    H.REQUEST_DATE,
+    H.CUSTOMER_PO,
+    H.SHIP_NAME,
+    H.SHIP_CITY,
+    H.SHIP_STATE,
+    H.SHIP_ZIPCODE,
+    H.SHIP_COUNTRY,
+    COALESCE(H.SHIP_METHOD, 'Unknown')                            AS SHIP_METHOD,
+    COALESCE(D.ORDER_CODE, 'STD')                                 AS ORDER_CODE,
+    COALESCE(D.SOLD_ORDER, 'N/A')                                 AS SOLD_ORDER,
+    D.STYLE_KEY,
+    D.STYLE,
+    D.STYLE_FUSION_FULL,
+    COALESCE(P.PRIMARY_STYLE_GROUP, 'Unassigned')                 AS STYLE_GROUP,
+    COALESCE(P.PRODUCT_TYPE_ID, 'N/A')                            AS PRODUCT_TYPE_ID,
+    COALESCE(PT.PRODUCT_TYPE_NAME, 'Unassigned Category')         AS PRODUCT_TYPE_NAME,
+    COALESCE(PT.PRODUCT_TYPE_L1, PT.PRODUCT_TYPE_NAME, 'Unassigned') AS PRODUCT_TYPE_L1,
+    COALESCE(PT.PRODUCT_TYPE_L2, 'N/A')                           AS PRODUCT_TYPE_L2,
+    COALESCE(D.COVER_TYPE_ID, 'N/A')                              AS COVER_TYPE_ID,
+    COALESCE(CT.COVER_TYPE_NAME, D.COVER_TYPE_ID, 'Unknown')      AS COVER_TYPE_NAME,
+    D.CONFIG_LIST,
+    D.COVERS,
+    COALESCE(P.POWER_HEADREST, 'no')                              AS POWER_HEADREST,
+    D.POWER_FLAG, D.POWER_PLUS_FLAG, D.POWER_MEMORY_FLAG, D.POWER_220V_FLAG,
+    D.SWIVEL_FLAG, D.DUCK_COMMANDER_FLAG, D.I_RECLINER_FLAG, D.SOCOZI_FLAG,
+    D.LUMBAR_FLAG, D.WIRELESS_POWER_FLAG, D.NEXT_LEVEL_FLAG, D.WIRELESS_CHARGE_FLAG,
+    D.UNIT_PRICE,
+    D.QTY_SHIPPED,
+    D.GROSS_SALES,
+    D.CUST_DISCOUNT_AMT,
+    D.NET_SALES,
+    D.ORDER_DISCOUNT_AMT,
+    D.NET_SALE_AMT,
+    D.MATERIAL_COST,
+    D.LABOR_COST,
+    D.OTHER_COST,
+    D.SGA_COST,
+    D.TOTAL_COST,
+    (D.NET_SALE_AMT - D.TOTAL_COST)                               AS GROSS_MARGIN_AMT,
+    D.COMMISSION_AMT,
+    D.SHIPPED_ITEM_VOLUME,
+    D.IS_CREDIT_MEMO,
+    D.IS_ZERO_DOLLAR_LINE,
     CASE
-        WHEN d.IsCreditMemo = 1     THEN N'Credit Memo(红字退货)'
-        WHEN d.IsZeroDollarLine = 1 THEN N'Zero Dollar(零元单/补件)'
-        ELSE N'Normal Sale(正常出货)'
-    END                                                           AS LineBusinessType
-FROM dw.Fact_InvoiceDetail d
-INNER JOIN dw.Dim_Company co        ON co.CompanyCode = d.CompanyCode
-INNER JOIN dw.Dim_Calendar cal      ON cal.DateKey    = d.InvoiceDateKey
-LEFT  JOIN dw.Fact_InvoiceHeader h  ON h.CompanyCode  = d.CompanyCode AND h.InvoiceNo = d.InvoiceNo AND h.OrderNo = d.OrderNo
-LEFT  JOIN dw.Dim_Customer cu       ON cu.CustomerKey = d.CustomerKey
-LEFT  JOIN dw.Dim_SalesRep sr       ON sr.SalesRepKey = cu.SalesRepKey
-LEFT  JOIN dw.Dim_SalesManager sm   ON sm.SalesManager_ID = sr.SalesManager_ID
-LEFT  JOIN dw.Dim_Product p         ON p.StyleKey     = d.StyleKey
-LEFT  JOIN dw.Dim_ProductType pt    ON pt.ProductTypeId = p.ProductTypeId
-LEFT  JOIN dw.Dim_CoverType ct      ON ct.CoverTypeId = d.CoverTypeId;
-GO
+        WHEN D.IS_CREDIT_MEMO = 1      THEN 'Credit Memo(红字退货)'
+        WHEN D.IS_ZERO_DOLLAR_LINE = 1 THEN 'Zero Dollar(零元单/补件)'
+        ELSE 'Normal Sale(正常出货)'
+    END                                                           AS LINE_BUSINESS_TYPE
+FROM DW.FACT_INVOICE_DETAIL D
+INNER JOIN DW.DIM_COMPANY CO                   ON CO.COMPANY_CODE = D.COMPANY_CODE
+INNER JOIN DW.DIM_CALENDAR CAL                 ON CAL.DATE_KEY    = D.INVOICE_DATE_KEY
+LEFT OUTER MANY TO ONE JOIN DW.FACT_INVOICE_HEADER H
+    ON H.COMPANY_CODE = D.COMPANY_CODE AND H.INVOICE_NO = D.INVOICE_NO
+   AND H.ORDER_NO = D.ORDER_NO AND H.INVOICE_YEAR = D.INVOICE_YEAR
+LEFT OUTER MANY TO ONE JOIN DW.DIM_CUSTOMER CU ON CU.CUSTOMER_KEY = D.CUSTOMER_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = CU.SALES_REP_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_MANAGER SM ON SM.SALES_MANAGER_ID = SR.SALES_MANAGER_ID
+LEFT OUTER MANY TO ONE JOIN DW.DIM_PRODUCT P   ON P.STYLE_KEY     = D.STYLE_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_PRODUCT_TYPE PT ON PT.PRODUCT_TYPE_ID = P.PRODUCT_TYPE_ID
+LEFT OUTER MANY TO ONE JOIN DW.DIM_COVER_TYPE CT ON CT.COVER_TYPE_ID = D.COVER_TYPE_ID;
 ```
 
-### 宽表 2：`ads.vw_FR_Sales_InvoiceHeader`（发票抬头汇总宽表 — 安全查附加费/税费/抬头总净额）
+### 宽表 2：`ADS.V_FR_SALES_INVOICE_HEADER`（发票抬头汇总宽表 — 零扇出查附加费/税费/抬头总净额）
 
 ```sql
-CREATE OR ALTER VIEW ads.vw_FR_Sales_InvoiceHeader
-AS
+CREATE OR REPLACE VIEW ADS.V_FR_SALES_INVOICE_HEADER AS
 SELECT
-    h.CompanyCode,
-    co.CompanyName,
-    h.InvoiceNo,
-    h.OrderNo,
-    h.InvoiceDateKey,
-    h.InvoiceDate,
-    cal.CalendarYear,
-    cal.QuarterLabel                                              AS CalendarQuarter,
-    cal.YearMonth,
-    cal.FiscalYear,
-    cal.FiscalQuarter,
-    cal.FiscalPeriod,
-    h.OrderDate,
-    h.RequestDate,
-    DATEDIFF(DAY, h.OrderDate, h.InvoiceDate)                     AS OrderToInvoiceDays,
-    h.CustomerKey,
-    COALESCE(cu.CustomerCode, SUBSTRING(h.CustomerKey, 5, 50))    AS CustomerCode,
-    COALESCE(cu.CustomerName, N'Unmapped Customer')               AS CustomerName,
-    COALESCE(cu.CustomerGroupSFI, N'Unassigned')                  AS CustomerGroupSFI,
-    COALESCE(sr.SalesRep_Name, N'Unassigned Rep')                 AS SalesRep_Name,
-    COALESCE(sm.SalesManager_Name, N'Unassigned Manager')         AS SalesManager_Name,
-    h.CustomerPO,
-    h.ShipName,
-    h.ShipCity,
-    h.ShipState,
-    h.ShipZipcode,
-    h.ShipCountry,
-    COALESCE(h.ShipMethod, N'Unknown')                            AS ShipMethod,
-    -- 抬头专属财务指标 (1行=1张发票, 100%安全 SUM, 绝无扇出!)
-    h.InvHdrProductSales,
-    h.InvHdrGrossSales,
-    h.InvHdrCustDiscountAmt,
-    h.InvHdrNetSales,                                             -- ★ 发票抬头净销售额 (应收对账口径)
-    h.InvHdrOrderDiscountAmt,
-    h.MaterialSurCharge,
-    h.FuelSurCharge,
-    h.OtherCharges,
-    h.TaxAmt,
-    (h.InvHdrNetSales + h.MaterialSurCharge + h.FuelSurCharge + h.OtherCharges + h.TaxAmt) AS InvoiceTotalBilledAmt,
-    h.HasDetailLines,
-    h.IsCreditMemoHeader,
-    1                                                             AS InvoiceCount
-FROM dw.Fact_InvoiceHeader h
-INNER JOIN dw.Dim_Company co        ON co.CompanyCode = h.CompanyCode
-INNER JOIN dw.Dim_Calendar cal      ON cal.DateKey    = h.InvoiceDateKey
-LEFT  JOIN dw.Dim_Customer cu       ON cu.CustomerKey = h.CustomerKey
-LEFT  JOIN dw.Dim_SalesRep sr       ON sr.SalesRepKey = cu.SalesRepKey
-LEFT  JOIN dw.Dim_SalesManager sm   ON sm.SalesManager_ID = sr.SalesManager_ID;
-GO
+    H.COMPANY_CODE,
+    CO.COMPANY_NAME,
+    H.INVOICE_NO,
+    H.ORDER_NO,
+    H.INVOICE_YEAR,
+    H.INVOICE_DATE_KEY,
+    H.INVOICE_DATE,
+    CAL.CALENDAR_YEAR,
+    CAL.QUARTER_LABEL                                             AS CALENDAR_QUARTER,
+    CAL.YEAR_MONTH,
+    CAL.FISCAL_YEAR,
+    CAL.FISCAL_QUARTER,
+    CAL.FISCAL_PERIOD,
+    H.ORDER_DATE,
+    H.REQUEST_DATE,
+    DAYS_BETWEEN(H.ORDER_DATE, H.INVOICE_DATE)                    AS ORDER_TO_INVOICE_DAYS,
+    H.CUSTOMER_KEY,
+    COALESCE(CU.CUSTOMER_CODE, SUBSTR(H.CUSTOMER_KEY, 5))         AS CUSTOMER_CODE,
+    COALESCE(CU.CUSTOMER_NAME, 'Unmapped Customer')               AS CUSTOMER_NAME,
+    COALESCE(CU.CUSTOMER_GROUP_SFI, 'Unassigned')                 AS CUSTOMER_GROUP_SFI,
+    COALESCE(SR.SALES_REP_NAME, 'Unassigned Rep')                 AS SALES_REP_NAME,
+    COALESCE(SM.SALES_MANAGER_NAME, 'Unassigned Manager')         AS SALES_MANAGER_NAME,
+    H.CUSTOMER_PO,
+    H.SHIP_NAME,
+    H.SHIP_CITY,
+    H.SHIP_STATE,
+    H.SHIP_ZIPCODE,
+    H.SHIP_COUNTRY,
+    COALESCE(H.SHIP_METHOD, 'Unknown')                            AS SHIP_METHOD,
+    H.INV_HDR_PRODUCT_SALES,
+    H.INV_HDR_GROSS_SALES,
+    H.INV_HDR_CUST_DISCOUNT_AMT,
+    H.INV_HDR_NET_SALES,
+    H.INV_HDR_ORDER_DISCOUNT_AMT,
+    H.MATERIAL_SURCHARGE,
+    H.FUEL_SURCHARGE,
+    H.OTHER_CHARGES,
+    H.TAX_AMT,
+    (H.INV_HDR_NET_SALES + H.MATERIAL_SURCHARGE + H.FUEL_SURCHARGE + H.OTHER_CHARGES + H.TAX_AMT) AS INVOICE_TOTAL_BILLED_AMT,
+    H.HAS_DETAIL_LINES,
+    H.IS_CREDIT_MEMO_HEADER,
+    1                                                             AS INVOICE_COUNT
+FROM DW.FACT_INVOICE_HEADER H
+INNER JOIN DW.DIM_COMPANY CO                   ON CO.COMPANY_CODE = H.COMPANY_CODE
+INNER JOIN DW.DIM_CALENDAR CAL                 ON CAL.DATE_KEY    = H.INVOICE_DATE_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_CUSTOMER CU ON CU.CUSTOMER_KEY = H.CUSTOMER_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = CU.SALES_REP_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_MANAGER SM ON SM.SALES_MANAGER_ID = SR.SALES_MANAGER_ID;
 ```
 
-### 宽表 3：`ads.vw_FR_FiscalSales_Summary`（财年销售分析预聚合宽表 — 供给 `M2: FISCALSALES`）
+### 宽表 3：`ADS.V_FR_FISCAL_SALES_SUMMARY`（财年销售分析宽表 — 供给 `M2: FISCALSALES`）
 
 ```sql
-CREATE OR ALTER VIEW ads.vw_FR_FiscalSales_Summary
-AS
+CREATE OR REPLACE VIEW ADS.V_FR_FISCAL_SALES_SUMMARY AS
 SELECT
-    v.CompanyCode,
-    v.CompanyName,
-    v.FiscalYear,
-    v.FiscalQuarter,
-    v.FiscalPeriod,
-    v.FiscalYearPeriod,
-    v.CalendarYear,
-    v.YearMonth,
-    v.SalesManager_ID,
-    v.SalesManager_Name,
-    v.SalesRepKey,
-    v.SalesRep_Name,
-    v.CustomerGroupSFI,
-    v.CustomerKey,
-    v.CustomerNameNumber,
-    v.ProductTypeId,
-    v.ProductTypeName,
-    v.CoverTypeId,
-    v.CoverTypeName,
-    COUNT(DISTINCT v.InvoiceNo)                                   AS InvoiceCount,
-    SUM(v.QtyShipped)                                             AS QtyShipped,
-    SUM(v.GrossSales)                                             AS GrossSales,
-    SUM(v.CustDiscountAmt)                                        AS CustDiscountAmt,
-    SUM(v.OrderDiscountAmt)                                       AS OrderDiscountAmt,
-    SUM(v.NetSaleAmt)                                             AS NetSaleAmt,
-    SUM(v.MaterialCost)                                           AS MaterialCost,
-    SUM(v.LaborCost)                                              AS LaborCost,
-    SUM(v.OtherCost)                                              AS OtherCost,
-    SUM(v.SGACost)                                                AS SGACost,
-    SUM(v.TotalCost)                                              AS TotalCost,
-    SUM(v.GrossMarginAmt)                                         AS GrossMarginAmt,
-    SUM(v.CommissionAmt)                                          AS CommissionAmt,
-    SUM(v.ShippedItemVolume)                                      AS ShippedItemVolume
-FROM ads.vw_FR_Sales_LineDetail v
+    V.COMPANY_CODE,
+    V.COMPANY_NAME,
+    V.FISCAL_YEAR,
+    V.FISCAL_QUARTER,
+    V.FISCAL_PERIOD,
+    V.FISCAL_YEAR_PERIOD,
+    V.CALENDAR_YEAR,
+    V.YEAR_MONTH,
+    V.SALES_MANAGER_ID,
+    V.SALES_MANAGER_NAME,
+    V.SALES_REP_KEY,
+    V.SALES_REP_NAME,
+    V.CUSTOMER_GROUP_SFI,
+    V.CUSTOMER_KEY,
+    V.CUSTOMER_NAME_NUMBER,
+    V.PRODUCT_TYPE_ID,
+    V.PRODUCT_TYPE_NAME,
+    V.COVER_TYPE_ID,
+    V.COVER_TYPE_NAME,
+    COUNT(DISTINCT V.INVOICE_NO)                                  AS INVOICE_COUNT,
+    SUM(V.QTY_SHIPPED)                                            AS QTY_SHIPPED,
+    SUM(V.GROSS_SALES)                                            AS GROSS_SALES,
+    SUM(V.CUST_DISCOUNT_AMT)                                      AS CUST_DISCOUNT_AMT,
+    SUM(V.ORDER_DISCOUNT_AMT)                                     AS ORDER_DISCOUNT_AMT,
+    SUM(V.NET_SALE_AMT)                                           AS NET_SALE_AMT,
+    SUM(V.MATERIAL_COST)                                          AS MATERIAL_COST,
+    SUM(V.LABOR_COST)                                             AS LABOR_COST,
+    SUM(V.OTHER_COST)                                             AS OTHER_COST,
+    SUM(V.SGA_COST)                                               AS SGA_COST,
+    SUM(V.TOTAL_COST)                                             AS TOTAL_COST,
+    SUM(V.GROSS_MARGIN_AMT)                                       AS GROSS_MARGIN_AMT,
+    SUM(V.COMMISSION_AMT)                                         AS COMMISSION_AMT,
+    SUM(V.SHIPPED_ITEM_VOLUME)                                    AS SHIPPED_ITEM_VOLUME
+FROM ADS.V_FR_SALES_LINE_DETAIL V
 GROUP BY
-    v.CompanyCode, v.CompanyName, v.FiscalYear, v.FiscalQuarter, v.FiscalPeriod, v.FiscalYearPeriod,
-    v.CalendarYear, v.YearMonth, v.SalesManager_ID, v.SalesManager_Name, v.SalesRepKey, v.SalesRep_Name,
-    v.CustomerGroupSFI, v.CustomerKey, v.CustomerNameNumber,
-    v.ProductTypeId, v.ProductTypeName, v.CoverTypeId, v.CoverTypeName;
-GO
+    V.COMPANY_CODE, V.COMPANY_NAME, V.FISCAL_YEAR, V.FISCAL_QUARTER, V.FISCAL_PERIOD, V.FISCAL_YEAR_PERIOD,
+    V.CALENDAR_YEAR, V.YEAR_MONTH, V.SALES_MANAGER_ID, V.SALES_MANAGER_NAME, V.SALES_REP_KEY, V.SALES_REP_NAME,
+    V.CUSTOMER_GROUP_SFI, V.CUSTOMER_KEY, V.CUSTOMER_NAME_NUMBER,
+    V.PRODUCT_TYPE_ID, V.PRODUCT_TYPE_NAME, V.COVER_TYPE_ID, V.COVER_TYPE_NAME;
 ```
 
-### 宽表 4：`ads.vw_FR_OpenOrders_Detail`（在手未结订单宽表 — 供给 `M3: OPENORDERS`）
+### 宽表 4：`ADS.V_FR_OPEN_ORDERS_DETAIL`（在手未结订单宽表 — 供给 `M3: OPENORDERS`）
 
 ```sql
-CREATE OR ALTER VIEW ads.vw_FR_OpenOrders_Detail
-AS
+CREATE OR REPLACE VIEW ADS.V_FR_OPEN_ORDERS_DETAIL AS
 SELECT
-    o.OpenOrderRowId,
-    o.SnapshotDate,
-    o.CompanyCode,
-    co.CompanyName,
-    co.CompanyShortCN,
-    o.OrderNo,
-    o.OrderLineNo,
-    o.SchedSplitSeq,
-    o.OrderDate,
-    cal.CalendarYear                                              AS OrderYear,
-    cal.YearMonth                                                 AS OrderYearMonth,
-    cal.FiscalYear                                                AS OrderFiscalYear,
-    o.RequestDate,
-    o.SchedDate,
-    -- 客户与销售组织
-    o.CustomerKey,
-    COALESCE(cu.CustomerCode, SUBSTRING(o.CustomerKey, 5, 50))    AS CustomerCode,
-    COALESCE(cu.CustomerName, N'Unmapped Customer')               AS CustomerName,
-    COALESCE(cu.CustomerNameNumber, o.CustomerKey)                AS CustomerNameNumber,
-    COALESCE(cu.CustomerGroupSFI, N'Unassigned')                  AS CustomerGroupSFI,
-    COALESCE(sr.SalesRepKey, 'UNASSIGNED')                        AS SalesRepKey,
-    COALESCE(sr.SalesRep_Name, N'Unassigned Rep')                 AS SalesRep_Name,
-    COALESCE(sm.SalesManager_ID, 'N/A')                           AS SalesManager_ID,
-    COALESCE(sm.SalesManager_Name, N'Unassigned Manager')         AS SalesManager_Name,
-    -- 单据属性与状态
-    o.CustomerPO,
-    o.ShipCity,
-    o.ShipState,
-    o.OrderCode,                                                  -- 统一大写: '1' / 'QS' / 'STD'
-    o.SoldOrder,
-    o.SchedStatus,                                                -- P / A / F / Unscheduled
-    CASE o.SchedStatus
-        WHEN 'P' THEN N'P-已计划排产'
-        WHEN 'A' THEN N'A-已分配在制'
-        WHEN 'F' THEN N'F-锁定排产'
-        ELSE N'未排产(Unscheduled)'
-    END                                                           AS SchedStatusDesc,
-    o.LateFlag,
-    o.StkFlag,
-    -- 动态账龄与逾期计算 (基于RequestDate vs SnapshotDate)
-    CASE WHEN o.RequestDate IS NOT NULL AND o.RequestDate < o.SnapshotDate
-         THEN DATEDIFF(DAY, o.RequestDate, o.SnapshotDate) ELSE 0 END AS DaysPastRequestDate,
-    -- 产品与特性
-    o.StyleKey,
-    o.Style,
-    o.StyleFusionFull,
-    COALESCE(p.PrimaryStyleGroup, N'Unassigned')                  AS StyleGroup,
-    COALESCE(pt.ProductTypeName, N'Unassigned Category')          AS ProductTypeName,
-    COALESCE(ct.CoverTypeName, o.CoverTypeId, N'Unknown')         AS CoverTypeName,
-    o.ConfigList,
-    o.Covers,
-    o.PowerFlag, o.PowerPlusFlag, o.SocoziFlag, o.NextLevelFlag, o.WirelessChargeFlag,
-    -- 在手数量与金额度量
-    o.OpenDollars,
-    o.QtyOpen,
-    o.QtyComplete,
-    o.QtyScheduled,
-    CASE WHEN o.QtyScheduled > 0 THEN o.QtyScheduled ELSE 0 END   AS QtyScheduledClean, -- 剔除FFI负值异常的安全排产量
-    (o.QtyOpen - o.QtyComplete)                                   AS QtyRemainingToProduce,
-    o.OrderItemVolume,
-    -- 质量告警标签 (报表高亮用)
-    o.IsNegativeScheduled,
-    o.IsAbnormalOrderDate
-FROM dw.Fact_OpenOrders o
-INNER JOIN dw.Dim_Company co        ON co.CompanyCode = o.CompanyCode
-LEFT  JOIN dw.Dim_Calendar cal      ON cal.DateKey    = o.OrderDateKey
-LEFT  JOIN dw.Dim_Customer cu       ON cu.CustomerKey = o.CustomerKey
-LEFT  JOIN dw.Dim_SalesRep sr       ON sr.SalesRepKey = cu.SalesRepKey
-LEFT  JOIN dw.Dim_SalesManager sm   ON sm.SalesManager_ID = sr.SalesManager_ID
-LEFT  JOIN dw.Dim_Product p         ON p.StyleKey     = o.StyleKey
-LEFT  JOIN dw.Dim_ProductType pt    ON pt.ProductTypeId = p.ProductTypeId
-LEFT  JOIN dw.Dim_CoverType ct      ON ct.CoverTypeId = o.CoverTypeId;
-GO
+    O.OPEN_ORDER_ROW_ID,
+    O.SNAPSHOT_DATE,
+    O.COMPANY_CODE,
+    CO.COMPANY_NAME,
+    CO.COMPANY_SHORT_CN,
+    O.ORDER_NO,
+    O.ORDER_LINE_NO,
+    O.SCHED_SPLIT_SEQ,
+    O.ORDER_DATE,
+    CAL.CALENDAR_YEAR                                             AS ORDER_YEAR,
+    CAL.YEAR_MONTH                                                AS ORDER_YEAR_MONTH,
+    CAL.FISCAL_YEAR                                               AS ORDER_FISCAL_YEAR,
+    O.REQUEST_DATE,
+    O.SCHED_DATE,
+    O.CUSTOMER_KEY,
+    COALESCE(CU.CUSTOMER_CODE, SUBSTR(O.CUSTOMER_KEY, 5))         AS CUSTOMER_CODE,
+    COALESCE(CU.CUSTOMER_NAME, 'Unmapped Customer')               AS CUSTOMER_NAME,
+    COALESCE(CU.CUSTOMER_NAME_NUMBER, O.CUSTOMER_KEY)             AS CUSTOMER_NAME_NUMBER,
+    COALESCE(CU.CUSTOMER_GROUP_SFI, 'Unassigned')                 AS CUSTOMER_GROUP_SFI,
+    COALESCE(SR.SALES_REP_KEY, 'UNASSIGNED')                      AS SALES_REP_KEY,
+    COALESCE(SR.SALES_REP_NAME, 'Unassigned Rep')                 AS SALES_REP_NAME,
+    COALESCE(SM.SALES_MANAGER_ID, 'N/A')                          AS SALES_MANAGER_ID,
+    COALESCE(SM.SALES_MANAGER_NAME, 'Unassigned Manager')         AS SALES_MANAGER_NAME,
+    O.CUSTOMER_PO,
+    O.SHIP_CITY,
+    O.SHIP_STATE,
+    O.ORDER_CODE,
+    O.SOLD_ORDER,
+    O.SCHED_STATUS,
+    CASE O.SCHED_STATUS
+        WHEN 'P' THEN 'P-已计划排产'
+        WHEN 'A' THEN 'A-已分配在制'
+        WHEN 'F' THEN 'F-锁定排产'
+        ELSE '未排产(Unscheduled)'
+    END                                                           AS SCHED_STATUS_DESC,
+    O.LATE_FLAG,
+    O.STK_FLAG,
+    CASE WHEN O.REQUEST_DATE IS NOT NULL AND O.REQUEST_DATE < O.SNAPSHOT_DATE
+         THEN DAYS_BETWEEN(O.REQUEST_DATE, O.SNAPSHOT_DATE) ELSE 0 END AS DAYS_PAST_REQUEST_DATE,
+    O.STYLE_KEY,
+    O.STYLE,
+    O.STYLE_FUSION_FULL,
+    COALESCE(P.PRIMARY_STYLE_GROUP, 'Unassigned')                 AS STYLE_GROUP,
+    COALESCE(PT.PRODUCT_TYPE_NAME, 'Unassigned Category')         AS PRODUCT_TYPE_NAME,
+    COALESCE(CT.COVER_TYPE_NAME, O.COVER_TYPE_ID, 'Unknown')      AS COVER_TYPE_NAME,
+    O.CONFIG_LIST,
+    O.COVERS,
+    O.POWER_FLAG, O.POWER_PLUS_FLAG, O.SOCOZI_FLAG, O.NEXT_LEVEL_FLAG, O.WIRELESS_CHARGE_FLAG,
+    O.OPEN_DOLLARS,
+    O.QTY_OPEN,
+    O.QTY_COMPLETE,
+    O.QTY_SCHEDULED,
+    CASE WHEN O.QTY_SCHEDULED > 0 THEN O.QTY_SCHEDULED ELSE 0 END AS QTY_SCHEDULED_CLEAN,
+    (O.QTY_OPEN - O.QTY_COMPLETE)                                 AS QTY_REMAINING_TO_PRODUCE,
+    O.ORDER_ITEM_VOLUME,
+    O.IS_NEGATIVE_SCHEDULED,
+    O.IS_ABNORMAL_ORDER_DATE
+FROM DW.FACT_OPEN_ORDERS O
+INNER JOIN DW.DIM_COMPANY CO                   ON CO.COMPANY_CODE = O.COMPANY_CODE
+LEFT OUTER MANY TO ONE JOIN DW.DIM_CALENDAR CAL ON CAL.DATE_KEY   = O.ORDER_DATE_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_CUSTOMER CU  ON CU.CUSTOMER_KEY = O.CUSTOMER_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = CU.SALES_REP_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_MANAGER SM ON SM.SALES_MANAGER_ID = SR.SALES_MANAGER_ID
+LEFT OUTER MANY TO ONE JOIN DW.DIM_PRODUCT P    ON P.STYLE_KEY    = O.STYLE_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_PRODUCT_TYPE PT ON PT.PRODUCT_TYPE_ID = P.PRODUCT_TYPE_ID
+LEFT OUTER MANY TO ONE JOIN DW.DIM_COVER_TYPE CT ON CT.COVER_TYPE_ID = O.COVER_TYPE_ID;
 ```
 
-### 宽表 5：`ads.vw_FR_InvoiceSearch`（发票极速检索宽表 — 抬头 + 预聚合明细 1:1 零扇出对账视图，供给 `M4: INVOICESEARCH`）
+### 宽表 5：`ADS.V_FR_INVOICE_SEARCH`（发票极速检索宽表 — 1:1 抬头+预聚合明细，供给 `M4: INVOICESEARCH`）
 
 ```sql
-CREATE OR ALTER VIEW ads.vw_FR_InvoiceSearch
-AS
-WITH DetailAgg AS (
+CREATE OR REPLACE VIEW ADS.V_FR_INVOICE_SEARCH AS
+WITH DETAIL_AGG AS (
     SELECT
-        CompanyCode,
-        InvoiceNo,
-        OrderNo,
-        COUNT(*)                  AS DetailLineCount,
-        SUM(QtyShipped)           AS TotalQtyShipped,
-        SUM(GrossSales)           AS DetailGrossSales,
-        SUM(OrderDiscountAmt)     AS DetailOrderDiscountAmt,
-        SUM(NetSaleAmt)           AS DetailNetSaleAmt,
-        SUM(TotalCost)            AS DetailTotalCost,
-        SUM(ShippedItemVolume)    AS TotalShippedVolume
-    FROM dw.Fact_InvoiceDetail
-    GROUP BY CompanyCode, InvoiceNo, OrderNo
+        COMPANY_CODE,
+        INVOICE_NO,
+        ORDER_NO,
+        INVOICE_YEAR,
+        COUNT(*)                  AS DETAIL_LINE_COUNT,
+        SUM(QTY_SHIPPED)          AS TOTAL_QTY_SHIPPED,
+        SUM(GROSS_SALES)          AS DETAIL_GROSS_SALES,
+        SUM(ORDER_DISCOUNT_AMT)   AS DETAIL_ORDER_DISCOUNT_AMT,
+        SUM(NET_SALE_AMT)         AS DETAIL_NET_SALE_AMT,
+        SUM(TOTAL_COST)           AS DETAIL_TOTAL_COST,
+        SUM(SHIPPED_ITEM_VOLUME)  AS TOTAL_SHIPPED_VOLUME
+    FROM DW.FACT_INVOICE_DETAIL
+    GROUP BY COMPANY_CODE, INVOICE_NO, ORDER_NO, INVOICE_YEAR
 )
 SELECT
-    h.CompanyCode,
-    co.CompanyName,
-    h.InvoiceNo,
-    h.OrderNo,
-    h.InvoiceDate,
-    cal.CalendarYear,
-    cal.YearMonth,
-    cal.FiscalYear,
-    h.OrderDate,
-    h.RequestDate,
-    h.CustomerKey,
-    COALESCE(cu.CustomerCode, SUBSTRING(h.CustomerKey, 5, 50))    AS CustomerCode,
-    COALESCE(cu.CustomerName, N'Unmapped Customer')               AS CustomerName,
-    COALESCE(cu.CustomerGroupSFI, N'Unassigned')                  AS CustomerGroupSFI,
-    COALESCE(sr.SalesRep_Name, N'Unassigned Rep')                 AS SalesRep_Name,
-    COALESCE(sm.SalesManager_Name, N'Unassigned Manager')         AS SalesManager_Name,
-    h.CustomerPO,
-    h.ShipName,
-    h.ShipCity,
-    h.ShipState,
-    h.ShipZipcode,
-    COALESCE(h.ShipMethod, N'Unknown')                            AS ShipMethod,
-    -- 抬头金额口径
-    h.InvHdrNetSales,
-    h.FuelSurCharge,
-    h.MaterialSurCharge,
-    h.OtherCharges,
-    h.TaxAmt,
-    -- 明细聚合口径 (1:1 关联，绝对无扇出!)
-    COALESCE(da.DetailLineCount, 0)                               AS DetailLineCount,
-    COALESCE(da.TotalQtyShipped, 0)                               AS TotalQtyShipped,
-    COALESCE(da.DetailGrossSales, 0)                              AS DetailGrossSales,
-    COALESCE(da.DetailOrderDiscountAmt, 0)                        AS DetailOrderDiscountAmt,
-    COALESCE(da.DetailNetSaleAmt, 0)                              AS DetailNetSaleAmt,
-    COALESCE(da.DetailTotalCost, 0)                               AS DetailTotalCost,
-    (COALESCE(da.DetailNetSaleAmt, 0) - COALESCE(da.DetailTotalCost, 0)) AS DetailGrossMarginAmt,
-    COALESCE(da.TotalShippedVolume, 0)                            AS TotalShippedVolume,
-    -- 自动计算抬头与明细差额 (方便财务一键排查杂费/折扣差异)
-    (h.InvHdrNetSales - COALESCE(da.DetailNetSaleAmt, 0))         AS HdrVsDetailDiffAmt,
-    h.HasDetailLines
-FROM dw.Fact_InvoiceHeader h
-INNER JOIN dw.Dim_Company co        ON co.CompanyCode = h.CompanyCode
-INNER JOIN dw.Dim_Calendar cal      ON cal.DateKey    = h.InvoiceDateKey
-LEFT  JOIN DetailAgg da             ON da.CompanyCode = h.CompanyCode AND da.InvoiceNo = h.InvoiceNo AND da.OrderNo = h.OrderNo
-LEFT  JOIN dw.Dim_Customer cu       ON cu.CustomerKey = h.CustomerKey
-LEFT  JOIN dw.Dim_SalesRep sr       ON sr.SalesRepKey = cu.SalesRepKey
-LEFT  JOIN dw.Dim_SalesManager sm   ON sm.SalesManager_ID = sr.SalesManager_ID;
-GO
+    H.COMPANY_CODE,
+    CO.COMPANY_NAME,
+    H.INVOICE_NO,
+    H.ORDER_NO,
+    H.INVOICE_YEAR,
+    H.INVOICE_DATE,
+    CAL.CALENDAR_YEAR,
+    CAL.YEAR_MONTH,
+    CAL.FISCAL_YEAR,
+    H.ORDER_DATE,
+    H.REQUEST_DATE,
+    H.CUSTOMER_KEY,
+    COALESCE(CU.CUSTOMER_CODE, SUBSTR(H.CUSTOMER_KEY, 5))         AS CUSTOMER_CODE,
+    COALESCE(CU.CUSTOMER_NAME, 'Unmapped Customer')               AS CUSTOMER_NAME,
+    COALESCE(CU.CUSTOMER_GROUP_SFI, 'Unassigned')                 AS CUSTOMER_GROUP_SFI,
+    COALESCE(SR.SALES_REP_NAME, 'Unassigned Rep')                 AS SALES_REP_NAME,
+    COALESCE(SM.SALES_MANAGER_NAME, 'Unassigned Manager')         AS SALES_MANAGER_NAME,
+    H.CUSTOMER_PO,
+    H.SHIP_NAME,
+    H.SHIP_CITY,
+    H.SHIP_STATE,
+    H.SHIP_ZIPCODE,
+    COALESCE(H.SHIP_METHOD, 'Unknown')                            AS SHIP_METHOD,
+    H.INV_HDR_NET_SALES,
+    H.FUEL_SURCHARGE,
+    H.MATERIAL_SURCHARGE,
+    H.OTHER_CHARGES,
+    H.TAX_AMT,
+    COALESCE(DA.DETAIL_LINE_COUNT, 0)                             AS DETAIL_LINE_COUNT,
+    COALESCE(DA.TOTAL_QTY_SHIPPED, 0)                             AS TOTAL_QTY_SHIPPED,
+    COALESCE(DA.DETAIL_GROSS_SALES, 0)                            AS DETAIL_GROSS_SALES,
+    COALESCE(DA.DETAIL_ORDER_DISCOUNT_AMT, 0)                     AS DETAIL_ORDER_DISCOUNT_AMT,
+    COALESCE(DA.DETAIL_NET_SALE_AMT, 0)                           AS DETAIL_NET_SALE_AMT,
+    COALESCE(DA.DETAIL_TOTAL_COST, 0)                             AS DETAIL_TOTAL_COST,
+    (COALESCE(DA.DETAIL_NET_SALE_AMT, 0) - COALESCE(DA.DETAIL_TOTAL_COST, 0)) AS DETAIL_GROSS_MARGIN_AMT,
+    COALESCE(DA.TOTAL_SHIPPED_VOLUME, 0)                          AS TOTAL_SHIPPED_VOLUME,
+    (H.INV_HDR_NET_SALES - COALESCE(DA.DETAIL_NET_SALE_AMT, 0))   AS HDR_VS_DETAIL_DIFF_AMT,
+    H.HAS_DETAIL_LINES
+FROM DW.FACT_INVOICE_HEADER H
+INNER JOIN DW.DIM_COMPANY CO                   ON CO.COMPANY_CODE = H.COMPANY_CODE
+INNER JOIN DW.DIM_CALENDAR CAL                 ON CAL.DATE_KEY    = H.INVOICE_DATE_KEY
+LEFT OUTER MANY TO ONE JOIN DETAIL_AGG DA
+    ON DA.COMPANY_CODE = H.COMPANY_CODE AND DA.INVOICE_NO = H.INVOICE_NO
+   AND DA.ORDER_NO = H.ORDER_NO AND DA.INVOICE_YEAR = H.INVOICE_YEAR
+LEFT OUTER MANY TO ONE JOIN DW.DIM_CUSTOMER CU ON CU.CUSTOMER_KEY = H.CUSTOMER_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = CU.SALES_REP_KEY
+LEFT OUTER MANY TO ONE JOIN DW.DIM_SALES_MANAGER SM ON SM.SALES_MANAGER_ID = SR.SALES_MANAGER_ID;
 ```
 
-### 宽表 6：`ads.vw_FR_Auth_UserScope`（帆软行级权限展开视图 — 替代 QlikView Section Access）
+### 宽表 6：`ADS.V_FR_AUTH_USER_SCOPE`（帆软行级权限视图 — 零 HANA Named User 许可开销）
 
 ```sql
-CREATE OR ALTER VIEW ads.vw_FR_Auth_UserScope
-AS
--- 将 5 种授权粒度 (ALL/COMPANY/MANAGER/REP/CUSTOMER) 统一展开为 (FineUsername, CustomerKey)
-SELECT DISTINCT a.FineUsername, c.CustomerKey
-FROM sec.User_CustomerAuth a
-INNER JOIN dw.Dim_Customer c ON a.AuthScopeType = 'ALL'
-WHERE a.IsActive = 1
+CREATE OR REPLACE VIEW ADS.V_FR_AUTH_USER_SCOPE AS
+SELECT DISTINCT A.FINE_USERNAME, C.CUSTOMER_KEY
+FROM SEC.USER_CUSTOMER_AUTH A
+INNER JOIN DW.DIM_CUSTOMER C ON A.AUTH_SCOPE_TYPE = 'ALL'
+WHERE A.IS_ACTIVE = 1
 UNION
-SELECT DISTINCT a.FineUsername, c.CustomerKey
-FROM sec.User_CustomerAuth a
-INNER JOIN dw.Dim_Customer c ON a.AuthScopeType = 'COMPANY' AND a.ScopeValue = c.CompanyCode
-WHERE a.IsActive = 1
+SELECT DISTINCT A.FINE_USERNAME, C.CUSTOMER_KEY
+FROM SEC.USER_CUSTOMER_AUTH A
+INNER JOIN DW.DIM_CUSTOMER C ON A.AUTH_SCOPE_TYPE = 'COMPANY' AND A.SCOPE_VALUE = C.COMPANY_CODE
+WHERE A.IS_ACTIVE = 1
 UNION
-SELECT DISTINCT a.FineUsername, c.CustomerKey
-FROM sec.User_CustomerAuth a
-INNER JOIN dw.Dim_SalesRep sr ON a.AuthScopeType = 'MANAGER' AND a.ScopeValue = sr.SalesManager_ID
-INNER JOIN dw.Dim_Customer c  ON c.SalesRepKey = sr.SalesRepKey
-WHERE a.IsActive = 1
+SELECT DISTINCT A.FINE_USERNAME, C.CUSTOMER_KEY
+FROM SEC.USER_CUSTOMER_AUTH A
+INNER JOIN DW.DIM_SALES_REP SR ON A.AUTH_SCOPE_TYPE = 'MANAGER' AND A.SCOPE_VALUE = SR.SALES_MANAGER_ID
+INNER JOIN DW.DIM_CUSTOMER C   ON C.SALES_REP_KEY = SR.SALES_REP_KEY
+WHERE A.IS_ACTIVE = 1
 UNION
-SELECT DISTINCT a.FineUsername, c.CustomerKey
-FROM sec.User_CustomerAuth a
-INNER JOIN dw.Dim_Customer c  ON a.AuthScopeType = 'REP' AND a.ScopeValue = c.SalesRepKey
-WHERE a.IsActive = 1
+SELECT DISTINCT A.FINE_USERNAME, C.CUSTOMER_KEY
+FROM SEC.USER_CUSTOMER_AUTH A
+INNER JOIN DW.DIM_CUSTOMER C ON A.AUTH_SCOPE_TYPE = 'REP' AND A.SCOPE_VALUE = C.SALES_REP_KEY
+WHERE A.IS_ACTIVE = 1
 UNION
-SELECT DISTINCT a.FineUsername, c.CustomerKey
-FROM sec.User_CustomerAuth a
-INNER JOIN dw.Dim_Customer c  ON a.AuthScopeType = 'CUSTOMER' AND a.ScopeValue = c.CustomerKey
-WHERE a.IsActive = 1;
-GO
+SELECT DISTINCT A.FINE_USERNAME, C.CUSTOMER_KEY
+FROM SEC.USER_CUSTOMER_AUTH A
+INNER JOIN DW.DIM_CUSTOMER C ON A.AUTH_SCOPE_TYPE = 'CUSTOMER' AND A.SCOPE_VALUE = C.CUSTOMER_KEY
+WHERE A.IS_ACTIVE = 1;
 ```

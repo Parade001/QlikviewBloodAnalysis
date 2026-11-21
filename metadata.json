@@ -1,0 +1,5 @@
+{
+  "name": "SMI & FFI QlikView 迁帆软全景架构交付门户",
+  "description": "Southern Motion (SMI) 与 Fusion Furniture (FFI) 双公司 QlikView 平替迁移至 SAP HANA 列存数仓与帆软（FineReport）的四角色全景架构、ER血缘图、宽表SQL与黄金对账交付工作台。",
+  "requestFramePermissions": []
+}

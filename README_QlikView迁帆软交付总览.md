@@ -1,6 +1,6 @@
 # QlikView 平替迁移至帆软（FineReport）—— 四角色全景交付总览
 
-> **项目背景**：Southern Motion Inc. (`SMI`) & Fusion Furniture Inc. (`FFI`) 双公司销售与在手订单 BI 分析系统，从遗留 **QlikView (`Southern Motion v3.qvw`)** 平滑迁移至 **SQL Server 数仓 + 帆软（FineReport）** 架构。  
+> **项目背景**：Southern Motion Inc. (`SMI`) & Fusion Furniture Inc. (`FFI`) 双公司销售与在手订单 BI 分析系统，从遗留 **QlikView (`Southern Motion v3.qvw`)** 平滑迁移至 **SAP HANA 2.0 / HANA Cloud 列存数仓 + 帆软（FineReport）** 架构。  
 > **数据快照基准**：基于当前仓库 `0831_Origin_Qlikview_Qvw(面向开发)`（数据截至 `2026-08-29`）、根目录 6 套 QVD/QVW 抽取脚本及全部 `SMI_Qlikview_Map` 物理血缘图全量逆向分析而成。
 
 ---
@@ -12,9 +12,9 @@
 | 角色目录 | 核心职责定位 | 交付文档清单 | 核心受众 |
 | :--- | :--- | :--- | :--- |
 | **`/01_项目经理/`** | 迁移可行性评估、缺失资产追讨、WBS排期、风险治理、端到端逆向推理与切换验收 | 1. [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md)<br>2. [02_完整业务与技术迁移推理图.md](./01_项目经理/02_完整业务与技术迁移推理图.md) | 管理层、PMO、客户IT负责人 |
-| **`/02_DBA架构师/`** | 迁移架构图、数仓分层设计、完整 ER 图与 QVW 血缘图、可执行建表 DDL、ETL 存储过程与帆软宽表 SQL | 1. [01_总体迁移架构图与数仓分层设计.md](./02_DBA架构师/01_总体迁移架构图与数仓分层设计.md)<br>2. [02_完整ER图与QVW血缘表关系图.md](./02_DBA架构师/02_完整ER图与QVW血缘表关系图.md)<br>3. [03_数仓建表DDL与帆软宽表查询SQL交付包.md](./02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md) | DBA、数据仓库架构师、ETL工程师 |
-| **`/03_高级程序员/`** | 帆软傻瓜式开发手册（SQL模板/参数/公式/权限/图表）、QlikView 脚本转 SQL 对照表与 ETL 落地代码 | 1. [01_帆软傻瓜式开发手册.md](./03_高级程序员/01_帆软傻瓜式开发手册.md)<br>2. [02_QlikView脚本转SQL与ETL落地开发指南.md](./03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md) | 帆软报表开发工程师、后端/ETL开发 |
-| **`/04_数据分析师/`** | SMI/FFI 双公司家具制造业务手册、全量指标口径字典、全量字段映射表、真实数据黄金对账基准与 UAT 脚本 | 1. [01_家具制造业务手册与指标口径说明书.md](./04_数据分析师/01_家具制造业务手册与指标口径说明书.md)<br>2. [02_全量字段映射字典与黄金对账验收手册.md](./04_数据分析师/02_全量字段映射字典与黄金对账验收手册.md) | 业务分析师、财务对账、QA验收团队 |
+| **`/02_DBA架构师/`** | SAP HANA 迁移架构图、列存与 NSE 冷热分层设计、物理 ER 图、可执行 HANA SQLScript 与帆软宽表 SQL | 1. [01_总体迁移架构图与数仓分层设计.md](./02_DBA架构师/01_总体迁移架构图与数仓分层设计.md)<br>2. [02_完整ER图与QVW血缘表关系图.md](./02_DBA架构师/02_完整ER图与QVW血缘表关系图.md)<br>3. [03_数仓建表DDL与帆软宽表查询SQL交付包.md](./02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md) | HANA DBA、数据仓库架构师、ETL工程师 |
+| **`/03_高级程序员/`** | 帆软直连 HANA 傻瓜式开发手册（`ngdbc.jar` / HANA SQL / 参数 / 公式 / 权限）、QlikView 转 HANA SQLScript 与 `hdbcli` ETL | 1. [01_帆软傻瓜式开发手册.md](./03_高级程序员/01_帆软傻瓜式开发手册.md)<br>2. [02_QlikView脚本转SQL与ETL落地开发指南.md](./03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md) | 帆软报表开发工程师、后端/ETL开发 |
+| **`/04_数据分析师/`** | SMI/FFI 双公司家具制造业务手册、全量指标口径字典、全量字段映射表、真实数据黄金对账基准与 HANA UAT 脚本 | 1. [01_家具制造业务手册与指标口径说明书.md](./04_数据分析师/01_家具制造业务手册与指标口径说明书.md)<br>2. [02_全量字段映射字典与黄金对账验收手册.md](./04_数据分析师/02_全量字段映射字典与黄金对账验收手册.md) | 业务分析师、财务对账、QA验收团队 |
 
 ---
 
@@ -25,13 +25,13 @@
 1. **前端展示层完整结构已锁定（源自 `Full_map.png`）**：  
    原 QlikView 终端应用 `Southern Motion v3.qvw` 采用 **LinkTable（中央桥接表）+ 双事实表 + 8 张维度表 + 权限/动态看板孤岛表** 共 13 张逻辑表；通过 `TABACCESS` 表确认前端精确包含 **4 大业务页签**：`SALES`、`FISCALSALES`、`OPENORDERS`、`INVOICESEARCH`，并附带自助分析切换器（`MetricsOptions` / `AdhocDimensions`）与行级数据权限（`Authorization` -> `Customers.AuthID`）。
 2. **发票抬头与明细 `Outer Join` 导致 5.87x ~ 9.78x 金额扇出陷阱（已实测验证）**：  
-   原脚本 `factsInvoices` 与 `factsInvoices_FFI` 将 `InvoiceHeader` 与 `InvoiceDetail` 按 `(InvoiceNo, OrderNo)` 直接 `Outer Join` 拼成一张表。实测 2022–2026 年 FFI 真实数据：若在帆软中直接 `SUM(InvHdrNetSales)`，2022 年会从真实 `$100,425,154.38` 虚增至 `$982,207,895.82`（**9.78 倍**），2026 年从 `$41,169,219.73` 虚增至 `$262,315,208.99`（**6.37 倍**）。**解法**：在 SQL Server 中严格拆分为 `dw.Fact_InvoiceHeader`（发票粒度）与 `dw.Fact_InvoiceDetail`（行粒度），分别向帆软暴露独立宽表视图。
+   原脚本 `factsInvoices` 与 `factsInvoices_FFI` 将 `InvoiceHeader` 与 `InvoiceDetail` 按 `(InvoiceNo, OrderNo)` 直接 `Outer Join` 拼成一张表。实测 2022–2026 年 FFI 真实数据：若在帆软中直接 `SUM(InvHdrNetSales)`，2022 年会从真实 `$100,425,154.38` 虚增至 `$982,207,895.82`（**9.78 倍**），2026 年从 `$41,169,219.73` 虚增至 `$262,315,208.99`（**6.37 倍**）。**解法**：在 SAP HANA 中严格拆分为 `DW.FACT_INVOICE_HEADER`（发票粒度）与 `DW.FACT_INVOICE_DETAIL`（行粒度，均启用 `COLUMN TABLE` + 按年 `RANGE` 分区与历史冷数据 NSE `PAGE LOADABLE`），分别向帆软暴露独立宽表视图 `ADS.V_FR_*`。
 3. **抬头净销售额（`InvHdrNetSales`）与明细净销售额（`NetSaleAmt`）存在真实业务差异（已对平至 `$0.00`）**：  
    以 2026 年 FFI 为例，抬头总净额 `$41,169,219.73` 比明细净额 `$40,282,715.86` 高出 `$886,503.87`：精确拆解为 **明细订单折扣 `OrderDiscountAmt`（`$485,182.68`，抬头未扣减）+ 抬头与明细毛额差（`$401,321.19`，非库存行/杂项调整）**，残差为 `$0.00`。另存在 111 笔 `$0.00` 无明细孤儿抬头单。
 4. **`FFI_Style.csv` 主键存在严重一对多重复（689 个 Style 重复高达 13 次）**：  
-   同一款号（如 `100 BARCLAY COSMO | NONE | NA`）归属多达 13 个 `StyleGroup`（含大量 `XXX` 开头停产系列），直接 `LEFT JOIN` 会导致报表销售额翻倍！数仓必须去重生成唯一 `Dim_Product` 并拆出桥接表 `Bridge_Product_StyleGroup`。
-5. **源数据中存在 4 类隐蔽脏数据必须在 ETL 层拦截**：
-   - `OpenOrders.csv`（SMI）存在 **`2066-03-02`** 异常未来订单日期（两位年份解析陷阱），若不拦截会撑爆 `Dim_Calendar` 40 年。
+   同一款号（如 `100 BARCLAY COSMO | NONE | NA`）归属多达 13 个 `StyleGroup`（含大量 `XXX` 开头停产系列），直接 `LEFT JOIN` 会导致报表销售额翻倍！数仓必须去重生成唯一 `DW.DIM_PRODUCT` 并拆出桥接表 `DW.BRIDGE_PRODUCT_STYLE_GROUP`。
+5. **源数据中存在 4 类隐蔽脏数据必须在 HANA ETL 层拦截**：
+   - `OpenOrders.csv`（SMI）存在 **`2066-03-02`** 异常未来订单日期（两位年份解析陷阱），HANA `TO_DATE` 遇非法日期会直接抛错，须通过 `DW.FN_SAFE_DATE_MDY`（`LIKE_REGEXPR`）+ `SERIES_GENERATE_DATE` 彻底免疫。
    - `OpenOrders.csv` 中 `OrderCode` 存在大小写混用（`'QS'` 815 行 vs `'qs'` 584 行，合计 1,399 行恰好对应 `STKOO='Stk'`），以及 16 组 `(OrderNo, OrderLineNo)` 按不同排产日期拆成多行。
    - `FFI_OpenOrders.csv` 存在 20 行 **`QtyScheduled < 0`** 异常（疑似 ERP 公式 `QtyOpen - QtyComplete` 超产所致）。
    - 源 CSV 存在列名拼写不一致：`COnfigList`（大写 O）、`CustDiscAmt`（缩写）、`CommisionAmt`（少一个 s）。
@@ -44,9 +44,9 @@
 
 ```mermaid
 flowchart LR
-    A[1. 项目经理<br/>立项评估 & 追齐10.1.1.56缺失文件] --> B[2. DBA架构师<br/>执行DDL建表 & ETL入仓 & 发布6张宽表视图]
-    B --> C[3. 数据分析师<br/>运行UAT对账SQL & 锁定黄金基准数据]
-    C --> D[4. 高级程序员<br/>复制宽表SQL & 按傻瓜手册开发4+1张帆软报表]
+    A[1. 项目经理<br/>立项评估 & 追齐10.1.1.56缺失文件] --> B[2. HANA DBA架构师<br/>执行COLUMN TABLE DDL & NSE分区 & 发布6张ADS宽表]
+    B --> C[3. 数据分析师<br/>运行HANA UAT对账SQL & 锁定黄金基准数据]
+    C --> D[4. 高级程序员<br/>配置ngdbc.jar & 复制HANA宽表SQL开发4+1张帆软报表]
     D --> E[5. 联合并行期<br/>与QlikView双轨核对30天 -> 正式割接下线]
 ```
 
