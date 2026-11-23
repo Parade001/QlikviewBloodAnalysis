@@ -137,6 +137,17 @@ export const DELIVERABLE_CATALOG: DeliverableMeta[] = [
     highlightTag: '14表适配 + 6宽表',
   },
   {
+    id: 'dba-04',
+    roleId: 'dba',
+    roleLabel: '02 DBA 架构师',
+    title: 'SAP HANA 数据库完整运行操作手册（基于 14 表实表结构）',
+    shortTitle: '04 HANA完整运行操作手册',
+    filePath: '02_DBA架构师/SAP_HANA可执行数据库运行脚本包/README_SAP_HANA数据库完整运行操作手册.md',
+    summary: '6项实表字段修正清单、00~05六步脚本执行顺序、hdbsql批处理与Java每日T+1触发闭环',
+    diagramCount: 1,
+    highlightTag: '6步运行手册',
+  },
+  {
     id: 'dev-01',
     roleId: 'dev',
     roleLabel: '03 高级程序员',

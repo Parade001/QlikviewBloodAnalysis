@@ -6,6 +6,17 @@ import { MANWAHCRM_READY_TABLES } from './migrationData.ts';
 
 const ROOT = process.cwd();
 const CPT_DIR = path.join(ROOT, '03_高级程序员', '帆软CPT报表工程包');
+const HANA_SQL_DIR = path.join(ROOT, '02_DBA架构师', 'SAP_HANA可执行数据库运行脚本包');
+const USER_14_DDL_PATH = path.join(ROOT, 'public', 'assets', 'aistudio', '14_____869388f9.sql');
+
+const HANA_SQL_FILES = [
+  '00_Preflight_And_Schemas.sql',
+  '01_ODS_AdapterViews_And_ConfigTables.sql',
+  '02_DW_SEC_PhysicalTables.sql',
+  '03_DW_Functions_And_ETL_Procedures.sql',
+  '04_ADS_FineReport_WideViews.sql',
+  '05_Run_Initial_Daily_And_UAT_Audit.sql',
+];
 
 const EXPECTED_14_MANWAHCRM_TABLES = [
   'BOLCODES',
@@ -40,6 +51,7 @@ const DELIVERABLE_MD_FILES = [
   '02_DBA架构师/01_总体迁移架构图与数仓分层设计.md',
   '02_DBA架构师/02_完整ER图与QVW血缘表关系图.md',
   '02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md',
+  '02_DBA架构师/SAP_HANA可执行数据库运行脚本包/README_SAP_HANA数据库完整运行操作手册.md',
   '03_高级程序员/01_帆软标准模板化开发手册.md',
   '03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md',
   '03_高级程序员/帆软CPT报表工程包/README_CPT部署与HANA连接填入指南.md',
@@ -170,4 +182,109 @@ test('zero informal wording and zero legacy SQL Server view/proc remnants across
     const text = fs.readFileSync(path.join(CPT_DIR, fileName), 'utf-8');
     assert.doesNotMatch(text, forbiddenWording, `Forbidden informal wording found in ${fileName}`);
   }
+
+  for (const fileName of HANA_SQL_FILES) {
+    const text = fs.readFileSync(path.join(HANA_SQL_DIR, fileName), 'utf-8');
+    assert.doesNotMatch(text, forbiddenWording, `Forbidden informal wording found in ${fileName}`);
+    assert.doesNotMatch(text, legacySqlServerNames, `Legacy SQL Server name found in ${fileName}`);
+    assert.doesNotMatch(text, /jdbc:sap:\/\/\d+\./i, `Hardcoded HANA IP found in ${fileName}`);
+  }
 });
+
+function parsePhysical14TableColumns(ddlSql: string): Map<string, Set<string>> {
+  const result = new Map<string, Set<string>>();
+  const tableRegex = /CREATE\s+TABLE\s+"MANWAHCRM"\."([A-Z0-9_]+)"\s*\(([\s\S]*?)\);/g;
+  let match: RegExpExecArray | null;
+  while ((match = tableRegex.exec(ddlSql)) !== null) {
+    const tableName = match[1];
+    const body = match[2];
+    const cols = new Set<string>();
+    for (const line of body.split(/\r?\n/)) {
+      const colMatch = line.match(/^\s*"([A-Z0-9_]+)"\s+/);
+      if (colMatch) cols.add(colMatch[1]);
+    }
+    result.set(tableName, cols);
+  }
+  return result;
+}
+
+function validateOdsAdapterViewsAgainstDdl(
+  sqlText: string,
+  physicalTables: Map<string, Set<string>>,
+  sourceLabel: string,
+) {
+  const viewRegex =
+    /CREATE\s+OR\s+REPLACE\s+VIEW\s+"?ODS"?\."?(V_SRC_[A-Z0-9_]+)"?\s+AS\s+SELECT([\s\S]*?)FROM\s+"?MANWAHCRM"?\."?([A-Z0-9_]+)"?\s*;/g;
+  const seenTables = new Set<string>();
+  let match: RegExpExecArray | null;
+
+  while ((match = viewRegex.exec(sqlText)) !== null) {
+    const viewName = match[1];
+    const selectClause = match[2];
+    const tableName = match[3];
+    seenTables.add(tableName);
+
+    const allowedCols = physicalTables.get(tableName);
+    assert.ok(allowedCols, `${sourceLabel}: view ${viewName} references unknown table MANWAHCRM.${tableName}`);
+
+    const quotedColMatches = [...selectClause.matchAll(/"([A-Z0-9_]+)"\s*\)?\s+AS\s+[A-Z0-9_]+/g)];
+    assert.ok(
+      quotedColMatches.length > 0,
+      `${sourceLabel}: view ${viewName} must explicitly map quoted physical columns`,
+    );
+
+    for (const cm of quotedColMatches) {
+      const physicalCol = cm[1];
+      assert.ok(
+        allowedCols.has(physicalCol),
+        `${sourceLabel}: view ${viewName} references non-existent column "${physicalCol}" on MANWAHCRM.${tableName}`,
+      );
+    }
+  }
+
+  assert.deepEqual(
+    [...seenTables].sort(),
+    EXPECTED_14_MANWAHCRM_TABLES,
+    `${sourceLabel}: ODS.V_SRC_* views must cover all 14 MANWAHCRM tables`,
+  );
+}
+
+test('all 6 runnable SAP HANA SQL scripts exist and every ODS.V_SRC_* column 100% matches the real 14-table DDL', () => {
+  const realDdl = fs.readFileSync(USER_14_DDL_PATH, 'utf-8');
+  const physicalTables = parsePhysical14TableColumns(realDdl);
+
+  assert.deepEqual([...physicalTables.keys()].sort(), EXPECTED_14_MANWAHCRM_TABLES);
+  assert.ok(physicalTables.get('CUSTOMERS')?.has('SM'));
+  assert.ok(physicalTables.get('INVOICEHEADER')?.has('LOAD_LD_01_'));
+  assert.ok(physicalTables.get('INVOICEHEADER')?.has('FRT_'));
+  assert.ok(physicalTables.get('INVOICEDETAIL')?.has('DOCUMENTLINENO'));
+
+  for (const fileName of HANA_SQL_FILES) {
+    const content = fs.readFileSync(path.join(HANA_SQL_DIR, fileName), 'utf-8');
+    assert.ok(content.trim().length > 500, `${fileName} should contain complete runnable SQL`);
+  }
+
+  // Strictly validate EVERY column in 01_ODS_AdapterViews_And_ConfigTables.sql AND 03_数仓建表DDL与帆软宽表查询SQL交付包.md
+  const step01Sql = fs.readFileSync(
+    path.join(HANA_SQL_DIR, '01_ODS_AdapterViews_And_ConfigTables.sql'),
+    'utf-8',
+  );
+  validateOdsAdapterViewsAgainstDdl(step01Sql, physicalTables, '01_ODS_AdapterViews_And_ConfigTables.sql');
+
+  const ddlDoc = fs.readFileSync(
+    path.join(ROOT, '02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md'),
+    'utf-8',
+  );
+  validateOdsAdapterViewsAgainstDdl(ddlDoc, physicalTables, '03_数仓建表DDL与帆软宽表查询SQL交付包.md');
+
+  // Verify Step 03 procedures include LOAD_TIME dedup, SMI+FFI product load, and audit logging
+  const step03Sql = fs.readFileSync(
+    path.join(HANA_SQL_DIR, '03_DW_Functions_And_ETL_Procedures.sql'),
+    'utf-8',
+  );
+  assert.match(step03Sql, /ORDER BY LOAD_TIME DESC/);
+  assert.match(step03Sql, /SP_LOAD_DIM_PRODUCT/);
+  assert.match(step03Sql, /SP_RUN_DAILY_ETL/);
+  assert.match(step03Sql, /ETL_AUDIT_LOG/);
+});
+

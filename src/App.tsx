@@ -17,12 +17,13 @@ import { filterDeliverables } from './utils/docSearch';
 import { MarkdownViewer } from './components/MarkdownViewer';
 import { AuditWorkbench } from './components/AuditWorkbench';
 import { SchemaMapGallery } from './components/SchemaMapGallery';
-import { CptPackageCenter } from './components/CptPackageCenter';
+import { CptPackageCenter, type PackageTab } from './components/CptPackageCenter';
 
 type WorkspaceMode = 'docs' | 'cpt' | 'audit' | 'maps';
 
 export function App() {
   const [mode, setMode] = useState<WorkspaceMode>('docs');
+  const [packageTab, setPackageTab] = useState<PackageTab>('sql');
   const [activeDocId, setActiveDocId] = useState<string>('readme-overview');
   const [roleFilter, setRoleFilter] = useState<RoleId | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -103,7 +104,7 @@ export function App() {
             }`}
           >
             <FileCode2 className="h-3.5 w-3.5 shrink-0" />
-            CPT 报表包
+            SQL / CPT包
           </button>
           <button
             type="button"
@@ -251,7 +252,7 @@ export function App() {
 
       {/* Quiet Footer */}
       <div className="border-t border-slate-200 px-4 py-2.5 text-[11px] text-slate-500">
-        MANWAHCRM 14表 · 11份文档 · 6套CPT
+        14表实表 · 6份SQL · 6套CPT · 12文档
       </div>
     </div>
   );
@@ -305,7 +306,9 @@ export function App() {
                 {mode === 'docs'
                   ? activeMeta.roleLabel
                   : mode === 'cpt'
-                    ? '03 高级程序员 · 帆软 CPT 工程包'
+                    ? packageTab === 'sql'
+                      ? '02 DBA 架构师 · SAP HANA 运行脚本包'
+                      : '03 高级程序员 · 帆软 CPT 工程包'
                     : mode === 'audit'
                       ? '数据分析师 · 黄金对账基准'
                       : '原始 QlikView 物理血缘图谱'}
@@ -323,19 +326,27 @@ export function App() {
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
             <button
               type="button"
-              onClick={() => setMode('cpt')}
+              onClick={() => {
+                setPackageTab('sql');
+                setMode('cpt');
+              }}
               className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                mode === 'cpt' ? 'text-blue-700 font-semibold' : ''
+                mode === 'cpt' && packageTab === 'sql' ? 'text-blue-700 font-semibold' : ''
               }`}
             >
-              CPT报表包
+              HANA运行脚本
             </button>
             <button
               type="button"
-              onClick={() => handleSelectDoc('dba-03')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              onClick={() => {
+                setPackageTab('cpt');
+                setMode('cpt');
+              }}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                mode === 'cpt' && packageTab === 'cpt' ? 'text-blue-700 font-semibold' : ''
+              }`}
             >
-              宽表SQL交付包
+              CPT报表包
             </button>
             <button
               type="button"
@@ -373,18 +384,21 @@ export function App() {
             ) : mode === 'cpt' ? (
               <button
                 type="button"
-                onClick={() => handleSelectDoc('dev-03')}
+                onClick={() => handleSelectDoc(packageTab === 'sql' ? 'dba-04' : 'dev-03')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               >
-                打开部署指南
+                {packageTab === 'sql' ? '打开运行操作手册' : '打开部署指南'}
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => setMode('cpt')}
+                onClick={() => {
+                  setPackageTab('sql');
+                  setMode('cpt');
+                }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               >
-                查看 CPT 报表包
+                查看 HANA 运行脚本
               </button>
             )}
           </div>
@@ -399,7 +413,13 @@ export function App() {
               onNavigateDoc={handleSelectDoc}
             />
           )}
-          {mode === 'cpt' && <CptPackageCenter onOpenDeliverable={handleSelectDoc} />}
+          {mode === 'cpt' && (
+            <CptPackageCenter
+              initialTab={packageTab}
+              onTabChange={setPackageTab}
+              onOpenDeliverable={handleSelectDoc}
+            />
+          )}
           {mode === 'audit' && <AuditWorkbench onOpenDeliverable={handleSelectDoc} />}
           {mode === 'maps' && <SchemaMapGallery />}
         </main>
