@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<headless-engine>
+    <core ref="../base/core.xml"/>
+    <datasource activator="com.fr.data.DatasourceActivator" version="11.0"/>
+    <function-base ref="../function/function-base.xml"/>
+</headless-engine>

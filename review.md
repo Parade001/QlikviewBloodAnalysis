@@ -34,24 +34,39 @@
 2. **双栏独立父格防重复渲染（关键引擎保障）**：
    - 所有右侧 `Sales` 统计盒、`Sales by Year` / `Sales by Fiscal Year` 及 `My Reports` 左侧面板全部显式配置 `leftParentDefault="false" upParentDefault="false"`，确保主表纵向扩展时侧边栏绝不重复错位。
    - 所有分层小计行（`Style Total`、`Customer Total`、`Rep Total`、`Order# Total`）全部显式绑定 `left="A6"` / `left="B6"` / `left="G12"` 左父格，保证小计精确归属分组。
-3. **跨 FineReport 10 / 11 零反序列化报错**：
-   - 100% 使用 FineReport 核心标准 `WorkSheet` + `FormParameterUI` + `HighlightList` + `ReportletHyperlink` XML 类，避免手写易碎的插件图表私有属性导致设计器打开报错；占比可视化采用原生 `=REPT("█", ...)` 比例条即开即显，同时为 `Sales_Over_Time` 预留了标准 `ds_sales_over_time` 折线图直绑数据集。
+3. **跨 FineReport 10 / 11 原生 XML 深度适配与真机反序列化验证（彻底根治“设计器打开无视图”）**：
+   - **根因排查**：对比本地 `C:\FineReport_11.0\webapps\webroot\WEB-INF\reportlets\GettingStarted.cpt` 与原生 demo 模板，定位导致 FineReport 11 设计器仅显示数据集、工作表画布空白的 6 项 XML 协议差异并全部修复：
+     1. `<RowHeight>` / `<ColumnWidth>` 严禁使用嵌套同名子节点 `<RowHeight index="0" height="..."/>`（会破坏 FineReport 11 流式 `XMLableReader` 状态机，导致跳过 `<CellElementList>`），已全部重构为逗号分隔的 CDATA 数组格式（如 `<RowHeight defaultValue="723900"><![CDATA[1219200,723900,...]]></RowHeight>`）。
+     2. 单元格公式全部升级为 FR11 标准 `<O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=...]]></Attributes></O>`。
+     3. 参数面板 `<ParameterUI>` 补齐小写 `<widgetValue>`、`<Display display="true"/>`、`<Design_Width design_width="1040"/>` 与 `<DesignAttr width="1040" height="..."/>`，防止参数面板高度塌陷为 0。
+     4. 每个单元格补齐 `<PrivilegeControl/>` 与 `<Expand/>`，每个 `<DSColumn>` 补齐 `<Parameters/>`，每个 `<TableData>` 补齐 `<PageQuery><![CDATA[]]></PageQuery>`，每个 `<Style>` 显式声明 `<Background>` 与 `<Border>`。
+     5. 补齐 `<WorkBook>` 级 `<ReportWebAttr>`、`<ElementCaseMobileAttr>`、`<DesignerVersion DesignerVersion="KAA"/>`、`<PreviewType PreviewType="0"/>` 与 `<TemplateIdAttMark/>`。
+     6. 修复 `04_Invoice_Search.cpt` 的 `<ReportletHyperlink>` 嵌套结构与 `<Features width="600" height="400"/>`（由本地 FineReport 11 Java 引擎真机反序列化捕获并修复 `IllegalStateException: current state must be StartElement`）。
+     7. **修复 `StyleList` 样式表全量丢失（设计器画布全白无红头/无边框根因）**：由本地 `C:\FineReport_11.0\logs\fanruan.log` 捕获 `SynchronizedStyleList` 报错 `Unquoted special character ';' in pattern "#,##0;-#,##0;"-""`（Java `DecimalFormat` 仅支持 2 段格式即最多 1 个 `;`，不支持 Excel 3 段格式），已修复 Style #16 为 `#,##0;-#,##0` 并补齐 `roundingMode="6"`、`<Scope val="0"/>` 及参数面板标签 6px 右侧留白；经 FR11 真机引擎实测 `STYLE_ERRORS = 0`，全部 6 套模板共 **848 个带背景色单元格与 848 个带边框单元格** 完整加载。
+   - **无需配置数据库即可预览设计视图**：全部 6 套 `.cpt` 已通过本地 `C:\FineReport_11.0\jre\bin\java.exe` 加载真实 FineReport 11.0 引擎（`com.fr.main.impl.WorkBook.readStream`）零报错验证，并同步至 `C:\FineReport_11.0\webapps\webroot\WEB-INF\reportlets\SM_FFI\`。
 
 ---
 
-## 三、自动化 Code Review 校验结果（100% 通过）
+## 三、自动化 Code Review 与 FineReport 11.0 真机引擎校验结果（100% 通过）
 
-已通过严格 XML 解析器 + 全量 SQL 列对齐校验脚本（覆盖全部 6 套 `.cpt`、17 个 WorkSheet、46 个数据集、100 个参数控件）：
+已通过 **静态 XML/SQL 全量门禁** + **本地 FineReport 11.0 真实 Java 引擎反序列化（`WorkBook.readStream`）** 双重校验，覆盖全部 6 套 `.cpt`、17 个 WorkSheet、46 个数据集、100 个参数控件：
 
-| 校验项 | 结果 | 详情 |
-| :--- | :---: | :--- |
-| **XML 语法与标签平衡（`ElementTree` 严格解析）** | **PASS** | 6/6 `.cpt` 全部合法，无未闭合标签或非法转义 |
-| **2D 单元格网格零重叠校验** | **PASS** | 17 个 WorkSheet 全部 **0 处单元格坐标重叠** |
-| **`<ParameterUI>` 控件矩形零重叠校验** | **PASS** | 100 个参数控件 **0 处坐标冲突** |
-| **SQL 视图/表列名 100% 对齐校验** | **PASS** | 全部 46 个数据集引用 `ADS.V_FR_*` / `DW.*` / `SEC.*` 列名与 `02`/`04` SQL 脚本逐列一致，0 个未知列 |
-| **`DSColumn` 绑定完整性校验** | **PASS** | 所有单元格 `columnName` 均在对应 `<TableData>` SQL 返回列中存在 |
-| **行级权限与防注入安全门禁** | **PASS** | `01`–`05` 全部业务数据集强制内联 `ADS.V_FR_AUTH_USER_SCOPE` 与 `$fine_username`；所有参数经 `replace(..., "'", "''")` 转义；`My Reports` 18 维度严格静态 `CASE WHEN` 白名单；无硬编码 IP 或密码 |
-| **零扇出与口径红线校验** | **PASS** | 发票抬头 KPI（`ds_sales_header_kpi`）与明细（`ds_sales_detail`）物理隔离；所有 `Margin %` / `AUP` 均为加权比率公式，严禁平均率 |
+| CPT 模板 | FR11 引擎 `readStream` | Sheet 数 | 数据集数 | 参数控件数 | 已加载 Sheet 与单元格明细 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| [01_Sales_Dashboard.cpt](file:///c:/software/other/QlikviewBloodAnalysis/03_高级程序员/帆软CPT报表工程包/01_Sales_Dashboard.cpt) | **PASS** | 8 | 22 | 31 | `Sales_Analysis`(79)、`Customer_Style_Cover`(59)、`Period_Comparison`(77)、`Sales_Over_Time`(57)、`Rep_Product_Mix`(56)、`Sales_Pct_CoverType`(45)、`Placements`(32)、`Top10_Groups`(46) |
+| [02_FiscalSales_Analysis.cpt](file:///c:/software/other/QlikviewBloodAnalysis/03_高级程序员/帆软CPT报表工程包/02_FiscalSales_Analysis.cpt) | **PASS** | 2 | 10 | 17 | `Fiscal_Rep_Product_Mix`(56)、`Fiscal_YoY_Comparison`(37) |
+| [03_OpenOrders_Backlog.cpt](file:///c:/software/other/QlikviewBloodAnalysis/03_高级程序员/帆软CPT报表工程包/03_OpenOrders_Backlog.cpt) | **PASS** | 2 | 6 | 17 | `Open_Orders`(81)、`Open_Orders_NoTotals`(57) |
+| [04_Invoice_Search.cpt](file:///c:/software/other/QlikviewBloodAnalysis/03_高级程序员/帆软CPT报表工程包/04_Invoice_Search.cpt) | **PASS** | 2 | 3 | 17 | `Invoice_Search`(67)、`Invoice_Line_Drill`(34) |
+| [05_Adhoc_Pivot_Analyzer.cpt](file:///c:/software/other/QlikviewBloodAnalysis/03_高级程序员/帆软CPT报表工程包/05_Adhoc_Pivot_Analyzer.cpt) | **PASS** | 1 | 2 | 15 | `My_Reports`(58) |
+| [06_MasterData_Entry.cpt](file:///c:/software/other/QlikviewBloodAnalysis/03_高级程序员/帆软CPT报表工程包/06_MasterData_Entry.cpt) | **PASS** | 2 | 3 | 3 | `FiscalCalendarEntry`(12)、`SalesManagerEntry`(12) |
+
+### 附加 HANA 存储过程热修复（Error `[274]`）
+- **根因**：SAP HANA 中 `CEIL(MONTH(d) / 3.0)` 返回 `DECIMAL(17,6)`，经 `TO_NVARCHAR(...)` 转字符串生成 `'Q1.000000'` 与 `'2007-Q1.000000'`，超出 `DW.DIM_CALENDAR.QUARTER_LABEL NVARCHAR(4)` 与 `YEAR_QTR NVARCHAR(10)` 长度上限。
+- **修复**：已在 [03_DW_Functions_And_ETL_Procedures.sql](file:///c:/software/other/QlikviewBloodAnalysis/02_DBA架构师/SAP_HANA可执行数据库运行脚本包/03_DW_Functions_And_ETL_Procedures.sql) 与 [03_数仓建表DDL与帆软宽表查询SQL交付包.md](file:///c:/software/other/QlikviewBloodAnalysis/02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md) 中全部外包 `TO_INT(CEIL(...))`，保证精确输出 `'Q1'` ~ `'Q4'` 与 `'2007-Q1'` ~ `'2028-Q4'`。
+
+### 本地 FineReport 11 调试 MCP Server（`finereport-local-debug`）
+- **服务脚本**：[server.py](file:///c:/software/other/QlikviewBloodAnalysis/tools/finereport-mcp/server.py)（零第三方依赖 Python 3 Stdio MCP Server，详见 [README.md](file:///c:/software/other/QlikviewBloodAnalysis/tools/finereport-mcp/README.md)）
+- **全局注册**：已写入 [mcp_config.json](file:///C:/Users/mw-evan/.gemini/config/mcp_config.json)（重启/刷新 MCP 连接后即可在 Agent 中直接调用 `fr_validate_cpt`、`fr_deploy_cpts`、`fr_server_status`、`fr_inspect_cpt`、`fr_read_logs` 5 个工具）。
 
 ---
 

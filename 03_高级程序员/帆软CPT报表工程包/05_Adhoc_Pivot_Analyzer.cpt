@@ -8,6 +8,7 @@
         <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
 
     <TableData name="ds_adhoc_pivot" class="com.fr.data.impl.DBTableData">
@@ -208,8 +209,32 @@ SELECT
 FROM COMBINED
 GROUP BY DIM1_VALUE, DIM2_VALUE, DIM3_VALUE
 ORDER BY SUM(SHIP_AMT) DESC, SUM(OPEN_AMT) DESC]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
   </TableDataMap>
+  <ReportWebAttr>
+    <ServerPrinter/>
+    <WebPageContent>
+      <ToolBars>
+        <ToolBarManager>
+          <Location><Embed position="1"/></Location>
+          <ToolBar>
+            <Widget class="com.fr.report.web.button.page.First"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-First')}]]></Text><IconName><![CDATA[first]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.Previous"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Previous')}]]></Text><IconName><![CDATA[previous]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.PageNavi"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr></Widget>
+            <Widget class="com.fr.report.web.button.page.Next"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Next')}]]></Text><IconName><![CDATA[next]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.Last"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Last')}]]></Text><IconName><![CDATA[last]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.NewPrint"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('Fine-Engine_Print')}]]></Text><IconName><![CDATA[print]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.Export"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('Export')}]]></Text><IconName><![CDATA[export]]></IconName><Buttons pdf="true" excelP="true" excelO="true" excelS="true" word="true" image="true" html="true"/></Widget>
+          </ToolBar>
+        </ToolBarManager>
+      </ToolBars>
+      <WebPage isPage="false" showAsImage="false" autoScale="false" tdHeavy="false"/>
+    </WebPageContent>
+  </ReportWebAttr>
+  <ElementCaseMobileAttr>
+    <ElementCaseMobileAttrProvider horizontal="1" vertical="1" zoom="true" refresh="false" isUseHTML="false" isMobileCanvasSize="false" appearRefresh="false" allowFullScreen="false"/>
+  </ElementCaseMobileAttr>
 
   <Report class="com.fr.report.worksheet.WorkSheet" name="My_Reports">
     <ReportPageAttr>
@@ -221,114 +246,109 @@ ORDER BY SUM(SHIP_AMT) DESC, SUM(OPEN_AMT) DESC]]></Query>
     <ColumnPrivilegeControl/>
     <RowPrivilegeControl/>
     <RowHeight defaultValue="762000">
-      <RowHeight index="0" height="1219200"/>
-      <RowHeight index="1" height="723900"/>
-      <RowHeight index="2" height="266700"/>
-      <RowHeight index="3" height="762000"/>
-      <RowHeight index="4" height="762000"/>
-      <RowHeight index="5" height="800100"/>
-      <RowHeight index="6" height="723900"/>
-      <RowHeight index="7" height="304800"/>
-      <RowHeight index="8" height="762000"/>
-    </RowHeight>
+<![CDATA[1219200,723900,266700,762000,762000,800100,723900,304800,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000]]></RowHeight>
     <ColumnWidth defaultValue="3238500">
-      <ColumnWidth index="0" width="2286000"/>
-      <ColumnWidth index="1" width="3429000"/>
-      <ColumnWidth index="2" width="571500"/>
-      <ColumnWidth index="3" width="4572000"/>
-      <ColumnWidth index="4" width="3810000"/>
-      <ColumnWidth index="5" width="3429000"/>
-      <ColumnWidth index="6" width="2667000"/>
-      <ColumnWidth index="7" width="3619500"/>
-      <ColumnWidth index="8" width="2667000"/>
-      <ColumnWidth index="9" width="2667000"/>
-      <ColumnWidth index="10" width="3619500"/>
-      <ColumnWidth index="11" width="2667000"/>
-      <ColumnWidth index="12" width="2857500"/>
-      <ColumnWidth index="13" width="3238500"/>
-      <ColumnWidth index="14" width="2857500"/>
-    </ColumnWidth>
+<![CDATA[2286000,3429000,571500,4572000,3810000,3429000,2667000,3619500,2667000,2667000,3619500,2667000,2857500,3238500,2857500]]></ColumnWidth>
     <CellElementList>
-      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O></C>
-      <C c="2" r="0" cs="11" s="0"><O><![CDATA[Reports (My Reports)]]></O></C>
-      <C c="13" r="0" cs="2" s="28"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O></C>
-      <C c="2" r="1" cs="13" s="2"><O t="Formula" class="Formula"><Attributes><![CDATA[="Dimensions: " + $p_Dim1 + IF($p_Dim2="None","", " / " + $p_Dim2) + IF($p_Dim3="None","", " / " + $p_Dim3) + "  |  Metrics: " + $p_Metrics]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="3" cs="2" s="3"><O><![CDATA[Pick Dimensions]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="4" s="23"><O><![CDATA[Dim 1]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="1" r="4" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_Dim1]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="5" s="23"><O><![CDATA[Dim 2]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="1" r="5" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_Dim2]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="6" s="23"><O><![CDATA[Dim 3]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="1" r="6" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_Dim3]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="8" cs="2" s="3"><O><![CDATA[Pick Metrics]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="9" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("SHIP_QTY", $p_Metrics)>0, "☑ Ship Qty", "☐ Ship Qty")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="10" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("SHIP_AMT", $p_Metrics)>0, "☑ Ship $", "☐ Ship $")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="11" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("SHIP_SEATS", $p_Metrics)>0, "☑ Ship Seats", "☐ Ship Seats")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="12" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("OPEN_QTY", $p_Metrics)>0, "☑ Open Qty", "☐ Open Qty")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="13" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("OPEN_AMT", $p_Metrics)>0, "☑ Open $", "☐ Open $")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="14" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("OPEN_SEATS", $p_Metrics)>0, "☑ Open Seats", "☐ Open Seats")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="15" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("AUP", $p_Metrics)>0, "☑ Avg Unit Price", "☐ Avg Unit Price")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="16" cs="2" s="23"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(FIND("MARGIN_PCT", $p_Metrics)>0, "☑ Gross Margin %", "☐ Gross Margin %")]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="3" r="3" cs="12" s="3"><O><![CDATA[Report]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="3" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_Dim1]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="4" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_Dim2]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim2]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim2 == "None" || LEN($p_Dim2) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="5" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_Dim3]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim3]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim3 == "None" || LEN($p_Dim3) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="6" r="4" s="8"><O><![CDATA[Ship Qty]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="7" r="4" s="8"><O><![CDATA[Ship $]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="8" r="4" s="8"><O><![CDATA[Ship Seats]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="9" r="4" s="8"><O><![CDATA[Open Qty]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="10" r="4" s="8"><O><![CDATA[Open $]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="11" r="4" s="8"><O><![CDATA[Open Seats]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="12" r="4" s="8"><O><![CDATA[AUP]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_AUP]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("AUP", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="13" r="4" s="8"><O><![CDATA[Gross Margin $]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="14" r="4" s="8"><O><![CDATA[Gross Margin %]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="3" r="5" s="17"><O><![CDATA[Total]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="4" r="5" s="17"><O><![CDATA[]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim2]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim2 == "None" || LEN($p_Dim2) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="5" r="5" s="17"><O><![CDATA[]]></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim3]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim3 == "None" || LEN($p_Dim3) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="6" r="5" s="18"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(G7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="7" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(H7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="8" r="5" s="22"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(I7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="9" r="5" s="18"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(J7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="10" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(K7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="11" r="5" s="22"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(L7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="12" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(G6=0, 0, H6/G6)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_AUP]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("AUP", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="13" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(N7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="14" r="5" s="21"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(H6=0, 0, N6/H6)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="3" r="6" s="9"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="DIM1_VALUE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><Expand dir="0" leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="4" r="6" s="9"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="DIM2_VALUE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim2]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim2 == "None" || LEN($p_Dim2) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand dir="0" leftParentDefault="false" left="D7"/></C>
-      <C c="5" r="6" s="9"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="DIM3_VALUE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim3]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim3 == "None" || LEN($p_Dim3) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand dir="0" leftParentDefault="false" left="E7"/></C>
-      <C c="6" r="6" s="11"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="SHIP_QTY"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="7" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="SHIP_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="8" r="6" s="15"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="SHIP_SEATS"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="9" r="6" s="11"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="OPEN_QTY"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="10" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="OPEN_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="11" r="6" s="15"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="OPEN_SEATS"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="12" r="6" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(G7=0, 0, H7/G7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_AUP]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("AUP", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="13" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="GROSS_MARGIN_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
-      <C c="14" r="6" s="14"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(H7=0, 0, N7/H7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="0" cs="11" s="0"><O><![CDATA[Reports (My Reports)]]></O><PrivilegeControl/><Expand/></C>
+      <C c="13" r="0" cs="2" s="28"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="1" cs="13" s="2"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Dimensions: " + $p_Dim1 + IF($p_Dim2="None","", " / " + $p_Dim2) + IF($p_Dim3="None","", " / " + $p_Dim3) + "  |  Metrics: " + $p_Metrics]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="3" cs="2" s="3"><O><![CDATA[Pick Dimensions]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="4" s="23"><O><![CDATA[Dim 1]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="1" r="4" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=$p_Dim1]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="5" s="23"><O><![CDATA[Dim 2]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="1" r="5" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=$p_Dim2]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="6" s="23"><O><![CDATA[Dim 3]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="1" r="6" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=$p_Dim3]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="8" cs="2" s="3"><O><![CDATA[Pick Metrics]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="9" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("SHIP_QTY", $p_Metrics)>0, "☑ Ship Qty", "☐ Ship Qty")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="10" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("SHIP_AMT", $p_Metrics)>0, "☑ Ship $", "☐ Ship $")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="11" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("SHIP_SEATS", $p_Metrics)>0, "☑ Ship Seats", "☐ Ship Seats")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="12" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("OPEN_QTY", $p_Metrics)>0, "☑ Open Qty", "☐ Open Qty")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="13" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("OPEN_AMT", $p_Metrics)>0, "☑ Open $", "☐ Open $")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="14" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("OPEN_SEATS", $p_Metrics)>0, "☑ Open Seats", "☐ Open Seats")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="15" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("AUP", $p_Metrics)>0, "☑ Avg Unit Price", "☐ Avg Unit Price")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="16" cs="2" s="23"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(FIND("MARGIN_PCT", $p_Metrics)>0, "☑ Gross Margin %", "☐ Gross Margin %")]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="3" r="3" cs="12" s="3"><O><![CDATA[Report]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="3" r="4" s="6"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=$p_Dim1]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="4" r="4" s="6"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=$p_Dim2]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim2]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim2 == "None" || LEN($p_Dim2) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="5" r="4" s="6"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=$p_Dim3]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim3]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim3 == "None" || LEN($p_Dim3) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="6" r="4" s="8"><O><![CDATA[Ship Qty]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="7" r="4" s="8"><O><![CDATA[Ship $]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="4" s="8"><O><![CDATA[Ship Seats]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="4" s="8"><O><![CDATA[Open Qty]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="10" r="4" s="8"><O><![CDATA[Open $]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="11" r="4" s="8"><O><![CDATA[Open Seats]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="12" r="4" s="8"><O><![CDATA[AUP]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_AUP]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("AUP", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="13" r="4" s="8"><O><![CDATA[Gross Margin $]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="14" r="4" s="8"><O><![CDATA[Gross Margin %]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="3" r="5" s="17"><O><![CDATA[Total]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="4" r="5" s="17"><O><![CDATA[]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim2]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim2 == "None" || LEN($p_Dim2) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="5" r="5" s="17"><O><![CDATA[]]></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim3]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim3 == "None" || LEN($p_Dim3) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="6" r="5" s="18"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(G7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="7" r="5" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(H7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="5" s="22"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(I7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="5" s="18"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(J7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="10" r="5" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(K7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="11" r="5" s="22"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(L7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="12" r="5" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(G6=0, 0, H6/G6)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_AUP]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("AUP", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="13" r="5" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(N7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="14" r="5" s="21"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(H6=0, 0, N6/H6)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="3" r="6" s="9"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="DIM1_VALUE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/><Parameters/></O><PrivilegeControl/><Expand dir="0" leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="4" r="6" s="9"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="DIM2_VALUE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim2]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim2 == "None" || LEN($p_Dim2) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand dir="0" leftParentDefault="false" left="D7"/></C>
+      <C c="5" r="6" s="9"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="DIM3_VALUE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_Dim3]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$p_Dim3 == "None" || LEN($p_Dim3) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand dir="0" leftParentDefault="false" left="E7"/></C>
+      <C c="6" r="6" s="11"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="SHIP_QTY"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="7" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="SHIP_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="8" r="6" s="15"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="SHIP_SEATS"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_SHIP_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("SHIP_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="9" r="6" s="11"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="OPEN_QTY"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_QTY]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_QTY", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="10" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="OPEN_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_AMT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_AMT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="11" r="6" s="15"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="OPEN_SEATS"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_OPEN_SEATS]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("OPEN_SEATS", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="12" r="6" s="12"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(G7=0, 0, H7/G7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_AUP]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("AUP", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="13" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_adhoc_pivot" columnName="GROSS_MARGIN_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
+      <C c="14" r="6" s="14"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(H7=0, 0, N7/H7)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[Hide_MARGIN_PCT]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[FIND("MARGIN_PCT", $p_Metrics) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand leftParentDefault="false" left="F7"/></C>
     </CellElementList>
     <ReportAttrSet>
       <ReportSettings headerHeight="0" footerHeight="0">
         <PaperSetting orientation="1"/>
       </ReportSettings>
     </ReportAttrSet>
+    <ReportWriteAttr/>
+    <PrivilegeControl/>
   </Report>
 
   <ReportParameterAttr>
-    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0"/>
+    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0" useParamsTemplate="false"/>
     <PWTitle><![CDATA[My Reports — Pick Dimensions & Metrics]]></PWTitle>
     <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
       <Parameters/>
       <Layout class="com.fr.form.ui.container.WParameterLayout">
         <WidgetName name="para"/>
+        <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+        <Margin top="1" left="1" bottom="1" right="1"/>
+        <Border>
+          <border style="0" color="-723724" borderRadius="0" type="0" borderStyle="0"/>
+          <WidgetTitle><O><![CDATA[My Reports — Pick Dimensions & Metrics]]></O><FRFont name="Arial" style="0" size="72"/><Position pos="0"/></WidgetTitle>
+          <Alpha alpha="1.0"/>
+        </Border>
+        <Background name="ColorBackground" color="-526086"/>
+        <LCAttr vgap="0" hgap="0" compInterval="0"/>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_d1"/><WidgetValue><O><![CDATA[Pick Dim 1:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="15" y="12" width="75" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_d1"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Pick Dim 1:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="15" y="12" width="69" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboBox">
-            <WidgetName name="p_Dim1"/><Editable>false</Editable><WidgetValue><O><![CDATA[COVER_TYPE_NAME]]></O></WidgetValue>
+            <WidgetName name="p_Dim1"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
             <Dictionary class="com.fr.data.impl.CustomDictionary"><CustomDictAttr>
                 <Dict key="COVER_TYPE_NAME" value="Cover Type"/>
                 <Dict key="COMPANY_CODE" value="Company"/>
@@ -349,16 +369,26 @@ ORDER BY SUM(SHIP_AMT) DESC, SUM(OPEN_AMT) DESC]]></Query>
                 <Dict key="CUSTOMER_GROUP_SFI" value="SFI Cust Grp"/>
                 <Dict key="SALES_MANAGER_NAME" value="RSM"/>
             </CustomDictAttr></Dictionary>
+            <widgetValue><O><![CDATA[COVER_TYPE_NAME]]></O></widgetValue>
+            
           </InnerWidget>
           <BoundsAttr x="92" y="12" width="145" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_d2"/><WidgetValue><O><![CDATA[Pick Dim 2:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="248" y="12" width="75" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_d2"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Pick Dim 2:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="248" y="12" width="69" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboBox">
-            <WidgetName name="p_Dim2"/><Editable>false</Editable><WidgetValue><O><![CDATA[None]]></O></WidgetValue>
+            <WidgetName name="p_Dim2"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
             <Dictionary class="com.fr.data.impl.CustomDictionary"><CustomDictAttr>
                 <Dict key="None" value="(None)"/>
                 <Dict key="COVER_TYPE_NAME" value="Cover Type"/>
@@ -380,16 +410,26 @@ ORDER BY SUM(SHIP_AMT) DESC, SUM(OPEN_AMT) DESC]]></Query>
                 <Dict key="CUSTOMER_GROUP_SFI" value="SFI Cust Grp"/>
                 <Dict key="SALES_MANAGER_NAME" value="RSM"/>
             </CustomDictAttr></Dictionary>
+            <widgetValue><O><![CDATA[None]]></O></widgetValue>
+            
           </InnerWidget>
           <BoundsAttr x="325" y="12" width="140" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_d3"/><WidgetValue><O><![CDATA[Pick Dim 3:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="475" y="12" width="75" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_d3"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Pick Dim 3:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="475" y="12" width="69" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboBox">
-            <WidgetName name="p_Dim3"/><Editable>false</Editable><WidgetValue><O><![CDATA[None]]></O></WidgetValue>
+            <WidgetName name="p_Dim3"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
             <Dictionary class="com.fr.data.impl.CustomDictionary"><CustomDictAttr>
                 <Dict key="None" value="(None)"/>
                 <Dict key="COVER_TYPE_NAME" value="Cover Type"/>
@@ -411,16 +451,26 @@ ORDER BY SUM(SHIP_AMT) DESC, SUM(OPEN_AMT) DESC]]></Query>
                 <Dict key="CUSTOMER_GROUP_SFI" value="SFI Cust Grp"/>
                 <Dict key="SALES_MANAGER_NAME" value="RSM"/>
             </CustomDictAttr></Dictionary>
+            <widgetValue><O><![CDATA[None]]></O></widgetValue>
+            
           </InnerWidget>
           <BoundsAttr x="552" y="12" width="140" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_met"/><WidgetValue><O><![CDATA[Pick Metrics:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="702" y="12" width="85" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_met"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Pick Metrics:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="702" y="12" width="79" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboCheckBox">
-            <WidgetName name="p_Metrics"/><Editable>false</Editable><WidgetValue><O><![CDATA[SHIP_QTY,SHIP_AMT,AUP]]></O></WidgetValue>
+            <WidgetName name="p_Metrics"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
             <Dictionary class="com.fr.data.impl.CustomDictionary"><CustomDictAttr>
                 <Dict key="SHIP_QTY" value="Ship Qty"/>
                 <Dict key="SHIP_AMT" value="Ship $"/>
@@ -430,95 +480,138 @@ ORDER BY SUM(SHIP_AMT) DESC, SUM(OPEN_AMT) DESC]]></Query>
                 <Dict key="OPEN_SEATS" value="Open Seats"/>
                 <Dict key="AUP" value="Avg Unit Price"/>
                 <Dict key="MARGIN_PCT" value="Gross Margin %"/>
-            </CustomDictAttr></Dictionary><RAAttr isArray="false" delimiter=","/>
+            </CustomDictAttr></Dictionary>
+            <widgetValue><O><![CDATA[SHIP_QTY,SHIP_AMT,AUP]]></O></widgetValue>
+            <RAAttr delimiter="," isArray="false"/>
           </InnerWidget>
           <BoundsAttr x="790" y="12" width="195" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[Company:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="15" y="44" width="75" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_co"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Company:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="15" y="44" width="69" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboCheckBox">
-            <WidgetName name="p_Company"/><Editable>false</Editable>
+            <WidgetName name="p_Company"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
             <Dictionary class="com.fr.data.impl.TableDataDictionary">
               <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_DISPLAY"/>
               <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
-            </Dictionary><RAAttr isArray="false" delimiter=","/>
+            </Dictionary>
+            <widgetValue/>
+            <RAAttr delimiter="," isArray="false"/>
           </InnerWidget>
           <BoundsAttr x="92" y="44" width="155" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sd"/><WidgetValue><O><![CDATA[From:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="258" y="44" width="45" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_sd"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[From:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="258" y="44" width="39" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.DateEditor">
-            <WidgetName name="p_StartDate"/><DirectEdit>false</DirectEdit>
-            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=DATEINYEAR(TODAY(), 1)]]></Attributes></O></WidgetValue>
-            <DateAttr format="yyyy-MM-dd"/>
+            <WidgetName name="p_StartDate"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <DateAttr/>
+            <widgetValue><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=DATEINYEAR(TODAY(), 1)]]></Attributes></O></widgetValue>
           </InnerWidget>
           <BoundsAttr x="305" y="44" width="115" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ed"/><WidgetValue><O><![CDATA[To:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="430" y="44" width="28" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_ed"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[To:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="430" y="44" width="24" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.DateEditor">
-            <WidgetName name="p_EndDate"/><DirectEdit>false</DirectEdit>
-            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=TODAY()]]></Attributes></O></WidgetValue>
-            <DateAttr format="yyyy-MM-dd"/>
+            <WidgetName name="p_EndDate"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <DateAttr/>
+            <widgetValue><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=TODAY()]]></Attributes></O></widgetValue>
           </InnerWidget>
           <BoundsAttr x="460" y="44" width="115" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.parameter.FormSubmitButton"><WidgetName name="btn_search"/><Text><![CDATA[Generate / 生成报表]]></Text></InnerWidget>
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton">
+            <WidgetName name="btn_search"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <Text><![CDATA[Generate / 生成报表]]></Text>
+            <Hotkeys><![CDATA[enter]]></Hotkeys>
+          </InnerWidget>
           <BoundsAttr x="590" y="44" width="125" height="24"/>
         </Widget>
+        <Sorted sorted="false"/>
+        <Display display="true"/>
+        <DelayDisplayContent delay="true"/>
+        <UseParamsTemplate use="false"/>
+        <Position position="1"/>
+        <Design_Width design_width="1040"/>
       </Layout>
+      <DesignAttr width="1040" height="82"/>
     </ParameterUI>
   </ReportParameterAttr>
 
   <StyleList>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="72000" paddingRight="57600"><FRFont name="Arial" style="1" size="144" foreground="-1703936"/></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="96" foreground="-1"/><Background name="ColorBackground" color="-14540254"/><Border><Top style="1" color="-3407872"/><Bottom style="2" color="-1703936"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-15066598"/><Background name="ColorBackground" color="-2571"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-1703936"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="2" color="-1703936"/><Bottom style="1" color="-2500135"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="76" foreground="-10921639"/><Background name="ColorBackground" color="-1513240"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-3407872"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0;-#,##0;"-"]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-16744448"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="72" foreground="-1"/><Background name="ColorBackground" color="-2359296"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-1"/><Background name="ColorBackground" color="-10700708"/><Border><Top style="1" color="-16744448"/><Bottom style="1" color="-16744448"/><Left style="1" color="-16744448"/><Right style="1" color="-16744448"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="4" size="74" foreground="-16755252"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-12882276"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="92" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="88" foreground="-15066598"/><Background name="ColorBackground" color="-1116676"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="8" paddingRight="5"><FRFont name="Arial" style="1" size="144" foreground="-1703936"/><Background name="NullBackground"/><Border/></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="96" foreground="-1"/><Background name="ColorBackground" color="-14540254"/><Border><Top style="1" color="-3407872"/><Bottom style="2" color="-1703936"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="72" foreground="-15066598"/><Background name="ColorBackground" color="-2571"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-1703936"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="2" color="-1703936"/><Bottom style="1" color="-2500135"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="76" foreground="-10921639"/><Background name="ColorBackground" color="-1513240"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-3407872"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0;-#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-16744448"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="72" foreground="-1"/><Background name="ColorBackground" color="-2359296"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="74" foreground="-1"/><Background name="ColorBackground" color="-10700708"/><Border><Top style="1" color="-16744448"/><Bottom style="1" color="-16744448"/><Left style="1" color="-16744448"/><Right style="1" color="-16744448"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="4" size="74" foreground="-16755252"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="72" foreground="-12882276"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="92" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="88" foreground="-15066598"/><Background name="ColorBackground" color="-1116676"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
   </StyleList>
+  <DesignerVersion DesignerVersion="KAA"/>
+  <PreviewType PreviewType="0"/>
+  <TemplateIdAttMark class="com.fr.base.iofile.attr.TemplateIdAttrMark"><TemplateIdAttMark TemplateId="c0834042-a986-5d20-ade5-05d736cb2588"/></TemplateIdAttMark>
 </WorkBook>

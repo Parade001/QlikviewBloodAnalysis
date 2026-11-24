@@ -17,6 +17,7 @@
 FROM DW.DIM_CALENDAR
 WHERE CALENDAR_YEAR = TO_INT('${replace(p_Year, "'", "")}')
 ORDER BY FULL_DATE]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
 
     <TableData name="ds_sales_managers" class="com.fr.data.impl.DBTableData">
@@ -28,6 +29,7 @@ ORDER BY FULL_DATE]]></Query>
       <Query><![CDATA[SELECT SALES_MANAGER_ID, SALES_MANAGER_NAME
 FROM DW.DIM_SALES_MANAGER
 ORDER BY SALES_MANAGER_ID]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
 
     <TableData name="ds_rep_manager_map" class="com.fr.data.impl.DBTableData">
@@ -39,8 +41,32 @@ ORDER BY SALES_MANAGER_ID]]></Query>
       <Query><![CDATA[SELECT COMPANY_CODE, SALES_REP_CODE, SALES_REP_NAME, SALES_MANAGER_ID
 FROM DW.DIM_SALES_REP
 ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
   </TableDataMap>
+  <ReportWebAttr>
+    <ServerPrinter/>
+    <WebPageContent>
+      <ToolBars>
+        <ToolBarManager>
+          <Location><Embed position="1"/></Location>
+          <ToolBar>
+            <Widget class="com.fr.report.web.button.page.First"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-First')}]]></Text><IconName><![CDATA[first]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.Previous"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Previous')}]]></Text><IconName><![CDATA[previous]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.PageNavi"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr></Widget>
+            <Widget class="com.fr.report.web.button.page.Next"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Next')}]]></Text><IconName><![CDATA[next]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.Last"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Last')}]]></Text><IconName><![CDATA[last]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.NewPrint"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('Fine-Engine_Print')}]]></Text><IconName><![CDATA[print]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.Export"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('Export')}]]></Text><IconName><![CDATA[export]]></IconName><Buttons pdf="true" excelP="true" excelO="true" excelS="true" word="true" image="true" html="true"/></Widget>
+          </ToolBar>
+        </ToolBarManager>
+      </ToolBars>
+      <WebPage isPage="false" showAsImage="false" autoScale="false" tdHeavy="false"/>
+    </WebPageContent>
+  </ReportWebAttr>
+  <ElementCaseMobileAttr>
+    <ElementCaseMobileAttrProvider horizontal="1" vertical="1" zoom="true" refresh="false" isUseHTML="false" isMobileCanvasSize="false" appearRefresh="false" allowFullScreen="false"/>
+  </ElementCaseMobileAttr>
 
   <Report class="com.fr.report.worksheet.WorkSheet" name="FiscalCalendarEntry">
     <ReportPageAttr>
@@ -52,33 +78,28 @@ ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
     <ColumnPrivilegeControl/>
     <RowPrivilegeControl/>
     <RowHeight defaultValue="762000">
-      <RowHeight index="0" height="1219200"/>
-      <RowHeight index="1" height="723900"/>
-      <RowHeight index="2" height="266700"/>
-      <RowHeight index="3" height="762000"/>
-      <RowHeight index="4" height="800100"/>
-      <RowHeight index="5" height="762000"/>
-    </RowHeight>
+<![CDATA[1219200,723900,266700,762000,800100,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000]]></RowHeight>
     <ColumnWidth defaultValue="3238500">
-      <ColumnWidth index="0" width="4191000"/>
-      <ColumnWidth index="1" width="3810000"/>
-      <ColumnWidth index="2" width="4191000"/>
-      <ColumnWidth index="3" width="3810000"/>
-    </ColumnWidth>
+<![CDATA[4191000,3810000,4191000,3810000,3238500,3238500,3238500,3238500,3238500,3238500,3238500]]></ColumnWidth>
     <CellElementList>
-      <C c="0" r="0" s="1"><O><![CDATA[FUSION / SMI]]></O></C>
-      <C c="1" r="0" cs="3" s="0"><O><![CDATA[Master Data — Fiscal Calendar Maintenance]]></O></C>
-      <C c="0" r="1" cs="4" s="2"><O><![CDATA[注：默认由 Java 后端自动同步 FiscalCalendar.xls -> MANWAHCRM.FISCAL_CALENDAR；本页供管理员应急核查/维护 ODS.EXCEL_FISCAL_CALENDAR]]></O></C>
-      <C c="0" r="3" cs="4" s="3"><O><![CDATA[Fiscal Calendar (Sheet1: FiscalCalendar.xls)]]></O></C>
-      <C c="0" r="4" s="7"><O><![CDATA[Date (YYYY-MM-DD)]]></O></C>
-      <C c="1" r="4" s="8"><O><![CDATA[FiscalYear]]></O></C>
-      <C c="2" r="4" s="7"><O><![CDATA[FiscalQuarter (Q1-Q4)]]></O></C>
-      <C c="3" r="4" s="8"><O><![CDATA[FiscalPeriod (1-12)]]></O></C>
-      <C c="0" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="CALENDAR_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget><Expand dir="0"/></C>
-      <C c="1" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_YEAR"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Widget class="com.fr.form.ui.NumberEditor"><WidgetAttr/></Widget></C>
-      <C c="2" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/></Widget></C>
-      <C c="3" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Widget class="com.fr.form.ui.NumberEditor"><WidgetAttr/></Widget></C>
+      <C c="0" r="0" s="1"><O><![CDATA[FUSION / SMI]]></O><PrivilegeControl/><Expand/></C>
+      <C c="1" r="0" cs="3" s="0"><O><![CDATA[Master Data — Fiscal Calendar Maintenance]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="1" cs="4" s="2"><O><![CDATA[注：默认由 Java 后端自动同步 FiscalCalendar.xls -> MANWAHCRM.FISCAL_CALENDAR；本页供管理员应急核查/维护 ODS.EXCEL_FISCAL_CALENDAR]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="3" cs="4" s="3"><O><![CDATA[Fiscal Calendar (Sheet1: FiscalCalendar.xls)]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="4" s="7"><O><![CDATA[Date (YYYY-MM-DD)]]></O><PrivilegeControl/><Expand/></C>
+      <C c="1" r="4" s="8"><O><![CDATA[FiscalYear]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="4" s="7"><O><![CDATA[FiscalQuarter (Q1-Q4)]]></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="4" s="8"><O><![CDATA[FiscalPeriod (1-12)]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="CALENDAR_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget><Expand dir="0"/></C>
+      <C c="1" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_YEAR"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Widget class="com.fr.form.ui.NumberEditor"><WidgetAttr/></Widget><Expand/></C>
+      <C c="2" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/></Widget><Expand/></C>
+      <C c="3" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_fiscal_calendar" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Widget class="com.fr.form.ui.NumberEditor"><WidgetAttr/></Widget><Expand/></C>
     </CellElementList>
+    <ReportAttrSet>
+      <ReportSettings headerHeight="0" footerHeight="0">
+        <PaperSetting orientation="0"/>
+      </ReportSettings>
+    </ReportAttrSet>
     <ReportWriteAttr>
       <SubmitVisitor class="com.fr.report.write.BuiltInSQLSubmiter">
         <Name><![CDATA[写入财年日历配置表]]></Name>
@@ -92,11 +113,7 @@ ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
         </DMLConfig>
       </SubmitVisitor>
     </ReportWriteAttr>
-    <ReportAttrSet>
-      <ReportSettings headerHeight="0" footerHeight="0">
-        <PaperSetting orientation="0"/>
-      </ReportSettings>
-    </ReportAttrSet>
+    <PrivilegeControl/>
   </Report>
 
   <Report class="com.fr.report.worksheet.WorkSheet" name="SalesManagerEntry">
@@ -109,39 +126,34 @@ ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
     <ColumnPrivilegeControl/>
     <RowPrivilegeControl/>
     <RowHeight defaultValue="762000">
-      <RowHeight index="0" height="1219200"/>
-      <RowHeight index="1" height="723900"/>
-      <RowHeight index="2" height="266700"/>
-      <RowHeight index="3" height="762000"/>
-      <RowHeight index="4" height="800100"/>
-      <RowHeight index="5" height="762000"/>
-    </RowHeight>
+<![CDATA[1219200,723900,266700,762000,800100,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000]]></RowHeight>
     <ColumnWidth defaultValue="3238500">
-      <ColumnWidth index="0" width="3619500"/>
-      <ColumnWidth index="1" width="3810000"/>
-      <ColumnWidth index="2" width="4953000"/>
-      <ColumnWidth index="3" width="4572000"/>
-    </ColumnWidth>
+<![CDATA[3619500,3810000,4953000,4572000,3238500,3238500,3238500,3238500,3238500,3238500,3238500]]></ColumnWidth>
     <CellElementList>
-      <C c="0" r="0" s="1"><O><![CDATA[FUSION / SMI]]></O></C>
-      <C c="1" r="0" cs="3" s="0"><O><![CDATA[Master Data — Sales Managers & Reps Mapping]]></O></C>
-      <C c="0" r="1" cs="4" s="2"><O><![CDATA[注：默认由 Java 后端自动同步 SalesManagers*.xls -> MANWAHCRM.SALES_MANAGERS*；本页供管理员应急维护 ODS.EXCEL_SALES_MANAGERS_REPS]]></O></C>
-      <C c="0" r="3" cs="4" s="3"><O><![CDATA[Sales Managers & Reps (List: SalesManagers_SalesReps.xls)]]></O></C>
-      <C c="0" r="4" s="7"><O><![CDATA[CompanyCode]]></O></C>
-      <C c="1" r="4" s="7"><O><![CDATA[SalesRepCode]]></O></C>
-      <C c="2" r="4" s="6"><O><![CDATA[RepName]]></O></C>
-      <C c="3" r="4" s="6"><O><![CDATA[SalesManager_ID]]></O></C>
-      <C c="0" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget><Expand dir="0"/></C>
-      <C c="1" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_REP_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget></C>
-      <C c="2" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="3" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_MANAGER_ID"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Widget class="com.fr.form.ui.ComboBox">
+      <C c="0" r="0" s="1"><O><![CDATA[FUSION / SMI]]></O><PrivilegeControl/><Expand/></C>
+      <C c="1" r="0" cs="3" s="0"><O><![CDATA[Master Data — Sales Managers & Reps Mapping]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="1" cs="4" s="2"><O><![CDATA[注：默认由 Java 后端自动同步 SalesManagers*.xls -> MANWAHCRM.SALES_MANAGERS*；本页供管理员应急维护 ODS.EXCEL_SALES_MANAGERS_REPS]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="3" cs="4" s="3"><O><![CDATA[Sales Managers & Reps (List: SalesManagers_SalesReps.xls)]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="4" s="7"><O><![CDATA[CompanyCode]]></O><PrivilegeControl/><Expand/></C>
+      <C c="1" r="4" s="7"><O><![CDATA[SalesRepCode]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="4" s="6"><O><![CDATA[RepName]]></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="4" s="6"><O><![CDATA[SalesManager_ID]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget><Expand dir="0"/></C>
+      <C c="1" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_REP_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Widget class="com.fr.form.ui.TextEditor"><WidgetAttr/><Editable>false</Editable></Widget><Expand/></C>
+      <C c="2" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_rep_manager_map" columnName="SALES_MANAGER_ID"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Widget class="com.fr.form.ui.ComboBox">
           <WidgetAttr/><Editable>false</Editable>
           <Dictionary class="com.fr.data.impl.TableDataDictionary">
             <FormulaDictAttr kiName="SALES_MANAGER_ID" viName="SALES_MANAGER_NAME"/>
             <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_sales_managers]]></Name></TableData></TableDataDictAttr>
           </Dictionary>
-        </Widget></C>
+        </Widget><Expand/></C>
     </CellElementList>
+    <ReportAttrSet>
+      <ReportSettings headerHeight="0" footerHeight="0">
+        <PaperSetting orientation="0"/>
+      </ReportSettings>
+    </ReportAttrSet>
     <ReportWriteAttr>
       <SubmitVisitor class="com.fr.report.write.BuiltInSQLSubmiter">
         <Name><![CDATA[写入业务员归属经理映射表]]></Name>
@@ -154,75 +166,102 @@ ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
         </DMLConfig>
       </SubmitVisitor>
     </ReportWriteAttr>
-    <ReportAttrSet>
-      <ReportSettings headerHeight="0" footerHeight="0">
-        <PaperSetting orientation="0"/>
-      </ReportSettings>
-    </ReportAttrSet>
+    <PrivilegeControl/>
   </Report>
 
   <ReportParameterAttr>
-    <Attributes showWindow="true" delayPlaying="false" windowPosition="1" align="0"/>
+    <Attributes showWindow="true" delayPlaying="false" windowPosition="1" align="0" useParamsTemplate="false"/>
     <PWTitle><![CDATA[Master Data — Calendar Year]]></PWTitle>
     <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
       <Parameters/>
       <Layout class="com.fr.form.ui.container.WParameterLayout">
         <WidgetName name="para"/>
+        <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+        <Margin top="1" left="1" bottom="1" right="1"/>
+        <Border>
+          <border style="0" color="-723724" borderRadius="0" type="0" borderStyle="0"/>
+          <WidgetTitle><O><![CDATA[Master Data — Calendar Year]]></O><FRFont name="Arial" style="0" size="72"/><Position pos="0"/></WidgetTitle>
+          <Alpha alpha="1.0"/>
+        </Border>
+        <Background name="ColorBackground" color="-526086"/>
+        <LCAttr vgap="0" hgap="0" compInterval="0"/>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_yr"/><WidgetValue><O><![CDATA[Calendar Year:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="15" y="12" width="95" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_yr"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Calendar Year:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="15" y="12" width="89" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.NumberEditor"><WidgetName name="p_Year"/><WidgetValue><O t="I">2026</O></WidgetValue></InnerWidget>
+          <InnerWidget class="com.fr.form.ui.NumberEditor"><WidgetName name="p_Year"/><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><widgetValue><O t="I">2026</O></widgetValue></InnerWidget>
           <BoundsAttr x="115" y="12" width="100" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.parameter.FormSubmitButton"><WidgetName name="btn_load"/><Text><![CDATA[Load / 加载]]></Text></InnerWidget>
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton">
+            <WidgetName name="btn_load"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <Text><![CDATA[Load / 加载]]></Text>
+            <Hotkeys><![CDATA[enter]]></Hotkeys>
+          </InnerWidget>
           <BoundsAttr x="230" y="12" width="90" height="24"/>
         </Widget>
+        <Sorted sorted="false"/>
+        <Display display="true"/>
+        <DelayDisplayContent delay="false"/>
+        <UseParamsTemplate use="false"/>
+        <Position position="1"/>
+        <Design_Width design_width="1040"/>
       </Layout>
+      <DesignAttr width="1040" height="52"/>
     </ParameterUI>
   </ReportParameterAttr>
 
   <StyleList>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="72000" paddingRight="57600"><FRFont name="Arial" style="1" size="144" foreground="-1703936"/></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="96" foreground="-1"/><Background name="ColorBackground" color="-14540254"/><Border><Top style="1" color="-3407872"/><Bottom style="2" color="-1703936"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-15066598"/><Background name="ColorBackground" color="-2571"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-1703936"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="2" color="-1703936"/><Bottom style="1" color="-2500135"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="76" foreground="-10921639"/><Background name="ColorBackground" color="-1513240"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-3407872"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0;-#,##0;"-"]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-16744448"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="72" foreground="-1"/><Background name="ColorBackground" color="-2359296"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-1"/><Background name="ColorBackground" color="-10700708"/><Border><Top style="1" color="-16744448"/><Bottom style="1" color="-16744448"/><Left style="1" color="-16744448"/><Right style="1" color="-16744448"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="4" size="74" foreground="-16755252"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-12882276"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="92" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="88" foreground="-15066598"/><Background name="ColorBackground" color="-1116676"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="8" paddingRight="5"><FRFont name="Arial" style="1" size="144" foreground="-1703936"/><Background name="NullBackground"/><Border/></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="96" foreground="-1"/><Background name="ColorBackground" color="-14540254"/><Border><Top style="1" color="-3407872"/><Bottom style="2" color="-1703936"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="72" foreground="-15066598"/><Background name="ColorBackground" color="-2571"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-1703936"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="2" color="-1703936"/><Bottom style="1" color="-2500135"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="76" foreground="-10921639"/><Background name="ColorBackground" color="-1513240"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-3407872"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0;-#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-16744448"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="72" foreground="-1"/><Background name="ColorBackground" color="-2359296"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="74" foreground="-1"/><Background name="ColorBackground" color="-10700708"/><Border><Top style="1" color="-16744448"/><Bottom style="1" color="-16744448"/><Left style="1" color="-16744448"/><Right style="1" color="-16744448"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="4" size="74" foreground="-16755252"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="72" foreground="-12882276"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="92" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="88" foreground="-15066598"/><Background name="ColorBackground" color="-1116676"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
   </StyleList>
+  <DesignerVersion DesignerVersion="KAA"/>
+  <PreviewType PreviewType="0"/>
+  <TemplateIdAttMark class="com.fr.base.iofile.attr.TemplateIdAttrMark"><TemplateIdAttMark TemplateId="0ea13ed8-5d11-5e4a-a5d4-9654124729f5"/></TemplateIdAttMark>
 </WorkBook>

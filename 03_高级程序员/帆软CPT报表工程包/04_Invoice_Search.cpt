@@ -8,6 +8,7 @@
         <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
 
     <TableData name="ds_invoice_search" class="com.fr.data.impl.DBTableData">
@@ -62,6 +63,7 @@ WHERE 1 = 1
   ${if(len(p_ShipName) == 0, "", " AND UPPER(S.SHIP_NAME) LIKE UPPER('%" + replace(p_ShipName, "'", "''") + "%')")}
 ORDER BY S.SALES_REP_NAME ASC, S.CUSTOMER_NAME ASC, S.INVOICE_DATE DESC
 LIMIT 2000]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
 
     <TableData name="ds_invoice_lines" class="com.fr.data.impl.DBTableData">
@@ -120,8 +122,32 @@ WHERE 1 = 1
   )}
 ORDER BY V.INVOICE_NO ASC, V.INVOICE_LINE_NO ASC
 LIMIT 500]]></Query>
+      <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
   </TableDataMap>
+  <ReportWebAttr>
+    <ServerPrinter/>
+    <WebPageContent>
+      <ToolBars>
+        <ToolBarManager>
+          <Location><Embed position="1"/></Location>
+          <ToolBar>
+            <Widget class="com.fr.report.web.button.page.First"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-First')}]]></Text><IconName><![CDATA[first]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.Previous"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Previous')}]]></Text><IconName><![CDATA[previous]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.PageNavi"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr></Widget>
+            <Widget class="com.fr.report.web.button.page.Next"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Next')}]]></Text><IconName><![CDATA[next]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.page.Last"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('ReportServerP-Last')}]]></Text><IconName><![CDATA[last]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.NewPrint"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('Fine-Engine_Print')}]]></Text><IconName><![CDATA[print]]></IconName></Widget>
+            <Widget class="com.fr.report.web.button.Export"><WidgetAttr description=""><PrivilegeControl/></WidgetAttr><Text><![CDATA[${i18n('Export')}]]></Text><IconName><![CDATA[export]]></IconName><Buttons pdf="true" excelP="true" excelO="true" excelS="true" word="true" image="true" html="true"/></Widget>
+          </ToolBar>
+        </ToolBarManager>
+      </ToolBars>
+      <WebPage isPage="false" showAsImage="false" autoScale="false" tdHeavy="false"/>
+    </WebPageContent>
+  </ReportWebAttr>
+  <ElementCaseMobileAttr>
+    <ElementCaseMobileAttrProvider horizontal="1" vertical="1" zoom="true" refresh="false" isUseHTML="false" isMobileCanvasSize="false" appearRefresh="false" allowFullScreen="false"/>
+  </ElementCaseMobileAttr>
 
   <Report class="com.fr.report.worksheet.WorkSheet" name="Invoice_Search">
     <ReportPageAttr>
@@ -133,123 +159,141 @@ LIMIT 500]]></Query>
     <ColumnPrivilegeControl/>
     <RowPrivilegeControl/>
     <RowHeight defaultValue="762000">
-      <RowHeight index="0" height="1219200"/>
-      <RowHeight index="1" height="723900"/>
-      <RowHeight index="2" height="266700"/>
-      <RowHeight index="3" height="762000"/>
-      <RowHeight index="4" height="800100"/>
-      <RowHeight index="5" height="723900"/>
-      <RowHeight index="6" height="457200"/>
-      <RowHeight index="7" height="762000"/>
-      <RowHeight index="8" height="800100"/>
-      <RowHeight index="9" height="723900"/>
-    </RowHeight>
+<![CDATA[1219200,723900,266700,762000,800100,723900,457200,762000,800100,723900,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000]]></RowHeight>
     <ColumnWidth defaultValue="3238500">
-      <ColumnWidth index="0" width="1524000"/>
-      <ColumnWidth index="1" width="3238500"/>
-      <ColumnWidth index="2" width="4191000"/>
-      <ColumnWidth index="3" width="2667000"/>
-      <ColumnWidth index="4" width="2667000"/>
-      <ColumnWidth index="5" width="2286000"/>
-      <ColumnWidth index="6" width="2476500"/>
-      <ColumnWidth index="7" width="2286000"/>
-      <ColumnWidth index="8" width="3238500"/>
-      <ColumnWidth index="9" width="2476500"/>
-      <ColumnWidth index="10" width="3619500"/>
-      <ColumnWidth index="11" width="2667000"/>
-      <ColumnWidth index="12" width="3619500"/>
-      <ColumnWidth index="13" width="3238500"/>
-      <ColumnWidth index="14" width="3238500"/>
-    </ColumnWidth>
+<![CDATA[1524000,3238500,4191000,2667000,2667000,2286000,2476500,2286000,3238500,2476500,3619500,2667000,3619500,3238500,3238500]]></ColumnWidth>
     <CellElementList>
-      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O></C>
-      <C c="2" r="0" cs="11" s="0"><O><![CDATA[Invoice Search]]></O></C>
-      <C c="13" r="0" cs="2" s="28"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O></C>
-      <C c="2" r="1" cs="13" s="2"><O t="Formula" class="Formula"><Attributes><![CDATA[="Date: " + $p_StartDate + " ~ " + $p_EndDate + IF(LEN($p_Search)=0, "", "  |  Search: " + $p_Search) + IF(LEN($p_SelInvoiceNo)=0, "  |  Tip: Click Invoice# below to filter Invoice Lines", "  |  Selected Invoice#: " + $p_SelInvoiceNo)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="3" cs="15" s="3"><O><![CDATA[Invoice Header (Top 2,000 — Click Invoice# to filter Invoice Lines below)]]></O></C>
-      <C c="0" r="4" s="7"><O><![CDATA[Co]]></O></C>
-      <C c="1" r="4" s="6"><O><![CDATA[Sales Rep]]></O></C>
-      <C c="2" r="4" s="6"><O><![CDATA[Customer Name]]></O></C>
-      <C c="3" r="4" s="7"><O><![CDATA[Invoice#]]></O></C>
-      <C c="4" r="4" s="7"><O><![CDATA[Invoice Date]]></O></C>
-      <C c="5" r="4" s="7"><O><![CDATA[Fiscal Period]]></O></C>
-      <C c="6" r="4" s="7"><O><![CDATA[Fiscal Qtr]]></O></C>
-      <C c="7" r="4" s="7"><O><![CDATA[Fiscal Year]]></O></C>
-      <C c="8" r="4" s="6"><O><![CDATA[Cust PO]]></O></C>
-      <C c="9" r="4" s="7"><O><![CDATA[Order#]]></O></C>
-      <C c="10" r="4" s="7"><O><![CDATA[Order Date]]></O></C>
-      <C c="11" r="4" s="7"><O><![CDATA[Ord Ship Date]]></O></C>
-      <C c="12" r="4" s="6"><O><![CDATA[Ship Name]]></O></C>
-      <C c="13" r="4" s="8"><O><![CDATA[Hdr Net $]]></O></C>
-      <C c="14" r="4" s="8"><O><![CDATA[Hdr-Line Diff]]></O></C>
-      <C c="0" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand dir="0"/></C>
-      <C c="1" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="2" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="CUSTOMER_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="3" r="5" s="29"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INVOICE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><NameJavaScriptGroup>
-          <NameJavaScript name="联动筛选下方Invoice Lines">
-            <JavaScript class="com.fr.js.ReportletHyperlink">
-              <Parameters>
-                <Parameter><Attributes name="p_StartDate"/><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_StartDate]]></Attributes></O></Parameter>
-                <Parameter><Attributes name="p_EndDate"/><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_EndDate]]></Attributes></O></Parameter>
-                <Parameter><Attributes name="p_Company"/><O t="Formula" class="Formula"><Attributes><![CDATA[=$p_Company]]></Attributes></O></Parameter>
-                <Parameter><Attributes name="p_SelCompany"/><O t="Formula" class="Formula"><Attributes><![CDATA[=A6]]></Attributes></O></Parameter>
-                <Parameter><Attributes name="p_SelInvoiceNo"/><O t="Formula" class="Formula"><Attributes><![CDATA[=D6]]></Attributes></O></Parameter>
-                <Parameter><Attributes name="p_SelOrderNo"/><O t="Formula" class="Formula"><Attributes><![CDATA[=J6]]></Attributes></O></Parameter>
-              </Parameters>
-              <TargetFrame><![CDATA[_self]]></TargetFrame>
-              <ReportletName><![CDATA[/SM_FFI/04_Invoice_Search.cpt]]></ReportletName>
-            </JavaScript>
-          </NameJavaScript>
-        </NameJavaScriptGroup></C>
-      <C c="4" r="5" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INVOICE_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="5" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="6" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="7" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="FISCAL_YEAR"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="8" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="CUSTOMER_PO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="9" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="ORDER_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="10" r="5" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="ORDER_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="11" r="5" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="REQUEST_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="12" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="SHIP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="13" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INV_HDR_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="14" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="HDR_VS_DETAIL_DIFF_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="0" r="7" cs="15" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[="Invoice Lines" + IF(LEN($p_SelInvoiceNo)=0, " (Top 500 Matching Lines)", " — Invoice# " + $p_SelInvoiceNo + " (Order# " + $p_SelOrderNo + ")")]]></Attributes></O></C>
-      <C c="0" r="8" s="7"><O><![CDATA[Co]]></O></C>
-      <C c="1" r="8" s="6"><O><![CDATA[SalesRep_Name]]></O></C>
-      <C c="2" r="8" s="6"><O><![CDATA[Customer Name]]></O></C>
-      <C c="3" r="8" s="7"><O><![CDATA[Invoice#]]></O></C>
-      <C c="4" r="8" s="7"><O><![CDATA[Invoice Line]]></O></C>
-      <C c="5" r="8" s="7"><O><![CDATA[Inv Date]]></O></C>
-      <C c="6" r="8" s="6"><O><![CDATA[CustomerPO]]></O></C>
-      <C c="7" r="8" s="7"><O><![CDATA[Order#]]></O></C>
-      <C c="8" r="8" s="7"><O><![CDATA[Ord Date]]></O></C>
-      <C c="9" r="8" s="6"><O><![CDATA[Style]]></O></C>
-      <C c="10" r="8" s="6"><O><![CDATA[ConfigList]]></O></C>
-      <C c="11" r="8" s="8"><O><![CDATA[Unit Price]]></O></C>
-      <C c="12" r="8" s="8"><O><![CDATA[Qty Shipped]]></O></C>
-      <C c="13" r="8" s="8"><O><![CDATA[Net Sale Amt]]></O></C>
-      <C c="14" r="8" s="6"><O><![CDATA[Line Type]]></O></C>
-      <C c="0" r="9" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand dir="0"/></C>
-      <C c="1" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="2" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CUSTOMER_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="3" r="9" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="4" r="9" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_LINE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="5" r="9" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="6" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CUSTOMER_PO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="7" r="9" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="ORDER_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="8" r="9" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="ORDER_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="9" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="10" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CONFIG_LIST"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="11" r="9" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="UNIT_PRICE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="12" r="9" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="QTY_SHIPPED"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="13" r="9" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="14" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="LINE_BUSINESS_TYPE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
+      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="0" cs="11" s="0"><O><![CDATA[Invoice Search]]></O><PrivilegeControl/><Expand/></C>
+      <C c="13" r="0" cs="2" s="28"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="1" cs="13" s="2"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Date: " + $p_StartDate + " ~ " + $p_EndDate + IF(LEN($p_Search)=0, "", "  |  Search: " + $p_Search) + IF(LEN($p_SelInvoiceNo)=0, "  |  Tip: Click Invoice# below to filter Invoice Lines", "  |  Selected Invoice#: " + $p_SelInvoiceNo)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="3" cs="15" s="3"><O><![CDATA[Invoice Header (Top 2,000 — Click Invoice# to filter Invoice Lines below)]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="4" s="7"><O><![CDATA[Co]]></O><PrivilegeControl/><Expand/></C>
+      <C c="1" r="4" s="6"><O><![CDATA[Sales Rep]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="4" s="6"><O><![CDATA[Customer Name]]></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="4" s="7"><O><![CDATA[Invoice#]]></O><PrivilegeControl/><Expand/></C>
+      <C c="4" r="4" s="7"><O><![CDATA[Invoice Date]]></O><PrivilegeControl/><Expand/></C>
+      <C c="5" r="4" s="7"><O><![CDATA[Fiscal Period]]></O><PrivilegeControl/><Expand/></C>
+      <C c="6" r="4" s="7"><O><![CDATA[Fiscal Qtr]]></O><PrivilegeControl/><Expand/></C>
+      <C c="7" r="4" s="7"><O><![CDATA[Fiscal Year]]></O><PrivilegeControl/><Expand/></C>
+      <C c="8" r="4" s="6"><O><![CDATA[Cust PO]]></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="4" s="7"><O><![CDATA[Order#]]></O><PrivilegeControl/><Expand/></C>
+      <C c="10" r="4" s="7"><O><![CDATA[Order Date]]></O><PrivilegeControl/><Expand/></C>
+      <C c="11" r="4" s="7"><O><![CDATA[Ord Ship Date]]></O><PrivilegeControl/><Expand/></C>
+      <C c="12" r="4" s="6"><O><![CDATA[Ship Name]]></O><PrivilegeControl/><Expand/></C>
+      <C c="13" r="4" s="8"><O><![CDATA[Hdr Net $]]></O><PrivilegeControl/><Expand/></C>
+      <C c="14" r="4" s="8"><O><![CDATA[Hdr-Line Diff]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand dir="0"/></C>
+      <C c="1" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="CUSTOMER_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="5" s="29"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INVOICE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><NameJavaScriptGroup>
+<NameJavaScript name="联动筛选下方Invoice Lines">
+<JavaScript class="com.fr.js.ReportletHyperlink">
+<JavaScript class="com.fr.js.ReportletHyperlink">
+<Parameters>
+<Parameter>
+<Attributes name="p_StartDate"/>
+<O t="XMLable" class="com.fr.base.Formula">
+<Attributes>
+<![CDATA[=$p_StartDate]]></Attributes>
+</O>
+</Parameter>
+<Parameter>
+<Attributes name="p_EndDate"/>
+<O t="XMLable" class="com.fr.base.Formula">
+<Attributes>
+<![CDATA[=$p_EndDate]]></Attributes>
+</O>
+</Parameter>
+<Parameter>
+<Attributes name="p_Company"/>
+<O t="XMLable" class="com.fr.base.Formula">
+<Attributes>
+<![CDATA[=$p_Company]]></Attributes>
+</O>
+</Parameter>
+<Parameter>
+<Attributes name="p_SelCompany"/>
+<O t="XMLable" class="com.fr.base.Formula">
+<Attributes>
+<![CDATA[=A6]]></Attributes>
+</O>
+</Parameter>
+<Parameter>
+<Attributes name="p_SelInvoiceNo"/>
+<O t="XMLable" class="com.fr.base.Formula">
+<Attributes>
+<![CDATA[=D6]]></Attributes>
+</O>
+</Parameter>
+<Parameter>
+<Attributes name="p_SelOrderNo"/>
+<O t="XMLable" class="com.fr.base.Formula">
+<Attributes>
+<![CDATA[=J6]]></Attributes>
+</O>
+</Parameter>
+</Parameters>
+<TargetFrame>
+<![CDATA[_self]]></TargetFrame>
+<Features width="600" height="400"/>
+<ReportletName showPI="true">
+<![CDATA[/SM_FFI/04_Invoice_Search.cpt]]></ReportletName>
+</JavaScript>
+</JavaScript>
+</NameJavaScript>
+</NameJavaScriptGroup><Expand/></C>
+      <C c="4" r="5" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INVOICE_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="5" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="6" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="7" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="FISCAL_YEAR"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="8" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="CUSTOMER_PO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="5" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="ORDER_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="10" r="5" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="ORDER_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="11" r="5" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="REQUEST_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="12" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="SHIP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="13" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="INV_HDR_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="14" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_search" columnName="HDR_VS_DETAIL_DIFF_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="7" cs="15" s="3"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Invoice Lines" + IF(LEN($p_SelInvoiceNo)=0, " (Top 500 Matching Lines)", " — Invoice# " + $p_SelInvoiceNo + " (Order# " + $p_SelOrderNo + ")")]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="8" s="7"><O><![CDATA[Co]]></O><PrivilegeControl/><Expand/></C>
+      <C c="1" r="8" s="6"><O><![CDATA[SalesRep_Name]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="8" s="6"><O><![CDATA[Customer Name]]></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="8" s="7"><O><![CDATA[Invoice#]]></O><PrivilegeControl/><Expand/></C>
+      <C c="4" r="8" s="7"><O><![CDATA[Invoice Line]]></O><PrivilegeControl/><Expand/></C>
+      <C c="5" r="8" s="7"><O><![CDATA[Inv Date]]></O><PrivilegeControl/><Expand/></C>
+      <C c="6" r="8" s="6"><O><![CDATA[CustomerPO]]></O><PrivilegeControl/><Expand/></C>
+      <C c="7" r="8" s="7"><O><![CDATA[Order#]]></O><PrivilegeControl/><Expand/></C>
+      <C c="8" r="8" s="7"><O><![CDATA[Ord Date]]></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="8" s="6"><O><![CDATA[Style]]></O><PrivilegeControl/><Expand/></C>
+      <C c="10" r="8" s="6"><O><![CDATA[ConfigList]]></O><PrivilegeControl/><Expand/></C>
+      <C c="11" r="8" s="8"><O><![CDATA[Unit Price]]></O><PrivilegeControl/><Expand/></C>
+      <C c="12" r="8" s="8"><O><![CDATA[Qty Shipped]]></O><PrivilegeControl/><Expand/></C>
+      <C c="13" r="8" s="8"><O><![CDATA[Net Sale Amt]]></O><PrivilegeControl/><Expand/></C>
+      <C c="14" r="8" s="6"><O><![CDATA[Line Type]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="9" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand dir="0"/></C>
+      <C c="1" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CUSTOMER_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="9" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="4" r="9" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_LINE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="5" r="9" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="6" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CUSTOMER_PO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="7" r="9" s="10"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="ORDER_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="8" r="9" s="38"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="ORDER_DATE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="10" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CONFIG_LIST"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="11" r="9" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="UNIT_PRICE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="12" r="9" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="QTY_SHIPPED"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="13" r="9" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="14" r="9" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="LINE_BUSINESS_TYPE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
     </CellElementList>
     <ReportAttrSet>
       <ReportSettings headerHeight="0" footerHeight="0">
         <PaperSetting orientation="1"/>
       </ReportSettings>
     </ReportAttrSet>
+    <ReportWriteAttr/>
+    <PrivilegeControl/>
   </Report>
 
   <Report class="com.fr.report.worksheet.WorkSheet" name="Invoice_Line_Drill">
@@ -262,202 +306,301 @@ LIMIT 500]]></Query>
     <ColumnPrivilegeControl/>
     <RowPrivilegeControl/>
     <RowHeight defaultValue="762000">
-      <RowHeight index="0" height="1219200"/>
-      <RowHeight index="1" height="723900"/>
-      <RowHeight index="2" height="266700"/>
-      <RowHeight index="3" height="762000"/>
-      <RowHeight index="4" height="800100"/>
-      <RowHeight index="5" height="723900"/>
-      <RowHeight index="6" height="800100"/>
-    </RowHeight>
+<![CDATA[1219200,723900,266700,762000,800100,723900,800100,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000,762000]]></RowHeight>
     <ColumnWidth defaultValue="3238500">
-      <ColumnWidth index="0" width="1905000"/>
-      <ColumnWidth index="1" width="2857500"/>
-      <ColumnWidth index="2" width="2667000"/>
-      <ColumnWidth index="3" width="3429000"/>
-      <ColumnWidth index="4" width="4953000"/>
-      <ColumnWidth index="5" width="2857500"/>
-      <ColumnWidth index="6" width="2476500"/>
-      <ColumnWidth index="7" width="3238500"/>
-      <ColumnWidth index="8" width="2857500"/>
-      <ColumnWidth index="9" width="3238500"/>
-      <ColumnWidth index="10" width="3429000"/>
-    </ColumnWidth>
+<![CDATA[1905000,2857500,2667000,3429000,4953000,2857500,2476500,3238500,2857500,3238500,3429000]]></ColumnWidth>
     <CellElementList>
-      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O></C>
-      <C c="2" r="0" cs="7" s="0"><O><![CDATA[Invoice Lines — Full SKU Detail]]></O></C>
-      <C c="9" r="0" cs="2" s="28"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O></C>
-      <C c="2" r="1" cs="9" s="2"><O t="Formula" class="Formula"><Attributes><![CDATA[="Date: " + $p_StartDate + " ~ " + $p_EndDate + IF(LEN($p_Search)=0, "", "  |  Search: " + $p_Search) + IF(LEN($p_SelInvoiceNo)=0, "  |  Tip: Click Invoice# below to filter Invoice Lines", "  |  Selected Invoice#: " + $p_SelInvoiceNo)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="0" r="3" cs="11" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[="Invoice Detail: " + $p_SelCompany + " / " + $p_SelInvoiceNo + " (Order#: " + $p_SelOrderNo + ")"]]></Attributes></O></C>
-      <C c="0" r="4" s="7"><O><![CDATA[Line#]]></O></C>
-      <C c="1" r="4" s="6"><O><![CDATA[Style]]></O></C>
-      <C c="2" r="4" s="6"><O><![CDATA[Group]]></O></C>
-      <C c="3" r="4" s="6"><O><![CDATA[Product Type]]></O></C>
-      <C c="4" r="4" s="6"><O><![CDATA[ConfigList]]></O></C>
-      <C c="5" r="4" s="8"><O><![CDATA[Unit Price]]></O></C>
-      <C c="6" r="4" s="8"><O><![CDATA[Qty Shipped]]></O></C>
-      <C c="7" r="4" s="8"><O><![CDATA[Gross Sales]]></O></C>
-      <C c="8" r="4" s="8"><O><![CDATA[Order Disc]]></O></C>
-      <C c="9" r="4" s="8"><O><![CDATA[Net Sale Amt]]></O></C>
-      <C c="10" r="4" s="6"><O><![CDATA[Line Type]]></O></C>
-      <C c="0" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_LINE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand dir="0"/></C>
-      <C c="1" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="2" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE_GROUP"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="3" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="PRODUCT_TYPE_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="4" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CONFIG_LIST"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="5" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="UNIT_PRICE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="6" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="QTY_SHIPPED"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="7" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="GROSS_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="8" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="ORDER_DISCOUNT_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="9" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="10" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="LINE_BUSINESS_TYPE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O></C>
-      <C c="0" r="6" cs="6" s="17"><O><![CDATA[Invoice Lines Total]]></O></C>
-      <C c="6" r="6" s="18"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(G6)]]></Attributes></O></C>
-      <C c="7" r="6" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(H6)]]></Attributes></O></C>
-      <C c="8" r="6" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(I6)]]></Attributes></O></C>
-      <C c="9" r="6" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(J6)]]></Attributes></O></C>
-      <C c="10" r="6" s="17"><O><![CDATA[]]></O></C>
+      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="0" cs="7" s="0"><O><![CDATA[Invoice Lines — Full SKU Detail]]></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="0" cs="2" s="28"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="1" cs="9" s="2"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Date: " + $p_StartDate + " ~ " + $p_EndDate + IF(LEN($p_Search)=0, "", "  |  Search: " + $p_Search) + IF(LEN($p_SelInvoiceNo)=0, "  |  Tip: Click Invoice# below to filter Invoice Lines", "  |  Selected Invoice#: " + $p_SelInvoiceNo)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="3" cs="11" s="3"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Invoice Detail: " + $p_SelCompany + " / " + $p_SelInvoiceNo + " (Order#: " + $p_SelOrderNo + ")"]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="4" s="7"><O><![CDATA[Line#]]></O><PrivilegeControl/><Expand/></C>
+      <C c="1" r="4" s="6"><O><![CDATA[Style]]></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="4" s="6"><O><![CDATA[Group]]></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="4" s="6"><O><![CDATA[Product Type]]></O><PrivilegeControl/><Expand/></C>
+      <C c="4" r="4" s="6"><O><![CDATA[ConfigList]]></O><PrivilegeControl/><Expand/></C>
+      <C c="5" r="4" s="8"><O><![CDATA[Unit Price]]></O><PrivilegeControl/><Expand/></C>
+      <C c="6" r="4" s="8"><O><![CDATA[Qty Shipped]]></O><PrivilegeControl/><Expand/></C>
+      <C c="7" r="4" s="8"><O><![CDATA[Gross Sales]]></O><PrivilegeControl/><Expand/></C>
+      <C c="8" r="4" s="8"><O><![CDATA[Order Disc]]></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="4" s="8"><O><![CDATA[Net Sale Amt]]></O><PrivilegeControl/><Expand/></C>
+      <C c="10" r="4" s="6"><O><![CDATA[Line Type]]></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="INVOICE_LINE_NO"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand dir="0"/></C>
+      <C c="1" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="2" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="STYLE_GROUP"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="3" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="PRODUCT_TYPE_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="4" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="CONFIG_LIST"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="5" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="UNIT_PRICE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="6" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="QTY_SHIPPED"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="7" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="GROSS_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="8" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="ORDER_DISCOUNT_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="10" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_invoice_lines" columnName="LINE_BUSINESS_TYPE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="6" cs="6" s="17"><O><![CDATA[Invoice Lines Total]]></O><PrivilegeControl/><Expand/></C>
+      <C c="6" r="6" s="18"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(G6)]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="7" r="6" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(H6)]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="8" r="6" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(I6)]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="9" r="6" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(J6)]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="10" r="6" s="17"><O><![CDATA[]]></O><PrivilegeControl/><Expand/></C>
     </CellElementList>
     <ReportAttrSet>
       <ReportSettings headerHeight="0" footerHeight="0">
         <PaperSetting orientation="1"/>
       </ReportSettings>
     </ReportAttrSet>
+    <ReportWriteAttr/>
+    <PrivilegeControl/>
   </Report>
 
   <ReportParameterAttr>
-    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0"/>
+    <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0" useParamsTemplate="false"/>
     <PWTitle><![CDATA[Invoice Search — Query Conditions]]></PWTitle>
     <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
       <Parameters/>
       <Layout class="com.fr.form.ui.container.WParameterLayout">
         <WidgetName name="para"/>
+        <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+        <Margin top="1" left="1" bottom="1" right="1"/>
+        <Border>
+          <border style="0" color="-723724" borderRadius="0" type="0" borderStyle="0"/>
+          <WidgetTitle><O><![CDATA[Invoice Search — Query Conditions]]></O><FRFont name="Arial" style="0" size="72"/><Position pos="0"/></WidgetTitle>
+          <Alpha alpha="1.0"/>
+        </Border>
+        <Background name="ColorBackground" color="-526086"/>
+        <LCAttr vgap="0" hgap="0" compInterval="0"/>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_srch"/><WidgetValue><O><![CDATA[Search Invoice Info:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="15" y="12" width="120" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_srch"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Search Invoice Info:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="15" y="12" width="114" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_Search"/></InnerWidget>
+          <InnerWidget class="com.fr.form.ui.TextEditor">
+            <WidgetName name="p_Search"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <TextAttr/>
+            <Reg class="com.fr.form.ui.reg.NoneReg"/>
+            <widgetValue/>
+          </InnerWidget>
           <BoundsAttr x="138" y="12" width="200" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_inv"/><WidgetValue><O><![CDATA[Invoice#:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="350" y="12" width="62" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_inv"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Invoice#:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="350" y="12" width="56" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_InvoiceNo"/></InnerWidget>
+          <InnerWidget class="com.fr.form.ui.TextEditor">
+            <WidgetName name="p_InvoiceNo"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <TextAttr/>
+            <Reg class="com.fr.form.ui.reg.NoneReg"/>
+            <widgetValue/>
+          </InnerWidget>
           <BoundsAttr x="415" y="12" width="115" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ord"/><WidgetValue><O><![CDATA[Order#:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="540" y="12" width="55" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_ord"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Order#:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="540" y="12" width="49" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_OrderNo"/></InnerWidget>
+          <InnerWidget class="com.fr.form.ui.TextEditor">
+            <WidgetName name="p_OrderNo"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <TextAttr/>
+            <Reg class="com.fr.form.ui.reg.NoneReg"/>
+            <widgetValue/>
+          </InnerWidget>
           <BoundsAttr x="598" y="12" width="115" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_po"/><WidgetValue><O><![CDATA[Cust PO:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="722" y="12" width="60" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_po"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Cust PO:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="722" y="12" width="54" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_CustomerPO"/></InnerWidget>
+          <InnerWidget class="com.fr.form.ui.TextEditor">
+            <WidgetName name="p_CustomerPO"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <TextAttr/>
+            <Reg class="com.fr.form.ui.reg.NoneReg"/>
+            <widgetValue/>
+          </InnerWidget>
           <BoundsAttr x="785" y="12" width="125" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ship"/><WidgetValue><O><![CDATA[Ship Name:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="15" y="44" width="75" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_ship"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Ship Name:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="15" y="44" width="69" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.TextEditor"><WidgetName name="p_ShipName"/></InnerWidget>
+          <InnerWidget class="com.fr.form.ui.TextEditor">
+            <WidgetName name="p_ShipName"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <TextAttr/>
+            <Reg class="com.fr.form.ui.reg.NoneReg"/>
+            <widgetValue/>
+          </InnerWidget>
           <BoundsAttr x="92" y="44" width="155" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sd"/><WidgetValue><O><![CDATA[From:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="258" y="44" width="42" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_sd"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[From:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="258" y="44" width="36" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.DateEditor">
-            <WidgetName name="p_StartDate"/><DirectEdit>false</DirectEdit>
-            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=DATEINYEAR(TODAY(), 1)]]></Attributes></O></WidgetValue>
-            <DateAttr format="yyyy-MM-dd"/>
+            <WidgetName name="p_StartDate"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <DateAttr/>
+            <widgetValue><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=DATEINYEAR(TODAY(), 1)]]></Attributes></O></widgetValue>
           </InnerWidget>
           <BoundsAttr x="302" y="44" width="115" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ed"/><WidgetValue><O><![CDATA[To:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="428" y="44" width="26" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_ed"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[To:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="428" y="44" width="24" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.DateEditor">
-            <WidgetName name="p_EndDate"/><DirectEdit>false</DirectEdit>
-            <WidgetValue><O t="Formula" class="Formula"><Attributes><![CDATA[=TODAY()]]></Attributes></O></WidgetValue>
-            <DateAttr format="yyyy-MM-dd"/>
+            <WidgetName name="p_EndDate"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <DateAttr/>
+            <widgetValue><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=TODAY()]]></Attributes></O></widgetValue>
           </InnerWidget>
           <BoundsAttr x="456" y="44" width="115" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[Company:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="582" y="44" width="65" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label">
+            <WidgetName name="lbl_co"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <widgetValue><O><![CDATA[Company:]]></O></widgetValue>
+            <LabelAttr verticalcenter="true" textalign="4" autoline="true"/>
+            <FRFont name="Arial" style="0" size="72"/>
+            <border style="0" color="-723724"/>
+          </InnerWidget>
+          <BoundsAttr x="582" y="44" width="59" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboCheckBox">
-            <WidgetName name="p_Company"/><Editable>false</Editable>
+            <WidgetName name="p_Company"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
             <Dictionary class="com.fr.data.impl.TableDataDictionary">
               <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_DISPLAY"/>
               <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
-            </Dictionary><RAAttr isArray="false" delimiter=","/>
+            </Dictionary>
+            <widgetValue/>
+            <RAAttr delimiter="," isArray="false"/>
           </InnerWidget>
           <BoundsAttr x="650" y="44" width="155" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.parameter.FormSubmitButton"><WidgetName name="btn_search"/><Text><![CDATA[Search / 检索]]></Text></InnerWidget>
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton">
+            <WidgetName name="btn_search"/>
+            <WidgetAttr description=""><PrivilegeControl/></WidgetAttr>
+            <Text><![CDATA[Search / 检索]]></Text>
+            <Hotkeys><![CDATA[enter]]></Hotkeys>
+          </InnerWidget>
           <BoundsAttr x="818" y="44" width="95" height="24"/>
         </Widget>
+        <Sorted sorted="false"/>
+        <Display display="true"/>
+        <DelayDisplayContent delay="true"/>
+        <UseParamsTemplate use="false"/>
+        <Position position="1"/>
+        <Design_Width design_width="1040"/>
       </Layout>
+      <DesignAttr width="1040" height="82"/>
     </ParameterUI>
   </ReportParameterAttr>
 
   <StyleList>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="72000" paddingRight="57600"><FRFont name="Arial" style="1" size="144" foreground="-1703936"/></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="96" foreground="-1"/><Background name="ColorBackground" color="-14540254"/><Border><Top style="1" color="-3407872"/><Bottom style="2" color="-1703936"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-15066598"/><Background name="ColorBackground" color="-2571"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-1703936"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="2" color="-1703936"/><Bottom style="1" color="-2500135"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="76" foreground="-10921639"/><Background name="ColorBackground" color="-1513240"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-3407872"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0;-#,##0;"-"]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-16744448"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="72" foreground="-1"/><Background name="ColorBackground" color="-2359296"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-1"/><Background name="ColorBackground" color="-10700708"/><Border><Top style="1" color="-16744448"/><Bottom style="1" color="-16744448"/><Left style="1" color="-16744448"/><Right style="1" color="-16744448"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="4" size="74" foreground="-16755252"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-12882276"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="92" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
-    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="88" foreground="-15066598"/><Background name="ColorBackground" color="-1116676"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
-    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="8" paddingRight="5"><FRFont name="Arial" style="1" size="144" foreground="-1703936"/><Background name="NullBackground"/><Border/></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="96" foreground="-1"/><Background name="ColorBackground" color="-14540254"/><Border><Top style="1" color="-3407872"/><Bottom style="2" color="-1703936"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="72" foreground="-15066598"/><Background name="ColorBackground" color="-2571"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-1703936"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="2" color="-1703936"/><Bottom style="1" color="-2500135"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="76" foreground="-10921639"/><Background name="ColorBackground" color="-1513240"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-3407872"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0;-#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-16744448"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="72" foreground="-1"/><Background name="ColorBackground" color="-2359296"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="74" foreground="-1"/><Background name="ColorBackground" color="-10700708"/><Border><Top style="1" color="-16744448"/><Bottom style="1" color="-16744448"/><Left style="1" color="-16744448"/><Right style="1" color="-16744448"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="4" size="74" foreground="-16755252"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="72" foreground="-12882276"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="92" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><Format class="com.fr.base.CoreDecimalFormat" roundingMode="6"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="1" size="88" foreground="-15066598"/><Background name="ColorBackground" color="-1116676"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="5" paddingRight="5"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
   </StyleList>
+  <DesignerVersion DesignerVersion="KAA"/>
+  <PreviewType PreviewType="0"/>
+  <TemplateIdAttMark class="com.fr.base.iofile.attr.TemplateIdAttrMark"><TemplateIdAttMark TemplateId="bafb1802-c717-5438-a89b-6ee02cb0b916"/></TemplateIdAttMark>
 </WorkBook>
