@@ -1,12 +1,13 @@
 -- ============================================================================
 -- Script:  01_ODS_AdapterViews_And_ConfigTables.sql
--- Purpose: 创建 3 张手工/帆软填报配置表 (ODS.EXCEL_*) 与 14 张零拷贝贴源适配视图 (ODS.V_SRC_*)
--- Exact:   100% 严格对齐 Java 后端 14张表结构.sql 中 "MANWAHCRM".* 的真实物理列名！
+-- Purpose: 创建 3 张保留兼容配置表 (ODS.EXCEL_*) 与 17 张零拷贝贴源适配视图 (ODS.V_SRC_*)
+-- Exact:   100% 严格对齐 Java 后端 "MANWAHCRM".* 的真实物理列名（14 张 ERP 表 + 3 张手工 Excel 同步表）！
 --          重点修正映射：
 --            - MANWAHCRM.CUSTOMERS."SM" -> CUSTOMER_GROUP (保留 "SACUSTOMERCODE")
 --            - MANWAHCRM.INVOICEHEADER."INVOICEORDERNO"/"INVOICEORDERDATE"/"INVOICEREQUESTDATE"/"INVOICECUSTOMERPO"/"LOAD_LD_01_"/"FRT_"/"FISCALYEAR"/"FISCALQTR"/"FISCALPERIOD"/"ORDERCODE"
 --            - MANWAHCRM.INVOICEDETAIL."DOCUMENT"/"DOCUMENTLINENO"/"INVOICELINEORDERNO"/"INVOICELINEORDERLINE"/"SERIALNUMBER"
---            - 全部 14 张表保留 "LOAD_TIME" 供下游按最新批次幂等去重；4 张发票表保留 "YEAR" 供按年分区过滤
+--            - 全部 17 张表保留 "LOAD_TIME" 供下游按最新批次幂等去重；4 张发票表保留 "YEAR" 供按年分区过滤
+--            - 新增 3 张手工 Excel 适配视图：ODS.V_SRC_FISCAL_CALENDAR / ODS.V_SRC_SALES_MANAGERS / ODS.V_SRC_SALES_MANAGERS_REPS（内置重复键去重）
 -- Usage:   按顺序第 2 步执行（紧随 00_Preflight_And_Schemas.sql 之后）
 -- ============================================================================
 
@@ -367,7 +368,7 @@ SELECT
     "LOAD_TIME"    AS LOAD_TIME
 FROM "MANWAHCRM"."SALESREPS";
 
--- 14/14) MANWAHCRM.STYLES -> SMI 款式主数据（含 BOLCODE 与体积）
+-- 14/17) MANWAHCRM.STYLES -> SMI 款式主数据（含 BOLCODE 与体积）
 CREATE OR REPLACE VIEW "ODS"."V_SRC_SMI_STYLE" AS
 SELECT
     "STYLE"         AS STYLE,
@@ -379,8 +380,59 @@ SELECT
     "LOAD_TIME"     AS LOAD_TIME
 FROM "MANWAHCRM"."STYLES";
 
+-- 15/17) MANWAHCRM.FISCAL_CALENDAR -> 财年日历适配视图（自动截取最新 LOAD_TIME 批次）
+CREATE OR REPLACE VIEW "ODS"."V_SRC_FISCAL_CALENDAR" AS
+SELECT
+    "DATE"          AS CALENDAR_DATE,
+    "FISCALYEAR"    AS FISCAL_YEAR,
+    "FISCALQUARTER" AS FISCAL_QUARTER,
+    "FISCALPERIOD"  AS FISCAL_PERIOD,
+    "LOAD_TIME"     AS LOAD_TIME
+FROM "MANWAHCRM"."FISCAL_CALENDAR"
+WHERE "LOAD_TIME" = (SELECT MAX("LOAD_TIME") FROM "MANWAHCRM"."FISCAL_CALENDAR");
+
+-- 16/17) MANWAHCRM.SALES_MANAGERS -> 销售经理适配视图（自动截取最新 LOAD_TIME 批次）
+CREATE OR REPLACE VIEW "ODS"."V_SRC_SALES_MANAGERS" AS
+SELECT
+    "COMPANYCODE"       AS COMPANY_CODE,
+    "SALESMANAGER_ID"   AS SALES_MANAGER_ID,
+    "SALESMANAGER_NAME" AS SALES_MANAGER_NAME,
+    "LOAD_TIME"         AS LOAD_TIME
+FROM "MANWAHCRM"."SALES_MANAGERS"
+WHERE "LOAD_TIME" = (SELECT MAX("LOAD_TIME") FROM "MANWAHCRM"."SALES_MANAGERS");
+
+-- 17/17) MANWAHCRM.SALES_MANAGERS_REPS -> 经理-业务员映射适配视图
+--        自动截取最新 LOAD_TIME 批次，并按 (COMPANY_CODE, SALES_REP_CODE) 确定性去重，
+--        彻底防止原 Excel 中 FFI-510 / SMI-238 重复行导致 DW.DIM_SALES_REP MERGE 报错
+CREATE OR REPLACE VIEW "ODS"."V_SRC_SALES_MANAGERS_REPS" AS
+SELECT
+    COMPANY_CODE,
+    SALES_REP_CODE,
+    SALES_MANAGER_ID,
+    REP_NAME,
+    MGR_NAME,
+    LOAD_TIME
+FROM (
+    SELECT
+        UPPER(TRIM("COMPANYCODE")) AS COMPANY_CODE,
+        TRIM("SALESREPCODE")       AS SALES_REP_CODE,
+        TRIM("SALESMANAGER_ID")    AS SALES_MANAGER_ID,
+        TRIM("REPNAME")            AS REP_NAME,
+        TRIM("MGRNAME")            AS MGR_NAME,
+        "LOAD_TIME"                AS LOAD_TIME,
+        ROW_NUMBER() OVER (
+            PARTITION BY UPPER(TRIM("COMPANYCODE")), TRIM("SALESREPCODE")
+            ORDER BY "LOAD_TIME" DESC, TRIM("SALESMANAGER_ID") ASC, TRIM("REPNAME") DESC
+        ) AS RN
+    FROM "MANWAHCRM"."SALES_MANAGERS_REPS"
+    WHERE "LOAD_TIME" = (SELECT MAX("LOAD_TIME") FROM "MANWAHCRM"."SALES_MANAGERS_REPS")
+      AND NULLIF(TRIM("COMPANYCODE"), '') IS NOT NULL
+      AND NULLIF(TRIM("SALESREPCODE"), '') IS NOT NULL
+)
+WHERE RN = 1;
+
 -- ----------------------------------------------------------------------------
--- STEP 1.3 快速验证 14 张 ODS.V_SRC_* 视图全部处于 VALID 状态
+-- STEP 1.3 快速验证 17 张 ODS.V_SRC_* 视图全部处于 VALID 状态
 -- ----------------------------------------------------------------------------
 SELECT VIEW_NAME, IS_VALID
 FROM SYS.VIEWS

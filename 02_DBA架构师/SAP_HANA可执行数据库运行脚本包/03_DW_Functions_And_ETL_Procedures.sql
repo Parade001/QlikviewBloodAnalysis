@@ -4,11 +4,12 @@
 -- Target:  SAP HANA 2.0 SPS05+ / SAP HANA Cloud
 -- Usage:   按顺序第 4 步执行（紧随 02_DW_SEC_PhysicalTables.sql 之后）
 -- Highlights:
---   1) 全部 14 张 MANWAHCRM 源表均无主键且含 LOAD_TIME，各存储过程均内置 ROW_NUMBER() 按 LOAD_TIME DESC 去重，
+--   1) 全部 17 张 MANWAHCRM 源表（14 ERP + 3 手工 Excel）均无主键且含 LOAD_TIME，各存储过程均内置 ROW_NUMBER() 按 LOAD_TIME DESC 去重，
 --      即便 Java 端重复灌入同一批次数据，DW 入仓也绝不触发唯一键冲突。
---   2) DW.SP_BUILD_DIM_CALENDAR 支持三级财年优先级：ODS.EXCEL_FISCAL_CALENDAR > MANWAHCRM.INVOICEHEADER 财年列 > 自然日历。
---   3) DW.SP_LOAD_DIM_PRODUCT 同时清洗 SMI (STYLES + BOLCODES) 与 FFI (FFI_STYLE + FFI_CATEGORY)。
---   4) DW.SP_LOAD_FACT_OPEN_ORDERS 自动截取最近一个 LOAD_TIME 快照批次，防止多日快照叠加翻倍。
+--   2) DW.SP_BUILD_DIM_CALENDAR 支持三级财年优先级：ODS.V_SRC_FISCAL_CALENDAR > MANWAHCRM.INVOICEHEADER 财年列 > 自然日历，且统一季度格式为 Q1~Q4。
+--   3) DW.SP_LOAD_DIM_SALES_REP 读取 ODS.V_SRC_SALES_MANAGERS 与已去重的 ODS.V_SRC_SALES_MANAGERS_REPS，防止 FFI-510/SMI-238 重复键冲突。
+--   4) DW.SP_LOAD_DIM_PRODUCT 同时清洗 SMI (STYLES + BOLCODES) 与 FFI (FFI_STYLE + FFI_CATEGORY)。
+--   5) DW.SP_LOAD_FACT_OPEN_ORDERS 自动截取最近一个 LOAD_TIME 快照批次，防止多日快照叠加翻倍。
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -63,14 +64,37 @@ BEGIN
 END;
 
 -- ----------------------------------------------------------------------------
--- STEP 3.2 日历维表构建（原生 SERIES_GENERATE_DATE + 三级财年映射优先级）
+-- STEP 3.2 日历维表构建（原生 SERIES_GENERATE_DATE + 三级财年映射优先级 + 统一 Q1~Q4）
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE "DW"."SP_BUILD_DIM_CALENDAR"()
 LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
 BEGIN
     MERGE INTO "DW"."DIM_CALENDAR" AS TGT
     USING (
-        WITH SMI_FISCAL_MAP AS (
+        WITH EXCEL_FC AS (
+            SELECT
+                PARSED_DATE,
+                FISCAL_YEAR,
+                FISCAL_QUARTER,
+                FISCAL_PERIOD
+            FROM (
+                SELECT
+                    "DW"."FN_SAFE_DATE_MDY"(CALENDAR_DATE)          AS PARSED_DATE,
+                    "DW"."FN_SAFE_INT"(FISCAL_YEAR)                 AS FISCAL_YEAR,
+                    REPLACE(UPPER(TRIM(FISCAL_QUARTER)), 'FQ', 'Q') AS FISCAL_QUARTER,
+                    "DW"."FN_SAFE_INT"(FISCAL_PERIOD)               AS FISCAL_PERIOD,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY "DW"."FN_SAFE_DATE_MDY"(CALENDAR_DATE)
+                        ORDER BY LOAD_TIME DESC
+                    ) AS RN
+                FROM "ODS"."V_SRC_FISCAL_CALENDAR"
+                WHERE "DW"."FN_SAFE_DATE_MDY"(CALENDAR_DATE) IS NOT NULL
+                  AND "DW"."FN_SAFE_INT"(FISCAL_YEAR) BETWEEN 2000 AND 2050
+                  AND "DW"."FN_SAFE_INT"(FISCAL_PERIOD) BETWEEN 1 AND 13
+            )
+            WHERE RN = 1
+        ),
+        SMI_FISCAL_MAP AS (
             SELECT
                 PARSED_DATE,
                 FISCAL_YEAR,
@@ -110,21 +134,20 @@ BEGIN
             TO_VARCHAR(S.GENERATED_PERIOD_START, 'YYYYMMDD')              AS YYYYMMDD,
             COALESCE(FC.FISCAL_YEAR, SM.FISCAL_YEAR, YEAR(S.GENERATED_PERIOD_START)) AS FISCAL_YEAR,
             COALESCE(
-                NULLIF(TRIM(FC.FISCAL_QUARTER), ''),
+                NULLIF(FC.FISCAL_QUARTER, ''),
                 CASE
-                    WHEN SM.FISCAL_QUARTER IS NOT NULL AND UPPER(SM.FISCAL_QUARTER) LIKE 'FQ%' THEN UPPER(SM.FISCAL_QUARTER)
-                    WHEN SM.FISCAL_QUARTER IS NOT NULL THEN 'FQ' || SM.FISCAL_QUARTER
+                    WHEN SM.FISCAL_QUARTER IS NOT NULL THEN 'Q' || REPLACE(REPLACE(UPPER(SM.FISCAL_QUARTER), 'FQ', ''), 'Q', '')
                     ELSE NULL
                 END,
-                'FQ' || TO_NVARCHAR(CEIL(MONTH(S.GENERATED_PERIOD_START) / 3.0))
+                'Q' || TO_NVARCHAR(CEIL(MONTH(S.GENERATED_PERIOD_START) / 3.0))
             ) AS FISCAL_QUARTER,
             COALESCE(FC.FISCAL_PERIOD, SM.FISCAL_PERIOD, MONTH(S.GENERATED_PERIOD_START)) AS FISCAL_PERIOD,
             'FY' || TO_NVARCHAR(COALESCE(FC.FISCAL_YEAR, SM.FISCAL_YEAR, YEAR(S.GENERATED_PERIOD_START)))
                 || '-P' || LPAD(TO_NVARCHAR(COALESCE(FC.FISCAL_PERIOD, SM.FISCAL_PERIOD, MONTH(S.GENERATED_PERIOD_START))), 2, '0') AS FISCAL_YEAR_PERIOD,
             TO_INT(TO_VARCHAR(ADD_YEARS(S.GENERATED_PERIOD_START, -1), 'YYYYMMDD')) AS PRIOR_YEAR_DATE_KEY
         FROM SERIES_GENERATE_DATE('INTERVAL 1 DAY', '2007-01-01', '2036-01-01') AS S
-        LEFT OUTER JOIN "ODS"."EXCEL_FISCAL_CALENDAR" AS FC
-            ON "DW"."FN_SAFE_DATE_MDY"(FC.CALENDAR_DATE) = S.GENERATED_PERIOD_START
+        LEFT OUTER JOIN EXCEL_FC AS FC
+            ON FC.PARSED_DATE = S.GENERATED_PERIOD_START
         LEFT OUTER JOIN SMI_FISCAL_MAP AS SM
             ON SM.PARSED_DATE = S.GENERATED_PERIOD_START
     ) AS SRC
@@ -145,12 +168,12 @@ BEGIN
     );
 
     INSERT INTO "DW"."ETL_AUDIT_LOG" (STEP_NAME, TARGET_TABLE, ROW_COUNT_LOADED, NOTES)
-    SELECT 'SP_BUILD_DIM_CALENDAR', 'DW.DIM_CALENDAR', COUNT(*), '2007-01-01 to 2035-12-31'
+    SELECT 'SP_BUILD_DIM_CALENDAR', 'DW.DIM_CALENDAR', COUNT(*), 'Source=ODS.V_SRC_FISCAL_CALENDAR > SMI > Natural (Q1~Q4)'
     FROM "DW"."DIM_CALENDAR";
 END;
 
 -- ----------------------------------------------------------------------------
--- STEP 3.3 销售组织维度清洗 (SALESREPS + FFI_SALESREP + 经理配置表)
+-- STEP 3.3 销售组织维度清洗 (SALESREPS + FFI_SALESREP + MANWAHCRM 经理同步视图)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE "DW"."SP_LOAD_DIM_SALES_REP"()
 LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
@@ -164,8 +187,8 @@ BEGIN
             SELECT
                 SALES_MANAGER_ID,
                 SALES_MANAGER_NAME,
-                ROW_NUMBER() OVER (PARTITION BY TRIM(SALES_MANAGER_ID) ORDER BY LOADED_AT DESC) AS RN
-            FROM "ODS"."EXCEL_SALES_MANAGERS"
+                ROW_NUMBER() OVER (PARTITION BY TRIM(SALES_MANAGER_ID) ORDER BY LOAD_TIME DESC) AS RN
+            FROM "ODS"."V_SRC_SALES_MANAGERS"
             WHERE NULLIF(TRIM(SALES_MANAGER_ID), '') IS NOT NULL
         )
         WHERE RN = 1
@@ -215,9 +238,9 @@ BEGIN
             R.SALES_REP_NAME,
             NULLIF(TRIM(M.SALES_MANAGER_ID), '') AS SALES_MANAGER_ID
         FROM ALL_REPS_DEDUP R
-        LEFT OUTER JOIN "ODS"."EXCEL_SALES_MANAGERS_REPS" M
-            ON UPPER(TRIM(M.COMPANY_CODE)) = R.COMPANY_CODE
-           AND TRIM(M.SALES_REP_CODE) = R.SALES_REP_CODE
+        LEFT OUTER JOIN "ODS"."V_SRC_SALES_MANAGERS_REPS" M
+            ON M.COMPANY_CODE = R.COMPANY_CODE
+           AND M.SALES_REP_CODE = R.SALES_REP_CODE
     ) AS SRC
     ON (TGT.SALES_REP_KEY = SRC.SALES_REP_KEY)
     WHEN MATCHED THEN UPDATE SET
@@ -227,7 +250,7 @@ BEGIN
     VALUES (SRC.SALES_REP_KEY, SRC.COMPANY_CODE, SRC.SALES_REP_CODE, SRC.SALES_REP_NAME, SRC.SALES_MANAGER_ID);
 
     INSERT INTO "DW"."ETL_AUDIT_LOG" (STEP_NAME, TARGET_TABLE, ROW_COUNT_LOADED, NOTES)
-    SELECT 'SP_LOAD_DIM_SALES_REP', 'DW.DIM_SALES_REP', COUNT(*), 'SMI + FFI deduplicated by LOAD_TIME DESC'
+    SELECT 'SP_LOAD_DIM_SALES_REP', 'DW.DIM_SALES_REP', COUNT(*), 'Source=V_SRC_SALES_MANAGERS + V_SRC_SALES_MANAGERS_REPS'
     FROM "DW"."DIM_SALES_REP";
 END;
 
@@ -1184,9 +1207,10 @@ BEGIN
 END;
 
 -- ----------------------------------------------------------------------------
--- STEP 3.9 全链路总控入口（Java 后端写完 MANWAHCRM 14 表后调用此过程即可）
+-- STEP 3.9 全链路总控入口（Java 后端写完 MANWAHCRM 17 表后调用此过程即可）
 --   首次全量灌数: CALL "DW"."SP_RUN_DAILY_ETL"(NULL);
 --   日常当年增量: CALL "DW"."SP_RUN_DAILY_ETL"(YEAR(CURRENT_DATE));
+--   跨年保护机制: 每年 1 月份执行当年增量时，自动补刷上一年发票分区，防止延迟补开发票遗漏
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE "DW"."SP_RUN_DAILY_ETL"(IN IV_RELOAD_YEAR INTEGER DEFAULT NULL)
 LANGUAGE SQLSCRIPT SQL SECURITY INVOKER AS
@@ -1202,6 +1226,10 @@ BEGIN
     CALL "DW"."SP_LOAD_DIM_PRODUCT"();
 
     -- 2. 事实层（发票抬头/明细分离入仓 + 在手未结订单最新快照）
+    IF :IV_RELOAD_YEAR IS NOT NULL AND MONTH(CURRENT_DATE) = 1 THEN
+        CALL "DW"."SP_LOAD_FACT_INVOICES_SMI"(:IV_RELOAD_YEAR - 1);
+        CALL "DW"."SP_LOAD_FACT_INVOICES_FFI"(:IV_RELOAD_YEAR - 1);
+    END IF;
     CALL "DW"."SP_LOAD_FACT_INVOICES_SMI"(:IV_RELOAD_YEAR);
     CALL "DW"."SP_LOAD_FACT_INVOICES_FFI"(:IV_RELOAD_YEAR);
     CALL "DW"."SP_LOAD_FACT_OPEN_ORDERS"();

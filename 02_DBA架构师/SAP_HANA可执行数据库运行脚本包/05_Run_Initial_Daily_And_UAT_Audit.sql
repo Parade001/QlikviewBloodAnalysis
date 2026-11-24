@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Script:  05_Run_Initial_Daily_And_UAT_Audit.sql
--- Purpose: 首次全量运行、日常增量调度、初始 RBAC 种子授权与 UAT-00 ~ UAT-06 全自动对账脚本
+-- Purpose: 首次全量运行、日常增量调度、初始 RBAC 种子授权与 UAT-00 ~ UAT-07 全自动对账脚本
 -- Target:  SAP HANA 2.0 SPS05+ / SAP HANA Cloud
 -- Usage:   按顺序第 6 步（最后一步）执行；其中 STEP 5.1 用于首次上线，STEP 5.2 用于每日增量运维
 -- ============================================================================
@@ -11,8 +11,8 @@
 CALL "DW"."SP_RUN_DAILY_ETL"(NULL);
 
 -- ----------------------------------------------------------------------------
--- STEP 5.2 日常运维调度（由 Java 后端写完 MANWAHCRM 14 表后自动触发，仅重算当年增量分区）
---   注：日常跑批时执行下面这 1 句即可（耗时通常 < 10 秒）；跨年 1 月份建议补跑上一年一次。
+-- STEP 5.2 日常运维调度（由 Java 后端写完 MANWAHCRM 17 表后自动触发，仅重算当年增量分区）
+--   注：日常跑批时执行下面这 1 句即可（耗时通常 < 10 秒）；每年 1 月份存储过程自动补刷上一年。
 -- ----------------------------------------------------------------------------
 -- CALL "DW"."SP_RUN_DAILY_ETL"(YEAR(CURRENT_DATE));
 
@@ -144,6 +144,14 @@ SELECT
     COUNT(DISTINCT STYLE_KEY)
 FROM "ADS"."V_FR_SALES_LINE_DETAIL"
 WHERE STYLE_GROUP = 'Unassigned';
+
+-- [UAT-07] 3 张手工 Excel 同步表入仓核验（预期：经理=9行，财年季度仅 Q1~Q4 无 FQ*，已匹配经理的业务员>0）
+SELECT 'ODS.V_SRC_FISCAL_CALENDAR'      AS CHECK_ITEM, COUNT(*) AS RECORD_CNT FROM "ODS"."V_SRC_FISCAL_CALENDAR"
+UNION ALL SELECT 'ODS.V_SRC_SALES_MANAGERS',           COUNT(*) FROM "ODS"."V_SRC_SALES_MANAGERS"
+UNION ALL SELECT 'ODS.V_SRC_SALES_MANAGERS_REPS',      COUNT(*) FROM "ODS"."V_SRC_SALES_MANAGERS_REPS"
+UNION ALL SELECT 'DW.DIM_SALES_MANAGER',               COUNT(*) FROM "DW"."DIM_SALES_MANAGER"
+UNION ALL SELECT 'DW.DIM_SALES_REP (MAPPED_MGR)',      COUNT(*) FROM "DW"."DIM_SALES_REP" WHERE SALES_MANAGER_ID IS NOT NULL
+UNION ALL SELECT 'DW.DIM_CALENDAR (BAD_FQ_FORMAT)',    COUNT(*) FROM "DW"."DIM_CALENDAR" WHERE FISCAL_QUARTER LIKE 'FQ%';
 
 -- ============================================================================
 -- STEP 5.5 应急重跑与分区运维参考（按需手动执行）

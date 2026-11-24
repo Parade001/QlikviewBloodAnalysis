@@ -1,13 +1,64 @@
 -- ============================================================================
 -- Script:  00_Preflight_And_Schemas.sql
--- Purpose: SAP HANA 2.0 SPS05+ / HANA Cloud 上线前源表盘点、Schema 初始化与最小权限授权模板
--- Target:  衔接 Java 后端已在 Schema "MANWAHCRM" 建好的 14 张 ERP 贴源表
+-- Purpose: SAP HANA 2.0 SPS05+ / HANA Cloud 上线前源表建表(3张手工表)、盘点(17表)、Schema 初始化与最小权限授权模板
+-- Target:  衔接 Java 后端已在 Schema "MANWAHCRM" 建好的 14 张 ERP 贴源表 + 3 张手工 Excel 同步表（共 17 表）
 -- Usage:   按顺序第 1 步执行（建议由具备 SCHEMA/USER 管理权限的 DBA 账号在 HANA Database Explorer 或 hdbsql 中运行）
 -- Note:    安全规范——本脚本不包含任何真实密码或主机 IP，账号授权区默认注释，按实际环境替换占位符后取消注释执行。
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
--- STEP 0.1 盘点 MANWAHCRM 14 张物理表存在性、记录数与列存状态（应返回 14 行）
+-- STEP 0.0 幂等创建 3 张手工 Excel 同步贴源表（14 表 -> 17 表，与现有 14 表规范一致：无主键 + LOAD_TIME）
+--          若 Java 后端已提前建好此 3 表，本步骤自动跳过不报错
+-- ----------------------------------------------------------------------------
+DO
+BEGIN
+    DECLARE LV_CNT INTEGER;
+
+    -- 15/17) 对应 FiscalCalendar.xls -> 只读 Sheet1 (4列)
+    SELECT COUNT(*) INTO LV_CNT FROM SYS.TABLES WHERE SCHEMA_NAME = 'MANWAHCRM' AND TABLE_NAME = 'FISCAL_CALENDAR';
+    IF :LV_CNT = 0 THEN
+        EXEC '
+            CREATE COLUMN TABLE "MANWAHCRM"."FISCAL_CALENDAR" (
+                "DATE"            NVARCHAR(32),
+                "FISCALPERIOD"    NVARCHAR(16),
+                "FISCALQUARTER"   NVARCHAR(16),
+                "FISCALYEAR"      NVARCHAR(16),
+                "LOAD_TIME"       TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ';
+    END IF;
+
+    -- 16/17) 对应 SalesManagers.xls -> 只读 List 页签 (3列)
+    SELECT COUNT(*) INTO LV_CNT FROM SYS.TABLES WHERE SCHEMA_NAME = 'MANWAHCRM' AND TABLE_NAME = 'SALES_MANAGERS';
+    IF :LV_CNT = 0 THEN
+        EXEC '
+            CREATE COLUMN TABLE "MANWAHCRM"."SALES_MANAGERS" (
+                "COMPANYCODE"       NVARCHAR(16),
+                "SALESMANAGER_ID"   NVARCHAR(32),
+                "SALESMANAGER_NAME" NVARCHAR(128),
+                "LOAD_TIME"         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ';
+    END IF;
+
+    -- 17/17) 对应 SalesManagers_SalesReps.xls -> 只读 List 页签前 5 列（忽略历史 Sheet 与右侧 Unnamed 备注列）
+    SELECT COUNT(*) INTO LV_CNT FROM SYS.TABLES WHERE SCHEMA_NAME = 'MANWAHCRM' AND TABLE_NAME = 'SALES_MANAGERS_REPS';
+    IF :LV_CNT = 0 THEN
+        EXEC '
+            CREATE COLUMN TABLE "MANWAHCRM"."SALES_MANAGERS_REPS" (
+                "COMPANYCODE"      NVARCHAR(16),
+                "SALESMANAGER_ID"  NVARCHAR(32),
+                "SALESREPCODE"     NVARCHAR(32),
+                "REPNAME"          NVARCHAR(128),
+                "MGRNAME"          NVARCHAR(128),
+                "LOAD_TIME"        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ';
+    END IF;
+END;
+
+-- ----------------------------------------------------------------------------
+-- STEP 0.1 盘点 MANWAHCRM 17 张物理表（14 ERP + 3 手工 Excel）存在性、记录数与列存状态（应返回 17 行）
 -- ----------------------------------------------------------------------------
 SELECT
     TABLE_NAME,
@@ -27,16 +78,19 @@ WHERE SCHEMA_NAME = 'MANWAHCRM'
       'FFI_OPENORDERS',
       'FFI_SALESREP',
       'FFI_STYLE',
+      'FISCAL_CALENDAR',
       'INVOICEDETAIL',
       'INVOICEHEADER',
       'OPENORDERS',
       'SALESREPS',
+      'SALES_MANAGERS',
+      'SALES_MANAGERS_REPS',
       'STYLES'
   )
 ORDER BY TABLE_NAME;
 
 -- ----------------------------------------------------------------------------
--- STEP 0.2 核验 14 张表的列数与精确列名（与 14张表结构.sql 逐列一致）
+-- STEP 0.2 核验 17 张表的列数与精确列名（14张 ERP 表 + 3张手工 Excel 同步表）
 -- ----------------------------------------------------------------------------
 SELECT
     TABLE_NAME,
@@ -46,7 +100,8 @@ WHERE SCHEMA_NAME = 'MANWAHCRM'
   AND TABLE_NAME IN (
       'BOLCODES','CUSTOMERS','FFI_CATEGORY','FFI_CUSTOMER',
       'FFI_INVOICEDETAIL','FFI_INVOICEHEADER','FFI_OPENORDERS','FFI_SALESREP',
-      'FFI_STYLE','INVOICEDETAIL','INVOICEHEADER','OPENORDERS','SALESREPS','STYLES'
+      'FFI_STYLE','FISCAL_CALENDAR','INVOICEDETAIL','INVOICEHEADER',
+      'OPENORDERS','SALESREPS','SALES_MANAGERS','SALES_MANAGERS_REPS','STYLES'
   )
 GROUP BY TABLE_NAME
 ORDER BY TABLE_NAME;
