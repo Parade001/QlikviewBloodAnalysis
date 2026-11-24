@@ -11,6 +11,7 @@
 
 | 角色目录 | 核心职责定位 | 交付文档清单 | 核心受众 |
 | :--- | :--- | :--- | :--- |
+| **`/（根目录治理）`** | 全量/增量源策略与 HANA 加载机制审计、3 份新增 P0 XLS 双轨建表评估、提交审核差异台账 | 1. [README_P0手工表与数据加载策略全景分析.md](./README_P0手工表与数据加载策略全景分析.md)<br>2. [审核差异.md](./审核差异.md)（由 [`/skills/code-view/SKILL.md`](./skills/code-view/SKILL.md) 强制驱动） | 全体角色、代码/SQL 人工复核人 |
 | **`/01_项目经理/`** | 迁移可行性评估、剩余待补清单、WBS排期、风险治理、端到端逆向推理与切换验收 | 1. [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md)<br>2. [02_完整业务与技术迁移推理图.md](./01_项目经理/02_完整业务与技术迁移推理图.md) | 管理层、PMO、客户IT负责人 |
 | **`/02_DBA架构师/`** | 直连 `MANWAHCRM` 14 表架构、列存与 NSE 分层、物理 ER 图、可执行 HANA SQLScript 与帆软宽表 SQL | 1. [01_总体迁移架构图与数仓分层设计.md](./02_DBA架构师/01_总体迁移架构图与数仓分层设计.md)<br>2. [02_完整ER图与QVW血缘表关系图.md](./02_DBA架构师/02_完整ER图与QVW血缘表关系图.md)<br>3. [03_数仓建表DDL与帆软宽表查询SQL交付包.md](./02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md) | HANA DBA、数据仓库架构师、ETL工程师 |
 | **`/03_高级程序员/`** | 帆软直连 HANA 标准开发手册、**完整 6 套 `.cpt` 模板 + 空白 HANA 连接配置**、QlikView 转 HANA SQLScript 与编排指南 | 1. [01_帆软标准模板化开发手册.md](./03_高级程序员/01_帆软标准模板化开发手册.md)<br>2. [02_QlikView脚本转SQL与ETL落地开发指南.md](./03_高级程序员/02_QlikView脚本转SQL与ETL落地开发指南.md)<br>3. [帆软CPT报表工程包（6套CPT + 空白HANA配置）](./03_高级程序员/帆软CPT报表工程包/README_CPT部署与HANA连接填入指南.md) | 帆软报表开发工程师、Java后端/ETL开发 |
@@ -20,7 +21,7 @@
 
 ## 二、核心逆向审计发现（一页纸速览）
 
-通过对仓库全量脚本（`factsInvoices`、`factsInvoices_FFI`、`dimCalendar`、`dimCustomer`、`dimSalesReps`、`factOpenOrders`）、XML 布局对象、8 张 `SMI_Qlikview_Map` 架构截图以及 16 份真实业务 CSV 的深度剖析，发现以下 **6 个决定迁移成败的关键事实**：
+通过对仓库全量脚本（`factsInvoices`、`factsInvoices_FFI`、`dimCalendar`、`dimCustomer`、`dimSalesReps`、`factOpenOrders`）、XML 布局对象、8 张 `SMI_Qlikview_Map` 架构截图以及 16 份真实业务 CSV 与 3 份 P0 手工 Excel 的深度剖析，发现以下 **6 个决定迁移成败的关键事实**：
 
 1. **前端展示层完整结构已锁定（源自 `Full_map.png`）**：  
    原 QlikView 终端应用 `Southern Motion v3.qvw` 采用 **LinkTable（中央桥接表）+ 双事实表 + 8 张维度表 + 权限/动态看板孤岛表** 共 13 张逻辑表；通过 `TABACCESS` 表确认前端精确包含 **4 大业务页签**：`SALES`、`FISCALSALES`、`OPENORDERS`、`INVOICESEARCH`，并附带自助分析切换器（`MetricsOptions` / `AdhocDimensions`）与行级数据权限（`Authorization` -> `Customers.AuthID`）。
@@ -35,8 +36,8 @@
    - `OpenOrders.csv` 中 `OrderCode` 存在大小写混用（`'QS'` 815 行 vs `'qs'` 584 行，合计 1,399 行恰好对应 `STKOO='Stk'`），以及 16 组 `(OrderNo, OrderLineNo)` 按不同排产日期拆成多行。
    - `FFI_OpenOrders.csv` 存在 20 行 **`QtyScheduled < 0`** 异常（疑似 ERP 公式 `QtyOpen - QtyComplete` 超产所致）。
    - 源 CSV 存在列名拼写不一致：`COnfigList`（大写 O）、`CustDiscAmt`（缩写）、`CommisionAmt`（少一个 s）。
-6. **最新进展：14 张核心 ERP 源表已由 Java 后端在 SAP HANA `MANWAHCRM` 建表就绪**：  
-   `MANWAHCRM` 已包含 `BOLCODES`、`CUSTOMERS`、`SALESREPS`、`STYLES`、`INVOICEHEADER`、`INVOICEDETAIL`、`OPENORDERS`、`FFI_CATEGORY`、`FFI_CUSTOMER`、`FFI_INVOICEDETAIL`、`FFI_INVOICEHEADER`、`FFI_OPENORDERS`、`FFI_SALESREP`、`FFI_STYLE` 全部 14 张物理表，整体资产完备度已提升至 **~85%**。剩余仅需补齐 4 项非 ERP 资产：`Southern Motion v3.qvw` 前端公式导出、3 张手工 Excel 配置表（一次性导入后由 `06_MasterData_Entry.cpt` 填报接管）、`Authorization`/`TABACCESS` 权限源表，以及核验 2023 FFI 明细与 2008–2018 历史 QVD 是否已入库。详见 [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md) 第三章。
+6. **最新进展：`MANWAHCRM` 14 张核心 ERP 源表就绪 + 3 份 P0 手工 Excel 已补齐入库待评审改造**：  
+   `MANWAHCRM` 已包含全部 14 张 ERP 物理表，且 **3 份手工维护 Excel（`FiscalCalendar.xls` 7,030 行、`SalesManagers.xls` 9 行、`SalesManagers_SalesReps.xls` 125 行）已补齐至仓库**，整体资产完备度提升至 **~90%**。实测审计发现 3 份 `.xls` 含 **2 组重复主键（`FFI-510`/`SMI-238`）、FY2026 切换 4 月 1 日财年及 `Q1`/`FQ1` 格式冲突**，已在 [README_P0手工表与数据加载策略全景分析.md](./README_P0手工表与数据加载策略全景分析.md) 给出完整的 **14→17 表双轨兼容 SQL 改造草案**（暂未改动现行 `00~05*.sql` 生产基线）。剩余仅需补齐权限源表、核验 2023 FFI 明细与历史 QVD 及前端基准截图，详见 [01_迁移评估与立项方案.md](./01_项目经理/01_迁移评估与立项方案.md) 第三章。
 
 ---
 

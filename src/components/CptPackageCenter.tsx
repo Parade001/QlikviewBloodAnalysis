@@ -255,6 +255,34 @@ export function CptPackageCenter({
         )}
       </section>
 
+      {activeTab === 'sql' && (
+        <section className="rounded-lg border border-amber-200 bg-amber-50/70 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="text-xs text-amber-950 leading-relaxed">
+            <span className="font-semibold">生产 SQL 基线保护中：</span>
+            现行 <code className="font-mono text-amber-900">00~05*.sql</code> 保持 14 表可执行基线未作改动。针对最新补齐的 3 份 P0 Excel（已检出{' '}
+            <code className="font-mono text-amber-900">FFI-510/SMI-238</code> 重复主键、FY2026 财年切换与{' '}
+            <code className="font-mono text-amber-900">Q1/FQ1</code> 格式冲突），已形成 14→17 表双轨兼容改造草案待评审。
+          </div>
+          <div className="flex items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenDeliverable('readme-p0-strategy')}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-900 hover:text-amber-700 whitespace-nowrap"
+            >
+              查看双轨改造评估
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenDeliverable('code-view-audit')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-950 whitespace-nowrap"
+            >
+              查看审核差异
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Main Split Inspector: Left File Selector + Right Source Viewer & Metadata */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
         {/* Left File List (4 cols) */}

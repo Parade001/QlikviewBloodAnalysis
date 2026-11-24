@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+# code-view mandatory pre-commit hook
+# Automatically compares staged changes against HEAD, appends structured review diff to /审核差异.md,
+# and stages /审核差异.md into the commit for mandatory human secondary review.
+
+set -e
+
+if [ "${CODE_VIEW_SKIP:-0}" = "1" ]; then
+  echo "[code-view] WARNING: CODE_VIEW_SKIP=1 set, skipping diff log."
+  exit 0
+fi
+
+STAGED_NON_AUDIT=$(git diff --cached --name-only -- . ':!审核差异.md' || true)
+if [ -z "$STAGED_NON_AUDIT" ]; then
+  exit 0
+fi
+
+node skills/code-view/scripts/record-review-diff.mjs \
+  --mode=pre-commit \
+  --title="Git Pre-Commit 自动差异留痕"
+
+if [ -f "审核差异.md" ]; then
+  git add "审核差异.md"
+fi

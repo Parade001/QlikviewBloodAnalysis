@@ -252,7 +252,7 @@ export function App() {
 
       {/* Quiet Footer */}
       <div className="border-t border-slate-200 px-4 py-2.5 text-[11px] text-slate-500">
-        14表实表 · 6份SQL · 6套CPT · 12文档
+        14表实表 · 6份SQL · 6套CPT · 15文档
       </div>
     </div>
   );
@@ -326,6 +326,17 @@ export function App() {
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
             <button
               type="button"
+              onClick={() => handleSelectDoc('readme-p0-strategy')}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                mode === 'docs' && activeDocId === 'readme-p0-strategy'
+                  ? 'text-blue-700 font-semibold'
+                  : ''
+              }`}
+            >
+              加载策略评估
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setPackageTab('sql');
                 setMode('cpt');
@@ -350,19 +361,23 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => handleSelectDoc('dba-02')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              ER与血缘图
-            </button>
-            <button
-              type="button"
               onClick={() => setMode('audit')}
               className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
                 mode === 'audit' ? 'text-blue-700 font-semibold' : ''
               }`}
             >
               黄金对账台
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectDoc('code-view-audit')}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                mode === 'docs' && activeDocId === 'code-view-audit'
+                  ? 'text-blue-700 font-semibold'
+                  : ''
+              }`}
+            >
+              审核差异
             </button>
           </nav>
 
