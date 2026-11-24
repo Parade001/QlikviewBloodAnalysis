@@ -1,22 +1,23 @@
 # 帆软（FineReport）CPT 报表工程包与 SAP HANA 空白连接部署指南
 
 > **适用版本**：FineReport 10.0 / 11.0+ 设计器与决策平台  
-> **数据链路**：Java 后端已建 **`MANWAHCRM` 14 张贴源列存表** -> SAP HANA **`DW`** 核心星型列存层 -> **`ADS.V_FR_*`** 6 张宽表视图 -> 本目录 **6 套完整 `.cpt` 报表模板**  
+> **UI 视觉还原基准**：100% 依据仓库 `/设计师/` 目录全部 **14 张 QlikView 原稿截图** 完成原汁原味红框主题（`#E60000`）原型布局还原（共 **6 套 `.cpt` / 17 个 WorkSheet**）  
+> **数据链路**：Java 后端已建 **`MANWAHCRM` 17 张贴源列存表（14 ERP + 3 手工 Excel）** -> SAP HANA **`DW`** 核心星型列存层 -> **`ADS.V_FR_*`** 6 张宽表视图 -> 本目录 **6 套完整 `.cpt` 报表模板**  
 > **连接安全规范**：`00_HANA数据连接配置模板_datasource.xml` 中全部 `url`、`user`、`password` 字段已按要求**留空 (`""`)**，严禁将真实凭据提交至版本库。
 
 ---
 
-## 一、工程包完整文件清单（共 7 个核心交付文件）
+## 一、工程包完整文件清单（共 7 个核心交付文件 · 17 个 WorkSheet）
 
-| 序号 | 文件名 | 对应业务模块 / 用途 | 绑定数据连接 | 绑定 SAP HANA 视图 / 表 | 核心特性与安全机制 |
+| 序号 | 文件名 | 还原的设计师原稿 & WorkSheet 清单 | 绑定数据连接 | 绑定 SAP HANA 视图 / 表 | 核心特性与安全机制 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | **00** | `00_HANA数据连接配置模板_datasource.xml` | SAP HANA JDBC 连接池配置模板（空白待填） | `DS_SM_FFI_HANA`（只读）<br>`DS_SM_FFI_HANA_WRITE`（填报） | `com.sap.db.jdbc.Driver` (`ngdbc.jar`) | `url`/`user`/`password` 全留空；开启 `validationQuery="SELECT 1 FROM DUMMY"` 与读写连接分离 |
-| **01** | `01_Sales_Dashboard.cpt` | **M1: SALES**（常规销售与毛利分析看板） | `DS_SM_FFI_HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_SALES_INVOICE_HEADER`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 明细与抬头**双数据集物理隔离**（杜绝 5.87x–9.78x 扇出）；加权毛利率公式 `=IF(H7=0,0,J7/H7)`；按 `CAN_VIEW_COST` 隐藏成本/毛利列 |
-| **02** | `02_FiscalSales_Analysis.cpt` | **M2: FISCALSALES**（财年同比分析） | `DS_SM_FFI_HANA` | `ADS.V_FR_FISCAL_SALES_SUMMARY`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 当财年 `CY` vs 上财年 `PY` 自动并排对比、YoY 差额/增长率及双财年加权毛利率公式 |
-| **03** | `03_OpenOrders_Backlog.cpt` | **M3: OPENORDERS**（在手未结订单与逾期监控） | `DS_SM_FFI_HANA` | `ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | `UNIQUEARRAY` 精确唯一订单数；逾期浅红、负排产黄色、`2066` 异常日期橙色条件预警；自动展示清洗后 `QTY_SCHEDULED_CLEAN` |
-| **04** | `04_Invoice_Search.cpt` | **M4: INVOICESEARCH**（发票双口径检索与行钻取） | `DS_SM_FFI_HANA` | `ADS.V_FR_INVOICE_SEARCH`<br>`ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 主 Sheet `LIMIT 2000` 保护 + 发票号超链接联动钻取 `InvoiceLineDetail` 副 Sheet；同屏展示抬头净额、明细净额与差额归因 |
-| **05** | `05_Adhoc_Pivot_Analyzer.cpt` | **M5: Ad-Hoc**（自助动态维度/指标交叉透视） | `DS_SM_FFI_HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | **严格白名单 `CASE` 动态分组**（杜绝动态列名拼接引发 SQL 注入）；11 个主维度 × 7 个次维度自由切换 |
-| **06** | `06_MasterData_Entry.cpt` | **M6: 主数据在线填报**（替代本地 3 份 `.xls`） | `DS_SM_FFI_HANA_WRITE` | `ODS.EXCEL_FISCAL_CALENDAR`<br>`ODS.EXCEL_SALES_MANAGERS_REPS` | 双 Sheet 填报（财年日历 + 销售经理汇报线），内置 `BuiltInSQLSubmiter` 智能提交；仅限管理员角色访问 |
+| **01** | `01_Sales_Dashboard.cpt` | **M1: Sales Analysis（8 Sheet 还原 9 张截图）**：<br>`Sales_Analysis` / `Customer_Style_Cover` / `Period_Comparison` / `Sales_Over_Time` / `Rep_Product_Mix` / `Sales_Pct_CoverType` / `Placements` / `Top10_Groups` + 完整 `Selections` 参数栏 | `DS_SM_FFI_HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_SALES_INVOICE_HEADER`<br>`ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | QlikView 红框侧边栏（`Sales` 统计卡 + `Sales by Year` + 零扇出抬头审计）、Top15 占比条、绿涨红跌同比、跨表 `Ship+Open` 聚合、按 `CAN_VIEW_COST` 隐藏毛利列 |
+| **02** | `02_FiscalSales_Analysis.cpt` | **M2: Fiscal Calendar - Sales Analysis（2 Sheet）**：<br>`Fiscal_Rep_Product_Mix`（1:1 还原财年原稿）<br>`Fiscal_YoY_Comparison`（CY vs PY 财年同比） | `DS_SM_FFI_HANA` | `ADS.V_FR_FISCAL_SALES_SUMMARY`<br>`ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 顶部 `Fiscal Year / Quarter / Period (01~12)` 多选器 + 右侧 `Sales` 统计与 `Sales by Fiscal Year` 独立侧边栏 + 业务员 `AUP` / `Overall AUP` 对比 |
+| **03** | `03_OpenOrders_Backlog.cpt` | **M3: Open Orders（2 Sheet 还原 2 张截图）**：<br>`Open_Orders`（17 列按订单分组含 `Total`）<br>`Open_Orders_NoTotals`（22 列平铺含 `Sold/Late/Tag1/Tag2`） | `DS_SM_FFI_HANA` | `ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`DW.FACT_OPEN_ORDERS`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 顶部并排红头 `Open Dollars` / `Open Qty` / `Backlog & Data Guard` 卡片；逾期浅红、负排产浅黄、`2066` 异常日期浅橙高亮；`Seats` 体积精确还原 |
+| **04** | `04_Invoice_Search.cpt` | **M4: Invoice Search（2 Sheet 还原上下分屏原稿）**：<br>`Invoice_Search`（同屏上 `Invoice Header` + 下 `Invoice Lines`）<br>`Invoice_Line_Drill`（单票 SKU 完整打印钻取页） | `DS_SM_FFI_HANA` | `ADS.V_FR_INVOICE_SEARCH`<br>`ADS.V_FR_SALES_LINE_DETAIL`<br>`DW.DIM_CALENDAR`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 万能搜索框 + `LIMIT 2000` 保护；点击上方蓝色 `Invoice#` 超链接即刻联动筛选下方 `Invoice Lines`；完整展示 `Fiscal Period/Qtr/Year` 与抬头-明细差额 |
+| **05** | `05_Adhoc_Pivot_Analyzer.cpt` | **M5: My Reports（1 Sheet 还原自助搭积木原稿）**：<br>`My_Reports`（左侧 `Pick Dimensions` + `Pick Metrics` 状态面板 + 右侧红头 `Report`） | `DS_SM_FFI_HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | **严格白名单 `CASE` 动态分组**（18 维度任选 3 级）；勾选 `Pick Metrics`（`Ship Qty/$ / Seats`、`Open Qty/$ / Seats`、`AUP`、`Margin %`）自动条件隐藏未选列 |
+| **06** | `06_MasterData_Entry.cpt` | **M6: 主数据应急填报（2 Sheet 统一红头视觉）**：<br>`FiscalCalendarEntry` / `SalesManagerEntry` | `DS_SM_FFI_HANA_WRITE` | `ODS.EXCEL_FISCAL_CALENDAR`<br>`ODS.EXCEL_SALES_MANAGERS_REPS` | 统一 SMI/FFI 红头边框风格；默认由 Java 自动同步 `MANWAHCRM` 3 张手工表，本模板留作管理员应急核查/维护 |
 
 ---
 

@@ -7,9 +7,7 @@
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
         <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
       </Connection>
-      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN
-FROM DW.DIM_COMPANY
-ORDER BY COMPANY_CODE]]></Query>
+      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
     </TableData>
 
     <TableData name="ds_dict_fiscal_year" class="com.fr.data.impl.DBTableData">
@@ -18,10 +16,7 @@ ORDER BY COMPANY_CODE]]></Query>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
         <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
       </Connection>
-      <Query><![CDATA[SELECT DISTINCT FISCAL_YEAR
-FROM DW.DIM_CALENDAR
-WHERE FISCAL_YEAR BETWEEN 2018 AND YEAR(CURRENT_DATE) + 1
-ORDER BY FISCAL_YEAR DESC]]></Query>
+      <Query><![CDATA[SELECT DISTINCT FISCAL_YEAR FROM DW.DIM_CALENDAR WHERE FISCAL_YEAR BETWEEN 2017 AND YEAR(CURRENT_DATE) + 1 ORDER BY FISCAL_YEAR DESC]]></Query>
     </TableData>
 
     <TableData name="ds_dict_manager" class="com.fr.data.impl.DBTableData">
@@ -34,14 +29,29 @@ ORDER BY FISCAL_YEAR DESC]]></Query>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT SM.SALES_MANAGER_ID, SM.SALES_MANAGER_NAME
 FROM DW.DIM_CUSTOMER C
-INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
-    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
-   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U ON U.CUSTOMER_KEY = C.CUSTOMER_KEY AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
 LEFT OUTER JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = C.SALES_REP_KEY
 LEFT OUTER JOIN DW.DIM_SALES_MANAGER SM ON SM.SALES_MANAGER_ID = SR.SALES_MANAGER_ID
 WHERE SM.SALES_MANAGER_ID IS NOT NULL
   ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
 ORDER BY SM.SALES_MANAGER_NAME]]></Query>
+    </TableData>
+
+    <TableData name="ds_dict_rep" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT SR.SALES_REP_KEY, SR.SALES_REP_NAME || ' (' || SR.COMPANY_CODE || '-' || SR.SALES_REP_CODE || ')' AS REP_DISPLAY
+FROM DW.DIM_CUSTOMER C
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U ON U.CUSTOMER_KEY = C.CUSTOMER_KEY AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+INNER JOIN DW.DIM_SALES_REP SR ON SR.SALES_REP_KEY = C.SALES_REP_KEY
+WHERE 1 = 1
+  ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+ORDER BY REP_DISPLAY]]></Query>
     </TableData>
 
     <TableData name="ds_dict_groupsfi" class="com.fr.data.impl.DBTableData">
@@ -54,20 +64,131 @@ ORDER BY SM.SALES_MANAGER_NAME]]></Query>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT C.CUSTOMER_GROUP_SFI
 FROM DW.DIM_CUSTOMER C
-INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
-    ON U.CUSTOMER_KEY = C.CUSTOMER_KEY
-   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U ON U.CUSTOMER_KEY = C.CUSTOMER_KEY AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
 WHERE 1 = 1
   ${if(len(p_Company) == 0, "", " AND C.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
 ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
     </TableData>
 
+    <TableData name="ds_dict_covertype" class="com.fr.data.impl.DBTableData">
+      <Parameters/>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT DISTINCT COVER_TYPE_NAME FROM DW.DIM_COVER_TYPE WHERE COVER_TYPE_NAME IS NOT NULL ORDER BY COVER_TYPE_NAME]]></Query>
+    </TableData>
+
+    <TableData name="ds_fiscal_stats" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_FiscalYear"/><O t="I">2026</O></Parameter>
+        <Parameter><Attributes name="p_FiscalQuarter"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_FiscalPeriod"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Manager"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Rep"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_GroupSFI"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_CoverType"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    COALESCE(SUM(V.NET_SALE_AMT), 0) AS NET_SALES_SUM,
+    COALESCE(AVG(V.NET_SALE_AMT), 0) AS NET_SALES_AVG,
+    COALESCE(MIN(V.NET_SALE_AMT), 0) AS NET_SALES_MIN,
+    COALESCE(MAX(V.NET_SALE_AMT), 0) AS NET_SALES_MAX
+FROM ADS.V_FR_SALES_LINE_DETAIL V
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
+    ON U.CUSTOMER_KEY = V.CUSTOMER_KEY
+   AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE V.FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')
+  ${if(len(p_FiscalQuarter) == 0, "", " AND V.FISCAL_QUARTER IN ('" + replace(replace(p_FiscalQuarter, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_FiscalPeriod) == 0, "", " AND TO_NVARCHAR(V.FISCAL_PERIOD) IN ('" + replace(replace(p_FiscalPeriod, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Company) == 0, "", " AND V.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Manager) == 0, "", " AND V.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Rep) == 0, "", " AND V.SALES_REP_KEY IN ('" + replace(replace(p_Rep, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_GroupSFI) == 0, "", " AND V.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_CoverType) == 0, "", " AND V.COVER_TYPE_NAME IN ('" + replace(replace(p_CoverType, "'", "''"), ",", "','") + "')")}]]></Query>
+    </TableData>
+
+    <TableData name="ds_sales_by_fy" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_FiscalYear"/><O t="I">2026</O></Parameter>
+        <Parameter><Attributes name="p_FiscalQuarter"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_FiscalPeriod"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Manager"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Rep"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_GroupSFI"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_CoverType"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    F.FISCAL_YEAR,
+    SUM(F.NET_SALE_AMT) AS NET_SALE_AMT
+FROM ADS.V_FR_FISCAL_SALES_SUMMARY F
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U ON U.CUSTOMER_KEY = F.CUSTOMER_KEY AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE F.FISCAL_YEAR BETWEEN 2017 AND TO_INT('${replace(p_FiscalYear, "'", "")}')
+  ${if(len(p_FiscalQuarter) == 0, "", " AND F.FISCAL_QUARTER IN ('" + replace(replace(p_FiscalQuarter, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_FiscalPeriod) == 0, "", " AND TO_NVARCHAR(F.FISCAL_PERIOD) IN ('" + replace(replace(p_FiscalPeriod, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Company) == 0, "", " AND F.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Manager) == 0, "", " AND F.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Rep) == 0, "", " AND F.SALES_REP_KEY IN ('" + replace(replace(p_Rep, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_GroupSFI) == 0, "", " AND F.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_CoverType) == 0, "", " AND F.COVER_TYPE_NAME IN ('" + replace(replace(p_CoverType, "'", "''"), ",", "','") + "')")}
+GROUP BY F.FISCAL_YEAR
+ORDER BY F.FISCAL_YEAR ASC]]></Query>
+    </TableData>
+
+    <TableData name="ds_fiscal_rep_mix" class="com.fr.data.impl.DBTableData">
+      <Parameters>
+        <Parameter><Attributes name="p_FiscalYear"/><O t="I">2026</O></Parameter>
+        <Parameter><Attributes name="p_FiscalQuarter"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_FiscalPeriod"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Manager"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Rep"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_GroupSFI"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_CoverType"/><O><![CDATA[]]></O></Parameter>
+      </Parameters>
+      <Attributes maxMemRowCount="-1"/>
+      <Connection class="com.fr.data.impl.NameDatabaseConnection">
+        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+      </Connection>
+      <Query><![CDATA[SELECT
+    F.SALES_REP_NAME,
+    F.PRODUCT_TYPE_NAME,
+    SUM(F.QTY_SHIPPED)  AS SHIP_QTY,
+    SUM(F.NET_SALE_AMT) AS SHIP_AMT
+FROM ADS.V_FR_FISCAL_SALES_SUMMARY F
+INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U ON U.CUSTOMER_KEY = F.CUSTOMER_KEY AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+WHERE F.FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')
+  ${if(len(p_FiscalQuarter) == 0, "", " AND F.FISCAL_QUARTER IN ('" + replace(replace(p_FiscalQuarter, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_FiscalPeriod) == 0, "", " AND TO_NVARCHAR(F.FISCAL_PERIOD) IN ('" + replace(replace(p_FiscalPeriod, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Company) == 0, "", " AND F.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Manager) == 0, "", " AND F.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Rep) == 0, "", " AND F.SALES_REP_KEY IN ('" + replace(replace(p_Rep, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_GroupSFI) == 0, "", " AND F.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_CoverType) == 0, "", " AND F.COVER_TYPE_NAME IN ('" + replace(replace(p_CoverType, "'", "''"), ",", "','") + "')")}
+GROUP BY F.SALES_REP_NAME, F.PRODUCT_TYPE_NAME
+ORDER BY F.SALES_REP_NAME ASC, F.PRODUCT_TYPE_NAME ASC]]></Query>
+    </TableData>
+
     <TableData name="ds_fiscal_yoy" class="com.fr.data.impl.DBTableData">
       <Parameters>
         <Parameter><Attributes name="p_FiscalYear"/><O t="I">2026</O></Parameter>
+        <Parameter><Attributes name="p_FiscalQuarter"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_FiscalPeriod"/><O><![CDATA[]]></O></Parameter>
         <Parameter><Attributes name="p_Company"/><O><![CDATA[]]></O></Parameter>
         <Parameter><Attributes name="p_Manager"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_Rep"/><O><![CDATA[]]></O></Parameter>
         <Parameter><Attributes name="p_GroupSFI"/><O><![CDATA[]]></O></Parameter>
+        <Parameter><Attributes name="p_CoverType"/><O><![CDATA[]]></O></Parameter>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
@@ -79,32 +200,25 @@ ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
         F.FISCAL_YEAR,
         F.FISCAL_QUARTER,
         F.FISCAL_PERIOD,
-        F.SALES_MANAGER_NAME,
-        F.CUSTOMER_GROUP_SFI,
-        F.PRODUCT_TYPE_NAME,
         SUM(F.QTY_SHIPPED)      AS QTY_SHIPPED,
         SUM(F.NET_SALE_AMT)     AS NET_SALE_AMT,
-        SUM(F.TOTAL_COST)       AS TOTAL_COST,
         SUM(F.GROSS_MARGIN_AMT) AS GROSS_MARGIN_AMT
     FROM ADS.V_FR_FISCAL_SALES_SUMMARY F
-    INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U
-        ON U.CUSTOMER_KEY = F.CUSTOMER_KEY
-       AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
+    INNER JOIN ADS.V_FR_AUTH_USER_SCOPE U ON U.CUSTOMER_KEY = F.CUSTOMER_KEY AND U.FINE_USERNAME = '${replace(fine_username, "'", "''")}'
     WHERE F.FISCAL_YEAR IN (TO_INT('${replace(p_FiscalYear, "'", "")}'), TO_INT('${replace(p_FiscalYear, "'", "")}') - 1)
-      ${if(len(p_Company) == 0, "", " AND F.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
-      ${if(len(p_Manager) == 0, "", " AND F.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
-      ${if(len(p_GroupSFI) == 0, "", " AND F.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
-    GROUP BY
-        F.COMPANY_CODE, F.FISCAL_YEAR, F.FISCAL_QUARTER, F.FISCAL_PERIOD,
-        F.SALES_MANAGER_NAME, F.CUSTOMER_GROUP_SFI, F.PRODUCT_TYPE_NAME
+  ${if(len(p_FiscalQuarter) == 0, "", " AND F.FISCAL_QUARTER IN ('" + replace(replace(p_FiscalQuarter, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_FiscalPeriod) == 0, "", " AND TO_NVARCHAR(F.FISCAL_PERIOD) IN ('" + replace(replace(p_FiscalPeriod, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Company) == 0, "", " AND F.COMPANY_CODE IN ('" + replace(replace(p_Company, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Manager) == 0, "", " AND F.SALES_MANAGER_ID IN ('" + replace(replace(p_Manager, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_Rep) == 0, "", " AND F.SALES_REP_KEY IN ('" + replace(replace(p_Rep, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_GroupSFI) == 0, "", " AND F.CUSTOMER_GROUP_SFI IN ('" + replace(replace(p_GroupSFI, "'", "''"), ",", "','") + "')")}
+  ${if(len(p_CoverType) == 0, "", " AND F.COVER_TYPE_NAME IN ('" + replace(replace(p_CoverType, "'", "''"), ",", "','") + "')")}
+    GROUP BY F.COMPANY_CODE, F.FISCAL_YEAR, F.FISCAL_QUARTER, F.FISCAL_PERIOD
 )
 SELECT
     COMPANY_CODE,
     FISCAL_QUARTER,
     FISCAL_PERIOD,
-    SALES_MANAGER_NAME,
-    CUSTOMER_GROUP_SFI,
-    PRODUCT_TYPE_NAME,
     SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')     THEN QTY_SHIPPED      ELSE 0 END) AS CY_QTY,
     SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')     THEN NET_SALE_AMT     ELSE 0 END) AS CY_NET_SALES,
     SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}')     THEN GROSS_MARGIN_AMT ELSE 0 END) AS CY_GROSS_MARGIN,
@@ -112,103 +226,179 @@ SELECT
     SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}') - 1 THEN NET_SALE_AMT     ELSE 0 END) AS PY_NET_SALES,
     SUM(CASE WHEN FISCAL_YEAR = TO_INT('${replace(p_FiscalYear, "'", "")}') - 1 THEN GROSS_MARGIN_AMT ELSE 0 END) AS PY_GROSS_MARGIN
 FROM BASE
-GROUP BY COMPANY_CODE, FISCAL_QUARTER, FISCAL_PERIOD, SALES_MANAGER_NAME, CUSTOMER_GROUP_SFI, PRODUCT_TYPE_NAME
+GROUP BY COMPANY_CODE, FISCAL_QUARTER, FISCAL_PERIOD
 ORDER BY COMPANY_CODE, FISCAL_QUARTER, FISCAL_PERIOD]]></Query>
     </TableData>
   </TableDataMap>
 
-  <Report class="com.fr.report.worksheet.WorkSheet" name="sheet1">
+  <Report class="com.fr.report.worksheet.WorkSheet" name="Fiscal_Rep_Product_Mix">
     <ReportPageAttr>
-      <HR F="0" T="2"/>
+      <HR F="0" T="4"/>
       <FR/>
       <HC/>
       <FC/>
     </ReportPageAttr>
     <ColumnPrivilegeControl/>
     <RowPrivilegeControl/>
-    <RowHeight defaultValue="723900">
-      <RowHeight index="0" height="1295400"/>
-      <RowHeight index="1" height="457200"/>
-      <RowHeight index="2" height="990600"/>
-      <RowHeight index="3" height="838200"/>
-      <RowHeight index="4" height="914400"/>
+    <RowHeight defaultValue="762000">
+      <RowHeight index="0" height="1219200"/>
+      <RowHeight index="1" height="723900"/>
+      <RowHeight index="2" height="266700"/>
+      <RowHeight index="3" height="800100"/>
+      <RowHeight index="4" height="762000"/>
+      <RowHeight index="5" height="723900"/>
+      <RowHeight index="6" height="762000"/>
+      <RowHeight index="7" height="838200"/>
+      <RowHeight index="8" height="381000"/>
+      <RowHeight index="9" height="762000"/>
+      <RowHeight index="10" height="762000"/>
     </RowHeight>
-    <ColumnWidth defaultValue="3429000">
-      <ColumnWidth index="0" width="2286000"/>
-      <ColumnWidth index="1" width="2667000"/>
-      <ColumnWidth index="2" width="2476500"/>
-      <ColumnWidth index="3" width="3810000"/>
-      <ColumnWidth index="4" width="3810000"/>
-      <ColumnWidth index="5" width="3429000"/>
+    <ColumnWidth defaultValue="3238500">
+      <ColumnWidth index="0" width="4191000"/>
+      <ColumnWidth index="1" width="3619500"/>
+      <ColumnWidth index="2" width="2667000"/>
+      <ColumnWidth index="3" width="3619500"/>
+      <ColumnWidth index="4" width="2476500"/>
+      <ColumnWidth index="5" width="2857500"/>
       <ColumnWidth index="6" width="2857500"/>
-      <ColumnWidth index="7" width="3810000"/>
-      <ColumnWidth index="8" width="3810000"/>
-      <ColumnWidth index="9" width="2857500"/>
-      <ColumnWidth index="10" width="2857500"/>
+      <ColumnWidth index="7" width="571500"/>
+      <ColumnWidth index="8" width="3238500"/>
+      <ColumnWidth index="9" width="3810000"/>
     </ColumnWidth>
     <CellElementList>
-      <C c="0" r="0" cs="11" s="0">
-        <O t="Formula" class="Formula"><Attributes><![CDATA[="SMI & FFI 财年销售同比分析 (M2: FISCALSALES — FY" + $p_FiscalYear + " vs FY" + ($p_FiscalYear - 1) + ")"]]></Attributes></O>
-      </C>
+      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O></C>
+      <C c="2" r="0" cs="6" s="0"><O><![CDATA[Fiscal Calendar - Sales Analysis]]></O></C>
+      <C c="8" r="0" cs="2" s="28"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O></C>
+      <C c="2" r="1" cs="8" s="2"><O t="Formula" class="Formula"><Attributes><![CDATA[="FiscalYear: " + $p_FiscalYear + IF(LEN($p_FiscalQuarter)=0, "  |  FiscalQuarter: All", "  |  FiscalQuarter: " + $p_FiscalQuarter) + IF(LEN($p_FiscalPeriod)=0, "  |  FiscalPeriod: 01~12", "  |  FiscalPeriod: " + $p_FiscalPeriod) + IF(LEN($p_CoverType)=0, "", "  |  CoverType: " + $p_CoverType)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="9" cs="2" s="27"><O><![CDATA[Sales Analysis]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="2" r="9" cs="2" s="27"><O><![CDATA[Customer / Style / Cover]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="4" r="9" cs="2" s="27"><O><![CDATA[Period Comparison]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="6" r="9" s="27"><O><![CDATA[Sales Over Time]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="10" cs="2" s="28"><O><![CDATA[● Rep Product Mix]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="2" r="10" cs="2" s="27"><O><![CDATA[Sales % by Cover Type]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="4" r="10" cs="2" s="27"><O><![CDATA[Placements]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="6" r="10" s="27"><O><![CDATA[Top 10 Groups]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="3" cs="7" s="3"><O><![CDATA[Rep Product Mix (Fiscal Calendar)]]></O></C>
+      <C c="0" r="4" s="6"><O><![CDATA[Sales Rep]]></O></C>
+      <C c="1" r="4" s="6"><O><![CDATA[Product Type]]></O></C>
+      <C c="2" r="4" s="8"><O><![CDATA[Ship Qty]]></O></C>
+      <C c="3" r="4" s="8"><O><![CDATA[Ship $]]></O></C>
+      <C c="4" r="4" s="8"><O><![CDATA[% of $]]></O></C>
+      <C c="5" r="4" s="8"><O><![CDATA[AUP]]></O></C>
+      <C c="6" r="4" s="8"><O><![CDATA[Overall AUP]]></O></C>
+      <C c="0" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_fiscal_rep_mix" columnName="SALES_REP_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><Expand dir="0"/></C>
+      <C c="1" r="5" s="9"><O t="DSColumn"><Attributes dsName="ds_fiscal_rep_mix" columnName="PRODUCT_TYPE_NAME"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><Expand dir="0"/></C>
+      <C c="2" r="5" s="11"><O t="DSColumn"><Attributes dsName="ds_fiscal_rep_mix" columnName="SHIP_QTY"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O></C>
+      <C c="3" r="5" s="12"><O t="DSColumn"><Attributes dsName="ds_fiscal_rep_mix" columnName="SHIP_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O></C>
+      <C c="4" r="5" s="13"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D7=0, 0, D6/D7)]]></Attributes></O></C>
+      <C c="5" r="5" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(C6=0, 0, D6/C6)]]></Attributes></O></C>
+      <C c="6" r="5" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(C8=0, 0, D8/C8)]]></Attributes></O></C>
+      <C c="1" r="6" s="17"><O><![CDATA[Total]]></O><Expand leftParentDefault="false" left="A6"/></C>
+      <C c="2" r="6" s="18"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(C6)]]></Attributes></O><Expand leftParentDefault="false" left="A6"/></C>
+      <C c="3" r="6" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(D6)]]></Attributes></O><Expand leftParentDefault="false" left="A6"/></C>
+      <C c="4" r="6" s="20"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D7=0, 0, 1)]]></Attributes></O><Expand leftParentDefault="false" left="A6"/></C>
+      <C c="5" r="6" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(C7=0, 0, D7/C7)]]></Attributes></O><Expand leftParentDefault="false" left="A6"/></C>
+      <C c="6" r="6" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(C8=0, 0, D8/C8)]]></Attributes></O><Expand leftParentDefault="false" left="A6"/></C>
+      <C c="0" r="7" cs="2" s="17"><O><![CDATA[Fiscal Grand Total]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="2" r="7" s="18"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(C6)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="3" r="7" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(D6)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="4" r="7" s="20"><O t="Formula" class="Formula"><Attributes><![CDATA[=1]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="5" r="7" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(C8=0, 0, D8/C8)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="6" r="7" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(C8=0, 0, D8/C8)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="3" cs="2" s="3"><O><![CDATA[Sales]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="4" s="23"><O><![CDATA[Sum]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="4" s="24"><O t="DSColumn"><Attributes dsName="ds_fiscal_stats" columnName="NET_SALES_SUM"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="5" s="23"><O><![CDATA[Average]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="5" s="24"><O t="DSColumn"><Attributes dsName="ds_fiscal_stats" columnName="NET_SALES_AVG"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="6" s="23"><O><![CDATA[Min]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="6" s="24"><O t="DSColumn"><Attributes dsName="ds_fiscal_stats" columnName="NET_SALES_MIN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="7" s="23"><O><![CDATA[Max]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="7" s="24"><O t="DSColumn"><Attributes dsName="ds_fiscal_stats" columnName="NET_SALES_MAX"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="9" cs="2" s="3"><O><![CDATA[Sales by Fiscal Year]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="10" s="6"><O><![CDATA[Fiscal Year]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="10" s="8"><O><![CDATA[Net Sales]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="11" s="17"><O><![CDATA[Total]]></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="11" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(J13)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="8" r="12" s="10"><O t="DSColumn"><Attributes dsName="ds_sales_by_fy" columnName="FISCAL_YEAR"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><Expand dir="0" leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="12" s="12"><O t="DSColumn"><Attributes dsName="ds_sales_by_fy" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O><Expand leftParentDefault="false" left="I13"/></C>
+    </CellElementList>
+    <ReportAttrSet>
+      <ReportSettings headerHeight="0" footerHeight="0">
+        <PaperSetting orientation="1"/>
+      </ReportSettings>
+    </ReportAttrSet>
+  </Report>
 
-      <C c="0" r="2" s="1"><O><![CDATA[公司]]></O></C>
-      <C c="1" r="2" s="1"><O><![CDATA[财季]]></O></C>
-      <C c="2" r="2" s="1"><O><![CDATA[财月]]></O></C>
-      <C c="3" r="2" s="1"><O><![CDATA[本财年净销 (CY)]]></O></C>
-      <C c="4" r="2" s="1"><O><![CDATA[上财年净销 (PY)]]></O></C>
-      <C c="5" r="2" s="1"><O><![CDATA[同比差额 (YoY $)]]></O></C>
-      <C c="6" r="2" s="1"><O><![CDATA[同比增长率 (YoY %)]]></O></C>
-      <C c="7" r="2" s="1"><O><![CDATA[本财年毛利 (CY)]]></O></C>
-      <C c="8" r="2" s="1"><O><![CDATA[上财年毛利 (PY)]]></O></C>
-      <C c="9" r="2" s="1"><O><![CDATA[本财年毛利率]]></O></C>
-      <C c="10" r="2" s="1"><O><![CDATA[上财年毛利率]]></O></C>
-
-      <C c="0" r="3" s="2">
-        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
-        <Expand dir="0"/>
-      </C>
-      <C c="1" r="3" s="2">
-        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
-        <Expand dir="0"/>
-      </C>
-      <C c="2" r="3" s="2">
-        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O>
-        <Expand dir="0"/>
-      </C>
-      <C c="3" r="3" s="3">
-        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="CY_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
-      </C>
-      <C c="4" r="3" s="3">
-        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="PY_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
-      </C>
-      <C c="5" r="3" s="3">
-        <O t="Formula" class="Formula"><Attributes><![CDATA[=D4 - E4]]></Attributes></O>
-      </C>
-      <C c="6" r="3" s="4">
-        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E4=0, 0, (D4 - E4)/E4)]]></Attributes></O>
-      </C>
-      <C c="7" r="3" s="3">
-        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="CY_GROSS_MARGIN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
-      </C>
-      <C c="8" r="3" s="3">
-        <O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="PY_GROSS_MARGIN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O>
-      </C>
-      <C c="9" r="3" s="4">
-        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D4=0, 0, H4/D4)]]></Attributes></O>
-      </C>
-      <C c="10" r="3" s="4">
-        <O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E4=0, 0, I4/E4)]]></Attributes></O>
-      </C>
-
-      <C c="0" r="4" cs="3" s="5"><O><![CDATA[全财年合计 (YTD Total)]]></O></C>
-      <C c="3" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(D4)]]></Attributes></O></C>
-      <C c="4" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(E4)]]></Attributes></O></C>
-      <C c="5" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=D5 - E5]]></Attributes></O></C>
-      <C c="6" r="4" s="7"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E5=0, 0, (D5 - E5)/E5)]]></Attributes></O></C>
-      <C c="7" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(H4)]]></Attributes></O></C>
-      <C c="8" r="4" s="6"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(I4)]]></Attributes></O></C>
-      <C c="9" r="4" s="7"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D5=0, 0, H5/D5)]]></Attributes></O></C>
-      <C c="10" r="4" s="7"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E5=0, 0, I5/E5)]]></Attributes></O></C>
+  <Report class="com.fr.report.worksheet.WorkSheet" name="Fiscal_YoY_Comparison">
+    <ReportPageAttr>
+      <HR F="0" T="5"/>
+      <FR/>
+      <HC/>
+      <FC/>
+    </ReportPageAttr>
+    <ColumnPrivilegeControl/>
+    <RowPrivilegeControl/>
+    <RowHeight defaultValue="762000">
+      <RowHeight index="0" height="1219200"/>
+      <RowHeight index="1" height="723900"/>
+      <RowHeight index="2" height="266700"/>
+      <RowHeight index="3" height="800100"/>
+      <RowHeight index="4" height="762000"/>
+      <RowHeight index="5" height="800100"/>
+      <RowHeight index="6" height="723900"/>
+    </RowHeight>
+    <ColumnWidth defaultValue="3238500">
+      <ColumnWidth index="0" width="2286000"/>
+      <ColumnWidth index="1" width="2476500"/>
+      <ColumnWidth index="2" width="2476500"/>
+      <ColumnWidth index="3" width="3619500"/>
+      <ColumnWidth index="4" width="3619500"/>
+      <ColumnWidth index="5" width="3238500"/>
+      <ColumnWidth index="6" width="2476500"/>
+      <ColumnWidth index="7" width="3619500"/>
+      <ColumnWidth index="8" width="3619500"/>
+      <ColumnWidth index="9" width="2667000"/>
+      <ColumnWidth index="10" width="2667000"/>
+    </ColumnWidth>
+    <CellElementList>
+      <C c="0" r="0" cs="2" s="1"><O><![CDATA[FUSION / SMI]]></O></C>
+      <C c="2" r="0" cs="7" s="0"><O><![CDATA[Fiscal Calendar - YoY Comparison]]></O></C>
+      <C c="9" r="0" cs="2" s="28"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(LEN($p_Company)=0, "Company: SMI + FFI", "Company: " + $p_Company)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="1" cs="2" s="3"><O><![CDATA[Current Selections]]></O></C>
+      <C c="2" r="1" cs="9" s="2"><O t="Formula" class="Formula"><Attributes><![CDATA[="FiscalYear: " + $p_FiscalYear + IF(LEN($p_FiscalQuarter)=0, "  |  FiscalQuarter: All", "  |  FiscalQuarter: " + $p_FiscalQuarter) + IF(LEN($p_FiscalPeriod)=0, "  |  FiscalPeriod: 01~12", "  |  FiscalPeriod: " + $p_FiscalPeriod) + IF(LEN($p_CoverType)=0, "", "  |  CoverType: " + $p_CoverType)]]></Attributes></O><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="0" r="3" cs="11" s="3"><O t="Formula" class="Formula"><Attributes><![CDATA[="Fiscal YoY Comparison — FY" + $p_FiscalYear + " vs FY" + ($p_FiscalYear - 1)]]></Attributes></O></C>
+      <C c="0" r="4" s="7"><O><![CDATA[Company]]></O></C>
+      <C c="1" r="4" s="7"><O><![CDATA[Fiscal Qtr]]></O></C>
+      <C c="2" r="4" s="7"><O><![CDATA[Fiscal Period]]></O></C>
+      <C c="3" r="4" s="8"><O><![CDATA[CY Net Sales ($)]]></O></C>
+      <C c="4" r="4" s="8"><O><![CDATA[PY Net Sales ($)]]></O></C>
+      <C c="5" r="4" s="8"><O><![CDATA[YoY Diff ($)]]></O></C>
+      <C c="6" r="4" s="8"><O><![CDATA[YoY %]]></O></C>
+      <C c="7" r="4" s="8"><O><![CDATA[CY Gross Margin ($)]]></O></C>
+      <C c="8" r="4" s="8"><O><![CDATA[PY Gross Margin ($)]]></O></C>
+      <C c="9" r="4" s="8"><O><![CDATA[CY Margin %]]></O></C>
+      <C c="10" r="4" s="8"><O><![CDATA[PY Margin %]]></O></C>
+      <C c="0" r="5" cs="3" s="17"><O><![CDATA[YTD Total]]></O></C>
+      <C c="3" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(D7)]]></Attributes></O></C>
+      <C c="4" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(E7)]]></Attributes></O></C>
+      <C c="5" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=D6 - E6]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[PositiveGreen]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ > 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-16744448"/></HighlightAction></Highlight><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[NegativeRed]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ < 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-3407872"/></HighlightAction></Highlight></HighlightList></C>
+      <C c="6" r="5" s="20"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E6=0, 0, (D6 - E6)/E6)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[PositiveGreen]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ > 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-16744448"/></HighlightAction></Highlight><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[NegativeRed]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ < 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-3407872"/></HighlightAction></Highlight></HighlightList></C>
+      <C c="7" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(H7)]]></Attributes></O></C>
+      <C c="8" r="5" s="19"><O t="Formula" class="Formula"><Attributes><![CDATA[=SUM(I7)]]></Attributes></O></C>
+      <C c="9" r="5" s="21"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D6=0, 0, H6/D6)]]></Attributes></O></C>
+      <C c="10" r="5" s="21"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E6=0, 0, I6/E6)]]></Attributes></O></C>
+      <C c="0" r="6" s="10"><O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="COMPANY_CODE"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><Expand dir="0"/></C>
+      <C c="1" r="6" s="10"><O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="FISCAL_QUARTER"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><Expand dir="0"/></C>
+      <C c="2" r="6" s="10"><O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="FISCAL_PERIOD"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"/></O><Expand dir="0"/></C>
+      <C c="3" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="CY_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O></C>
+      <C c="4" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="PY_NET_SALES"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O></C>
+      <C c="5" r="6" s="12"><O t="Formula" class="Formula"><Attributes><![CDATA[=D7 - E7]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[PositiveGreen]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ > 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-16744448"/></HighlightAction></Highlight><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[NegativeRed]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ < 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-3407872"/></HighlightAction></Highlight></HighlightList></C>
+      <C c="6" r="6" s="13"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E7=0, 0, (D7 - E7)/E7)]]></Attributes></O><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[PositiveGreen]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ > 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-16744448"/></HighlightAction></Highlight><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[NegativeRed]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[$$$ < 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ForegroundHighlightAction"><Foreground color="-3407872"/></HighlightAction></Highlight></HighlightList></C>
+      <C c="7" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="CY_GROSS_MARGIN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O></C>
+      <C c="8" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_fiscal_yoy" columnName="PY_GROSS_MARGIN"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG></O></C>
+      <C c="9" r="6" s="14"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(D7=0, 0, H7/D7)]]></Attributes></O></C>
+      <C c="10" r="6" s="14"><O t="Formula" class="Formula"><Attributes><![CDATA[=IF(E7=0, 0, I7/E7)]]></Attributes></O></C>
     </CellElementList>
     <ReportAttrSet>
       <ReportSettings headerHeight="0" footerHeight="0">
@@ -219,94 +409,182 @@ ORDER BY COMPANY_CODE, FISCAL_QUARTER, FISCAL_PERIOD]]></Query>
 
   <ReportParameterAttr>
     <Attributes showWindow="true" delayPlaying="true" windowPosition="1" align="0"/>
-    <PWTitle><![CDATA[财年同比查询条件]]></PWTitle>
+    <PWTitle><![CDATA[Fiscal Calendar — Make Selections]]></PWTitle>
     <ParameterUI class="com.fr.form.main.parameter.FormParameterUI">
       <Parameters/>
       <Layout class="com.fr.form.ui.container.WParameterLayout">
         <WidgetName name="para"/>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_fy"/><WidgetValue><O><![CDATA[目标财年:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="20" y="15" width="75" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_fy"/><WidgetValue><O><![CDATA[Fiscal Year:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="15" y="12" width="75" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboBox">
-            <WidgetName name="p_FiscalYear"/>
-            <Editable>false</Editable>
-            <WidgetValue><O t="I">2026</O></WidgetValue>
+            <WidgetName name="p_FiscalYear"/><Editable>false</Editable><WidgetValue><O t="I">2026</O></WidgetValue>
             <Dictionary class="com.fr.data.impl.TableDataDictionary">
               <FormulaDictAttr kiName="FISCAL_YEAR" viName="FISCAL_YEAR"/>
               <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_fiscal_year]]></Name></TableData></TableDataDictAttr>
             </Dictionary>
           </InnerWidget>
-          <BoundsAttr x="100" y="15" width="110" height="24"/>
+          <BoundsAttr x="92" y="12" width="95" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[公司:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="225" y="15" width="50" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_fq"/><WidgetValue><O><![CDATA[Fiscal Qtr:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="198" y="12" width="70" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboCheckBox">
-            <WidgetName name="p_Company"/>
-            <Editable>false</Editable>
-            <Dictionary class="com.fr.data.impl.TableDataDictionary">
-              <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_SHORT_CN"/>
-              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
-            </Dictionary>
-            <RAAttr isArray="false" delimiter=","/>
+            <WidgetName name="p_FiscalQuarter"/><Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.CustomDictionary"><CustomDictAttr>
+                <Dict key="Q1" value="Q1"/>
+                <Dict key="Q2" value="Q2"/>
+                <Dict key="Q3" value="Q3"/>
+                <Dict key="Q4" value="Q4"/>
+            </CustomDictAttr></Dictionary><RAAttr isArray="false" delimiter=","/>
           </InnerWidget>
-          <BoundsAttr x="280" y="15" width="140" height="24"/>
+          <BoundsAttr x="270" y="12" width="105" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_mgr"/><WidgetValue><O><![CDATA[销售经理:]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="435" y="15" width="75" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_fp"/><WidgetValue><O><![CDATA[Fiscal Period:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="385" y="12" width="85" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboCheckBox">
-            <WidgetName name="p_Manager"/>
-            <Editable>false</Editable>
+            <WidgetName name="p_FiscalPeriod"/><Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.CustomDictionary"><CustomDictAttr>
+                <Dict key="1" value="01"/>
+                <Dict key="2" value="02"/>
+                <Dict key="3" value="03"/>
+                <Dict key="4" value="04"/>
+                <Dict key="5" value="05"/>
+                <Dict key="6" value="06"/>
+                <Dict key="7" value="07"/>
+                <Dict key="8" value="08"/>
+                <Dict key="9" value="09"/>
+                <Dict key="10" value="10"/>
+                <Dict key="11" value="11"/>
+                <Dict key="12" value="12"/>
+            </CustomDictAttr></Dictionary><RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="472" y="12" width="140" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_co"/><WidgetValue><O><![CDATA[Company:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="622" y="12" width="65" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Company"/><Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="COMPANY_CODE" viName="COMPANY_DISPLAY"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_company]]></Name></TableData></TableDataDictAttr>
+            </Dictionary><RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="690" y="12" width="165" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.parameter.FormSubmitButton"><WidgetName name="btn_search"/><Text><![CDATA[Apply / 查询]]></Text></InnerWidget>
+          <BoundsAttr x="870" y="12" width="95" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_mgr"/><WidgetValue><O><![CDATA[RSM/Dir:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="15" y="44" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_Manager"/><Editable>false</Editable>
             <Dictionary class="com.fr.data.impl.TableDataDictionary">
               <FormulaDictAttr kiName="SALES_MANAGER_ID" viName="SALES_MANAGER_NAME"/>
               <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_manager]]></Name></TableData></TableDataDictAttr>
-            </Dictionary>
-            <RAAttr isArray="false" delimiter=","/>
+            </Dictionary><RAAttr isArray="false" delimiter=","/>
           </InnerWidget>
-          <BoundsAttr x="515" y="15" width="150" height="24"/>
+          <BoundsAttr x="92" y="44" width="155" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sfi"/><WidgetValue><O><![CDATA[大客户组(SFI):]]></O></WidgetValue></InnerWidget>
-          <BoundsAttr x="680" y="15" width="95" height="24"/>
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_rep"/><WidgetValue><O><![CDATA[Sales Rep:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="258" y="44" width="70" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
           <InnerWidget class="com.fr.form.ui.ComboCheckBox">
-            <WidgetName name="p_GroupSFI"/>
-            <Editable>false</Editable>
+            <WidgetName name="p_Rep"/><Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="SALES_REP_KEY" viName="REP_DISPLAY"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_rep]]></Name></TableData></TableDataDictAttr>
+            </Dictionary><RAAttr isArray="false" delimiter=","/>
+          </InnerWidget>
+          <BoundsAttr x="330" y="44" width="175" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_sfi"/><WidgetValue><O><![CDATA[Customer Grp:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="515" y="44" width="90" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_GroupSFI"/><Editable>false</Editable>
             <Dictionary class="com.fr.data.impl.TableDataDictionary">
               <FormulaDictAttr kiName="CUSTOMER_GROUP_SFI" viName="CUSTOMER_GROUP_SFI"/>
               <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_groupsfi]]></Name></TableData></TableDataDictAttr>
-            </Dictionary>
-            <RAAttr isArray="false" delimiter=","/>
+            </Dictionary><RAAttr isArray="false" delimiter=","/>
           </InnerWidget>
-          <BoundsAttr x="780" y="15" width="160" height="24"/>
+          <BoundsAttr x="608" y="44" width="155" height="24"/>
         </Widget>
         <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
-          <InnerWidget class="com.fr.form.parameter.FormSubmitButton">
-            <WidgetName name="btn_search"/>
-            <Text><![CDATA[查询]]></Text>
+          <InnerWidget class="com.fr.form.ui.Label"><WidgetName name="lbl_ct"/><WidgetValue><O><![CDATA[Cover Type:]]></O></WidgetValue></InnerWidget>
+          <BoundsAttr x="772" y="44" width="75" height="24"/>
+        </Widget>
+        <Widget class="com.fr.form.ui.container.WAbsoluteLayout$BoundsWidget">
+          <InnerWidget class="com.fr.form.ui.ComboCheckBox">
+            <WidgetName name="p_CoverType"/><Editable>false</Editable>
+            <Dictionary class="com.fr.data.impl.TableDataDictionary">
+              <FormulaDictAttr kiName="COVER_TYPE_NAME" viName="COVER_TYPE_NAME"/>
+              <TableDataDictAttr><TableData class="com.fr.data.impl.NameTableData"><Name><![CDATA[ds_dict_covertype]]></Name></TableData></TableDataDictAttr>
+            </Dictionary><RAAttr isArray="false" delimiter=","/>
           </InnerWidget>
-          <BoundsAttr x="955" y="15" width="80" height="24"/>
+          <BoundsAttr x="848" y="44" width="120" height="24"/>
         </Widget>
       </Layout>
     </ParameterUI>
   </ReportParameterAttr>
 
   <StyleList>
-    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="112" foreground="-15790321"/></Style>
-    <Style horizontal_alignment="0" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-15786966"/></Style>
-    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="0" size="76" foreground="-15790321"/></Style>
-    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
-    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="0" size="76" foreground="-15790321"/></Style>
-    <Style horizontal_alignment="2" imageLayout="1"><FRFont name="Microsoft YaHei" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
-    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-15790321"/><Background name="ColorBackground" color="-986896"/></Style>
-    <Style horizontal_alignment="4" imageLayout="1"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Consolas" style="1" size="80" foreground="-16288939"/><Background name="ColorBackground" color="-986896"/></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="72000" paddingRight="57600"><FRFont name="Arial" style="1" size="144" foreground="-1703936"/></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="96" foreground="-1"/><Background name="ColorBackground" color="-14540254"/><Border><Top style="1" color="-3407872"/><Bottom style="2" color="-1703936"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-15066598"/><Background name="ColorBackground" color="-2571"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="80" foreground="-1"/><Background name="ColorBackground" color="-1703936"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="2" color="-1703936"/><Bottom style="1" color="-2500135"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="76" foreground="-10921639"/><Background name="ColorBackground" color="-1513240"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-3407872"/><Left style="1" color="-4210753"/><Right style="1" color="-4210753"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1052689"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" textStyle="0" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0;-#,##0;"-"]]></Format><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-723724"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="76" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.00%]]></Format><FRFont name="Arial" style="1" size="76" foreground="-16744448"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="72" foreground="-1"/><Background name="ColorBackground" color="-2359296"/><Border><Top style="1" color="-3407872"/><Bottom style="1" color="-3407872"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-1"/><Background name="ColorBackground" color="-10700708"/><Border><Top style="1" color="-16744448"/><Bottom style="1" color="-16744448"/><Left style="1" color="-16744448"/><Right style="1" color="-16744448"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="4" size="74" foreground="-16755252"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="72" foreground="-12882276"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="92" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-3407872"/><Right style="1" color="-3407872"/></Border></Style>
+    <Style horizontal_alignment="2" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[$#,##0.00;($#,##0.00)]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[0.0%]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="4" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><Format class="com.fr.base.CoreDecimalFormat"><![CDATA[#,##0.##]]></Format><FRFont name="Arial" style="1" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-394759"/><Border><Top style="1" color="-4210753"/><Bottom style="1" color="-4210753"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="1" size="88" foreground="-15066598"/><Background name="ColorBackground" color="-1116676"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
+    <Style horizontal_alignment="0" vertical_alignment="0" imageLayout="1" paddingLeft="57600" paddingRight="57600"><FRFont name="Arial" style="0" size="74" foreground="-15066598"/><Background name="ColorBackground" color="-1"/><Border><Top style="1" color="-2500135"/><Bottom style="1" color="-2500135"/><Left style="1" color="-2500135"/><Right style="1" color="-2500135"/></Border></Style>
   </StyleList>
 </WorkBook>
