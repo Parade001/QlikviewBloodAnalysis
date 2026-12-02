@@ -1,0 +1,421 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Download,
+  RotateCcw,
+  SlidersHorizontal,
+} from 'lucide-react';
+import type {
+  BiSkin,
+  DimensionKey,
+  MetricKey,
+  SelectionState,
+} from '../bi-core/types';
+import { DIMENSION_LABELS, extractSnapshot } from '../bi-core/selectionStore';
+import { formatCurrency, formatNumber, formatPercent } from '../bi-core/associativeEngine';
+import { biApi } from '../bi-core/apiClient';
+import { getSkinPalette } from '../components/skinStyles';
+
+interface MyReportsViewProps {
+  skin: BiSkin;
+  state: SelectionState;
+  canViewCost: boolean;
+  canExportRaw: boolean;
+}
+
+const AD_HOC_DIMENSIONS: DimensionKey[] = [
+  'company',
+  'year',
+  'quarter',
+  'month',
+  'fiscalYear',
+  'fiscalPeriod',
+  'salesRep',
+  'rsm',
+  'customer',
+  'customerGroup',
+  'productType',
+  'productSubType',
+  'styleGroup',
+  'collection',
+  'style',
+  'coverType',
+  'coverSubType',
+  'covers',
+  'shipState',
+  'shipCity',
+];
+
+const CORE_METRICS: Array<{ key: MetricKey; label: string; format: 'currency' | 'number' | 'percent'; costOnly?: boolean }> = [
+  { key: 'shipQty', label: 'Ship Qty', format: 'number' },
+  { key: 'shipDollars', label: 'Ship Dollars', format: 'currency' },
+  { key: 'shipSeats', label: 'Ship Seats', format: 'number' },
+  { key: 'openQty', label: 'Open Qty', format: 'number' },
+  { key: 'openDollars', label: 'Open Dollars', format: 'currency' },
+  { key: 'openSeats', label: 'Open Seats', format: 'number' },
+  { key: 'aup', label: 'AUP', format: 'currency' },
+  { key: 'totalCost', label: 'Total Cost', format: 'currency', costOnly: true },
+  { key: 'grossMarginAmt', label: 'Gross Margin $', format: 'currency', costOnly: true },
+  { key: 'grossMarginPct', label: 'Gross Margin %', format: 'percent', costOnly: true },
+];
+
+const DEFAULT_DIMS: DimensionKey[] = ['salesRep', 'styleGroup'];
+const DEFAULT_METRICS: MetricKey[] = ['shipQty', 'shipDollars', 'openQty', 'openDollars', 'aup'];
+
+export function MyReportsView({
+  skin,
+  state,
+  canViewCost,
+  canExportRaw,
+}: MyReportsViewProps) {
+  const palette = getSkinPalette(skin);
+  const [selectedDims, setSelectedDims] = useState<DimensionKey[]>(DEFAULT_DIMS);
+  const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>(DEFAULT_METRICS);
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [sqlPreview, setSqlPreview] = useState('');
+  const [engineUsed, setEngineUsed] = useState<'hana' | 'preview-mirror'>('preview-mirror');
+  const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [showSql, setShowSql] = useState(false);
+
+  const availableMetrics = useMemo(
+    () => CORE_METRICS.filter((m) => canViewCost || !m.costOnly),
+    [canViewCost],
+  );
+
+  // If user switches to a persona without canViewCost, prune any cost metrics from active selection
+  useEffect(() => {
+    if (!canViewCost) {
+      setSelectedMetrics((prev) =>
+        prev.filter((k) => !['totalCost', 'grossMarginAmt', 'grossMarginPct'].includes(k)),
+      );
+    }
+  }, [canViewCost]);
+
+  const snapshot = useMemo(() => extractSnapshot(state), [state]);
+  const includesOpenMetric = useMemo(
+    () => selectedMetrics.some((m) => m === 'openQty' || m === 'openDollars' || m === 'openSeats'),
+    [selectedMetrics],
+  );
+
+  useEffect(() => {
+    if (selectedDims.length === 0 || selectedMetrics.length === 0) {
+      setRows([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    biApi
+      .queryAggregate(
+        {
+          dimensions: selectedDims,
+          metrics: selectedMetrics,
+          filters: snapshot,
+          shipAndOpen: includesOpenMetric,
+          limit: 400,
+        },
+        controller.signal,
+      )
+      .then((res) => {
+        setRows(res.rows);
+        setSqlPreview(res.sqlPreview);
+        setEngineUsed(res.engine);
+      })
+      .catch(() => {
+        // Ignore aborted
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
+  }, [selectedDims, selectedMetrics, snapshot, includesOpenMetric]);
+
+  const toggleDim = (dim: DimensionKey) => {
+    setSelectedDims((prev) => {
+      if (prev.includes(dim)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((d) => d !== dim);
+      }
+      if (prev.length >= 6) return prev;
+      return [...prev, dim];
+    });
+  };
+
+  const moveDim = (dim: DimensionKey, direction: -1 | 1) => {
+    setSelectedDims((prev) => {
+      const idx = prev.indexOf(dim);
+      if (idx < 0) return prev;
+      const target = idx + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      [copy[idx], copy[target]] = [copy[target], copy[idx]];
+      return copy;
+    });
+  };
+
+  const toggleMetric = (metric: MetricKey) => {
+    setSelectedMetrics((prev) => {
+      if (prev.includes(metric)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((m) => m !== metric);
+      }
+      return [...prev, metric];
+    });
+  };
+
+  const handleReset = () => {
+    setSelectedDims(DEFAULT_DIMS);
+    setSelectedMetrics(DEFAULT_METRICS);
+  };
+
+  const handleExport = async () => {
+    if (!canExportRaw || rows.length === 0) return;
+    setExporting(true);
+    try {
+      const columns = [
+        ...selectedDims.map((d) => ({ header: DIMENSION_LABELS[d], key: d, width: 22 })),
+        ...selectedMetrics.map((m) => ({
+          header: CORE_METRICS.find((cm) => cm.key === m)?.label ?? m,
+          key: m,
+          width: 16,
+        })),
+      ];
+      await biApi.downloadExcelStream({
+        fileName: 'MyReports_AdHoc_Pivot',
+        sheetName: 'AdHocReport',
+        columns,
+        rows,
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const formatMetricValue = (key: MetricKey, raw: unknown): string => {
+    const val = Number(raw ?? 0);
+    const meta = CORE_METRICS.find((m) => m.key === key);
+    if (!meta) return String(val);
+    if (meta.format === 'currency') return formatCurrency(val);
+    if (meta.format === 'percent') return formatPercent(val);
+    return formatNumber(val);
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
+            My Reports — 自助式透视报表构建器 (Ad-hoc Builder)
+          </h1>
+          <div className="text-[11px] text-slate-500">
+            勾选左侧 20 个维度（最多选 6 个，支持上下调序）与中间核心指标，实时触发 Fastify 动态白名单聚合（自动启用 Ship + Open FULL OUTER JOIN CTE）
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSql((s) => !s)}
+            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            {showSql ? '隐藏 HANA SQL' : '查看生成 SQL'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+
+          {canExportRaw && (
+            <button
+              type="button"
+              disabled={exporting || rows.length === 0}
+              onClick={() => void handleExport()}
+              className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {exporting ? '导出中...' : '导出 Excel'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 3-Column QlikView My Reports Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Col 1: Select Dimensions (20 dims + Up/Down order) */}
+        <section className={`${palette.panelBorder} lg:col-span-3`}>
+          <div className={`px-2.5 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>1. Select Dimensions (20)</span>
+            <span className="text-[11px] opacity-90 tabular-nums">{selectedDims.length}/6</span>
+          </div>
+
+          {/* Active ordered dimensions */}
+          <div className="border-b border-slate-200 bg-slate-50 p-2">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+              已选列顺序（支持上下调序）
+            </div>
+            <div className="space-y-1">
+              {selectedDims.map((dim, idx) => (
+                <div
+                  key={dim}
+                  className="flex items-center justify-between rounded bg-[#22C55E]/20 border border-emerald-400/60 px-2 py-1 text-xs"
+                >
+                  <span className="font-medium text-slate-900 truncate">
+                    {idx + 1}. {DIMENSION_LABELS[dim]}
+                  </span>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveDim(dim, -1)}
+                      aria-label={`Move ${DIMENSION_LABELS[dim]} up`}
+                      className="p-0.5 text-slate-700 hover:bg-white rounded disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === selectedDims.length - 1}
+                      onClick={() => moveDim(dim, 1)}
+                      aria-label={`Move ${DIMENSION_LABELS[dim]} down`}
+                      className="p-0.5 text-slate-700 hover:bg-white rounded disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* All 20 dimensions checklist */}
+          <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-100">
+            {AD_HOC_DIMENSIONS.map((dim) => {
+              const checked = selectedDims.includes(dim);
+              return (
+                <label
+                  key={dim}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${
+                    checked ? 'bg-emerald-50 font-semibold text-slate-900' : 'hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleDim(dim)}
+                  />
+                  <span>{DIMENSION_LABELS[dim]}</span>
+                </label>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Col 2: Select Metrics */}
+        <section className={`${palette.panelBorder} lg:col-span-2`}>
+          <div className={`px-2.5 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>2. Metrics</span>
+            <span className="text-[11px] opacity-90 tabular-nums">{selectedMetrics.length}</span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {availableMetrics.map((m) => {
+              const checked = selectedMetrics.includes(m.key);
+              return (
+                <label
+                  key={m.key}
+                  className={`flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer transition-colors ${
+                    checked ? 'bg-emerald-50 font-semibold text-slate-900' : 'hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleMetric(m.key)}
+                  />
+                  <span>{m.label}</span>
+                </label>
+              );
+            })}
+          </div>
+          {!canViewCost && (
+            <div className="border-t border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-500">
+              当前角色 `CAN_VIEW_COST=0`，Total Cost 与 Gross Margin 指标已在服务端与前端双端剔除。
+            </div>
+          )}
+        </section>
+
+        {/* Col 3: Dynamic Pivot Result Table */}
+        <section className={`${palette.panelBorder} lg:col-span-7`}>
+          <div className={`px-3 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>3. Dynamic Ad-hoc Result ({includesOpenMetric ? 'Ship + Open FULL OUTER JOIN' : 'Shipped Sales'})</span>
+            <span className="text-[11px] opacity-90 tabular-nums">
+              {loading ? '聚合计算中...' : `${rows.length} rows · ${engineUsed === 'hana' ? 'SAP HANA Live' : 'HANA Mirror'}`}
+            </span>
+          </div>
+
+          {showSql && sqlPreview && (
+            <div className="border-b border-slate-200 bg-slate-900 p-3 text-[11px] text-slate-100 font-mono overflow-x-auto">
+              <div className="text-slate-400 mb-1">
+                -- Fastify 参数化白名单查询引擎自动生成（绝无 SQL 拼接注入风险）
+              </div>
+              <pre className="whitespace-pre-wrap">{sqlPreview}</pre>
+            </div>
+          )}
+
+          <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
+            <table className="w-full text-xs border-collapse tabular-nums">
+              <thead className="sticky top-0 z-10">
+                <tr className={palette.tableHeaderBg}>
+                  {selectedDims.map((dim) => (
+                    <th key={dim} className="px-2.5 py-1.5 text-left whitespace-nowrap">
+                      {DIMENSION_LABELS[dim]}
+                    </th>
+                  ))}
+                  {selectedMetrics.map((m) => (
+                    <th key={m} className="px-2.5 py-1.5 text-right whitespace-nowrap">
+                      {CORE_METRICS.find((cm) => cm.key === m)?.label ?? m}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50">
+                    {selectedDims.map((dim) => (
+                      <td key={dim} className="px-2.5 py-1.5 font-medium text-slate-800 whitespace-nowrap">
+                        {String(row[dim] ?? '-')}
+                      </td>
+                    ))}
+                    {selectedMetrics.map((m) => (
+                      <td key={m} className="px-2.5 py-1.5 text-right font-mono text-slate-900 whitespace-nowrap">
+                        {formatMetricValue(m, row[m])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+
+                {!loading && rows.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={selectedDims.length + selectedMetrics.length}
+                      className="px-4 py-8 text-center text-slate-400"
+                    >
+                      当前筛选条件下无聚合结果
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

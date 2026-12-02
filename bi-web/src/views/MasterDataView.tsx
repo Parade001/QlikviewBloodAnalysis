@@ -1,0 +1,550 @@
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Database, Plus, RefreshCw } from 'lucide-react';
+import type { BiSkin } from '../bi-core/types';
+import { biApi } from '../bi-core/apiClient';
+import { getSkinPalette } from '../components/skinStyles';
+
+interface MasterDataViewProps {
+  skin: BiSkin;
+  onMasterDataUpdated?: () => void;
+}
+
+type MasterType = 'fiscal-calendar' | 'sales-managers' | 'rep-mappings';
+
+interface FiscalRow {
+  calDate: string;
+  fiscalYear: string;
+  fiscalQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  fiscalPeriod: string;
+  sourceTrack: 'MANWAHCRM_SYNC' | 'WEB_OVERRIDE';
+  updatedBy: string;
+  updatedAt: string;
+}
+
+interface ManagerRow {
+  salesManagerId: string;
+  salesManagerName: string;
+  region: string;
+  isActive: number;
+  sourceTrack: 'MANWAHCRM_SYNC' | 'WEB_OVERRIDE';
+  updatedBy: string;
+  updatedAt: string;
+}
+
+interface RepMappingRow {
+  companyCode: 'SMI' | 'FFI';
+  salesRepCode: string;
+  salesRepName: string;
+  salesManagerId: string;
+  salesManagerName: string;
+  sourceTrack: 'MANWAHCRM_SYNC' | 'WEB_OVERRIDE';
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProps) {
+  const palette = getSkinPalette(skin);
+  const [activeType, setActiveType] = useState<MasterType>('fiscal-calendar');
+  const [fiscalRows, setFiscalRows] = useState<FiscalRow[]>([]);
+  const [managerRows, setManagerRows] = useState<ManagerRow[]>([]);
+  const [mappingRows, setMappingRows] = useState<RepMappingRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Forms
+  const [fiscalForm, setFiscalForm] = useState({
+    calDate: '2026-06-01',
+    fiscalYear: '2027',
+    fiscalQuarter: 'Q1' as 'Q1' | 'Q2' | 'Q3' | 'Q4',
+    fiscalPeriod: '03',
+  });
+  const [managerForm, setManagerForm] = useState({
+    salesManagerId: 'MGR05',
+    salesManagerName: 'Sarah Jenkins',
+    region: 'Southwest',
+    isActive: 1,
+  });
+  const [mappingForm, setMappingForm] = useState({
+    companyCode: 'FFI' as 'SMI' | 'FFI',
+    salesRepCode: 'FFI-042',
+    salesRepName: 'Jordan Vance',
+    salesManagerId: 'MGR01',
+    salesManagerName: 'Al Henderson',
+  });
+
+  const loadData = async (type: MasterType) => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      if (type === 'fiscal-calendar') {
+        const res = await biApi.getMasterData<FiscalRow>(type);
+        setFiscalRows(res.rows);
+      } else if (type === 'sales-managers') {
+        const res = await biApi.getMasterData<ManagerRow>(type);
+        setManagerRows(res.rows);
+      } else {
+        const res = await biApi.getMasterData<RepMappingRow>(type);
+        setMappingRows(res.rows);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '加载主数据失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData(activeType);
+  }, [activeType]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    setErrorMsg(null);
+    try {
+      const payload =
+        activeType === 'fiscal-calendar'
+          ? fiscalForm
+          : activeType === 'sales-managers'
+            ? managerForm
+            : mappingForm;
+      const res = await biApi.saveMasterData(activeType, payload);
+      setFeedback(`已落库并触发增量存储过程刷新（批次 ${res.refresh.batchId}）`);
+      await loadData(activeType);
+      onMasterDataUpdated?.();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
+            Master Data — 3 张手工配置表双轨在线维护 (Admin Only)
+          </h1>
+          <div className="text-[11px] text-slate-500">
+            专用写连接池（HANA_WRITE_USER）执行 UPSERT → 立即调用 DW.SP_BUILD_DIM_CALENDAR / SP_LOAD_DIM_SALES_REP 刷新维表与缓存
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void loadData(activeType)}
+          className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          刷新列表
+        </button>
+      </div>
+
+      {/* Sub-Tabs */}
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+        {(
+          [
+            { id: 'fiscal-calendar', label: '1. Fiscal Calendar (ODS.EXCEL_FISCAL_CALENDAR)' },
+            { id: 'sales-managers', label: '2. Sales Managers (ODS.EXCEL_SALES_MANAGERS)' },
+            { id: 'rep-mappings', label: '3. Manager-Rep Mappings (ODS.EXCEL_SALES_MANAGERS_REPS)' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setActiveType(tab.id);
+              setFeedback(null);
+              setErrorMsg(null);
+            }}
+            className={`rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              activeType === tab.id
+                ? 'bg-slate-900 text-white'
+                : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Feedback Banner */}
+      {feedback && (
+        <div className="flex items-center gap-2 rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Editor Form */}
+      <form onSubmit={handleSave} className={`${palette.panelBorder} p-3`}>
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 mb-2.5">
+          <Database className="h-3.5 w-3.5 text-blue-700" />
+          <span>新增 / 覆盖 WEB_OVERRIDE 记录（优先于 MANWAHCRM_SYNC 轨道）</span>
+        </div>
+
+        {activeType === 'fiscal-calendar' && (
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
+            <div>
+              <label htmlFor="fc-date" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Calendar Date
+              </label>
+              <input
+                id="fc-date"
+                type="date"
+                required
+                value={fiscalForm.calDate}
+                onChange={(e) => setFiscalForm((f) => ({ ...f, calDate: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="fc-fy" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Fiscal Year (YYYY)
+              </label>
+              <input
+                id="fc-fy"
+                type="text"
+                required
+                pattern="\d{4}"
+                value={fiscalForm.fiscalYear}
+                onChange={(e) => setFiscalForm((f) => ({ ...f, fiscalYear: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="fc-fq" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Fiscal Quarter
+              </label>
+              <select
+                id="fc-fq"
+                value={fiscalForm.fiscalQuarter}
+                onChange={(e) =>
+                  setFiscalForm((f) => ({
+                    ...f,
+                    fiscalQuarter: e.target.value as 'Q1' | 'Q2' | 'Q3' | 'Q4',
+                  }))
+                }
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono"
+              >
+                <option value="Q1">Q1</option>
+                <option value="Q2">Q2</option>
+                <option value="Q3">Q3</option>
+                <option value="Q4">Q4</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="fc-fp" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Fiscal Period (01–12)
+              </label>
+              <input
+                id="fc-fp"
+                type="text"
+                required
+                pattern="(0[1-9]|1[0-2])"
+                value={fiscalForm.fiscalPeriod}
+                onChange={(e) => setFiscalForm((f) => ({ ...f, fiscalPeriod: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {saving ? '保存中...' : 'UPSERT 并刷新'}
+            </button>
+          </div>
+        )}
+
+        {activeType === 'sales-managers' && (
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
+            <div>
+              <label htmlFor="sm-id" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Manager ID
+              </label>
+              <input
+                id="sm-id"
+                type="text"
+                required
+                value={managerForm.salesManagerId}
+                onChange={(e) => setManagerForm((f) => ({ ...f, salesManagerId: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="sm-name" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Manager Name
+              </label>
+              <input
+                id="sm-name"
+                type="text"
+                required
+                value={managerForm.salesManagerName}
+                onChange={(e) =>
+                  setManagerForm((f) => ({ ...f, salesManagerName: e.target.value }))
+                }
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="sm-region" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Region
+              </label>
+              <input
+                id="sm-region"
+                type="text"
+                required
+                value={managerForm.region}
+                onChange={(e) => setManagerForm((f) => ({ ...f, region: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="sm-active" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Status
+              </label>
+              <select
+                id="sm-active"
+                value={managerForm.isActive}
+                onChange={(e) =>
+                  setManagerForm((f) => ({ ...f, isActive: Number(e.target.value) }))
+                }
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+              >
+                <option value={1}>Active (1)</option>
+                <option value={0}>Inactive (0)</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {saving ? '保存中...' : 'UPSERT 并刷新'}
+            </button>
+          </div>
+        )}
+
+        {activeType === 'rep-mappings' && (
+          <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-end">
+            <div>
+              <label htmlFor="rm-co" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Company
+              </label>
+              <select
+                id="rm-co"
+                value={mappingForm.companyCode}
+                onChange={(e) =>
+                  setMappingForm((f) => ({
+                    ...f,
+                    companyCode: e.target.value as 'SMI' | 'FFI',
+                  }))
+                }
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono"
+              >
+                <option value="SMI">SMI</option>
+                <option value="FFI">FFI</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rm-code" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Rep Code
+              </label>
+              <input
+                id="rm-code"
+                type="text"
+                required
+                value={mappingForm.salesRepCode}
+                onChange={(e) => setMappingForm((f) => ({ ...f, salesRepCode: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="rm-rep" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Rep Name
+              </label>
+              <input
+                id="rm-rep"
+                type="text"
+                required
+                value={mappingForm.salesRepName}
+                onChange={(e) => setMappingForm((f) => ({ ...f, salesRepName: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="rm-mgrid" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Manager ID
+              </label>
+              <input
+                id="rm-mgrid"
+                type="text"
+                required
+                value={mappingForm.salesManagerId}
+                onChange={(e) => setMappingForm((f) => ({ ...f, salesManagerId: e.target.value }))}
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="rm-mgrname" className="block text-[11px] font-medium text-slate-600 mb-1">
+                Manager Name
+              </label>
+              <input
+                id="rm-mgrname"
+                type="text"
+                required
+                value={mappingForm.salesManagerName}
+                onChange={(e) =>
+                  setMappingForm((f) => ({ ...f, salesManagerName: e.target.value }))
+                }
+                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {saving ? '保存中...' : 'UPSERT'}
+            </button>
+          </div>
+        )}
+      </form>
+
+      {/* Master Data Table */}
+      <section className={palette.panelBorder}>
+        <div className={`px-3 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+          <span>当前双轨主数据记录</span>
+          <span className="text-[11px] opacity-90 tabular-nums">
+            {activeType === 'fiscal-calendar'
+              ? `${fiscalRows.length} rows`
+              : activeType === 'sales-managers'
+                ? `${managerRows.length} rows`
+                : `${mappingRows.length} rows`}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
+          {activeType === 'fiscal-calendar' && (
+            <table className="w-full text-xs border-collapse tabular-nums">
+              <thead className="sticky top-0 z-10">
+                <tr className={palette.tableHeaderBg}>
+                  <th className="px-3 py-1.5 text-left">Calendar Date</th>
+                  <th className="px-3 py-1.5 text-left">Fiscal Year</th>
+                  <th className="px-3 py-1.5 text-left">Fiscal Quarter</th>
+                  <th className="px-3 py-1.5 text-left">Fiscal Period</th>
+                  <th className="px-3 py-1.5 text-left">Source Track</th>
+                  <th className="px-3 py-1.5 text-left">Updated By</th>
+                  <th className="px-3 py-1.5 text-left">Updated At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {fiscalRows.map((r) => (
+                  <tr key={r.calDate} className="hover:bg-slate-50">
+                    <td className="px-3 py-1.5 font-mono font-medium">{r.calDate}</td>
+                    <td className="px-3 py-1.5 font-mono">{r.fiscalYear}</td>
+                    <td className="px-3 py-1.5 font-mono">{r.fiscalQuarter}</td>
+                    <td className="px-3 py-1.5 font-mono">{r.fiscalPeriod}</td>
+                    <td
+                      className={`px-3 py-1.5 font-mono text-[11px] font-semibold ${
+                        r.sourceTrack === 'WEB_OVERRIDE' ? 'text-blue-700' : 'text-slate-600'
+                      }`}
+                    >
+                      {r.sourceTrack}
+                    </td>
+                    <td className="px-3 py-1.5">{r.updatedBy}</td>
+                    <td className="px-3 py-1.5 font-mono text-slate-500">{r.updatedAt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {activeType === 'sales-managers' && (
+            <table className="w-full text-xs border-collapse tabular-nums">
+              <thead className="sticky top-0 z-10">
+                <tr className={palette.tableHeaderBg}>
+                  <th className="px-3 py-1.5 text-left">Manager ID</th>
+                  <th className="px-3 py-1.5 text-left">Manager Name</th>
+                  <th className="px-3 py-1.5 text-left">Region</th>
+                  <th className="px-3 py-1.5 text-left">Active</th>
+                  <th className="px-3 py-1.5 text-left">Source Track</th>
+                  <th className="px-3 py-1.5 text-left">Updated By</th>
+                  <th className="px-3 py-1.5 text-left">Updated At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {managerRows.map((r) => (
+                  <tr key={r.salesManagerId} className="hover:bg-slate-50">
+                    <td className="px-3 py-1.5 font-mono font-medium">{r.salesManagerId}</td>
+                    <td className="px-3 py-1.5 font-medium">{r.salesManagerName}</td>
+                    <td className="px-3 py-1.5">{r.region}</td>
+                    <td className="px-3 py-1.5 font-mono">{r.isActive === 1 ? 'Active' : 'Inactive'}</td>
+                    <td
+                      className={`px-3 py-1.5 font-mono text-[11px] font-semibold ${
+                        r.sourceTrack === 'WEB_OVERRIDE' ? 'text-blue-700' : 'text-slate-600'
+                      }`}
+                    >
+                      {r.sourceTrack}
+                    </td>
+                    <td className="px-3 py-1.5">{r.updatedBy}</td>
+                    <td className="px-3 py-1.5 font-mono text-slate-500">{r.updatedAt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {activeType === 'rep-mappings' && (
+            <table className="w-full text-xs border-collapse tabular-nums">
+              <thead className="sticky top-0 z-10">
+                <tr className={palette.tableHeaderBg}>
+                  <th className="px-3 py-1.5 text-left">Company</th>
+                  <th className="px-3 py-1.5 text-left">Rep Code</th>
+                  <th className="px-3 py-1.5 text-left">Sales Rep Name</th>
+                  <th className="px-3 py-1.5 text-left">Manager ID</th>
+                  <th className="px-3 py-1.5 text-left">Manager Name</th>
+                  <th className="px-3 py-1.5 text-left">Source Track</th>
+                  <th className="px-3 py-1.5 text-left">Updated By</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {mappingRows.map((r) => (
+                  <tr key={`${r.companyCode}-${r.salesRepCode}`} className="hover:bg-slate-50">
+                    <td className="px-3 py-1.5 font-mono font-semibold">{r.companyCode}</td>
+                    <td className="px-3 py-1.5 font-mono">{r.salesRepCode}</td>
+                    <td className="px-3 py-1.5 font-medium">{r.salesRepName}</td>
+                    <td className="px-3 py-1.5 font-mono">{r.salesManagerId}</td>
+                    <td className="px-3 py-1.5">{r.salesManagerName}</td>
+                    <td
+                      className={`px-3 py-1.5 font-mono text-[11px] font-semibold ${
+                        r.sourceTrack === 'WEB_OVERRIDE' ? 'text-blue-700' : 'text-slate-600'
+                      }`}
+                    >
+                      {r.sourceTrack}
+                    </td>
+                    <td className="px-3 py-1.5">{r.updatedBy}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

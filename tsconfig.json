@@ -16,6 +16,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["src", "bi-web/src", "bi-gateway-fastify/src", "server.ts"],
+  "exclude": ["**/*.test.ts"]
 }

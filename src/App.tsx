@@ -18,10 +18,12 @@ import { MarkdownViewer } from './components/MarkdownViewer';
 import { AuditWorkbench } from './components/AuditWorkbench';
 import { SchemaMapGallery } from './components/SchemaMapGallery';
 import { CptPackageCenter, type PackageTab } from './components/CptPackageCenter';
+import { BiApp } from '../bi-web/src/BiApp';
 
 type WorkspaceMode = 'docs' | 'cpt' | 'audit' | 'maps';
 
 export function App() {
+  const [surface, setSurface] = useState<'bi' | 'portal'>('bi');
   const [mode, setMode] = useState<WorkspaceMode>('docs');
   const [packageTab, setPackageTab] = useState<PackageTab>('sql');
   const [activeDocId, setActiveDocId] = useState<string>('readme-overview');
@@ -67,8 +69,17 @@ export function App() {
     <div className="flex h-full flex-col bg-white border-r border-slate-200">
       {/* Sidebar Header */}
       <div className="px-4 pt-4 pb-3 border-b border-slate-200">
-        <div className="text-sm font-bold text-slate-900 tracking-tight">
-          SMI &amp; FFI 迁移交付门户
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-bold text-slate-900 tracking-tight">
+            SMI &amp; FFI 迁移交付门户
+          </div>
+          <button
+            type="button"
+            onClick={() => setSurface('bi')}
+            className="rounded bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800 whitespace-nowrap shrink-0"
+          >
+            返回 Web BI
+          </button>
         </div>
         <div className="mt-1 text-xs text-slate-500">
           QlikView 平替至 SAP HANA + 帆软
@@ -256,6 +267,10 @@ export function App() {
       </div>
     </div>
   );
+
+  if (surface === 'bi') {
+    return <BiApp onOpenDocsPortal={() => setSurface('portal')} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">

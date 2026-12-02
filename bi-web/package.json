@@ -1,0 +1,31 @@
+{
+  "name": "bi-web",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SMI & FFI Web 端销售与在手订单看板前端应用 (Vite + React 19 + TS + Tailwind + ECharts + Fuse.js)",
+  "scripts": {
+    "dev": "vite --port=5173 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --port=5173 --host=0.0.0.0",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/**/*.test.ts"
+  },
+  "dependencies": {
+    "echarts": "^5.6.0",
+    "fuse.js": "^7.1.0",
+    "lucide-react": "^0.546.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.14",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "tailwindcss": "^4.1.14",
+    "tsx": "^4.20.6",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
