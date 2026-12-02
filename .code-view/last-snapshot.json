@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-11-23 13:45:52",
-  "fileCount": 101,
+  "capturedAt": "2026-12-02 09:25:19",
+  "fileCount": 106,
   "files": {
     ".githooks/pre-commit": {
       "hash": "8c3410534c94769b24da5cc086f05e728809c7090cf875e0c71bae1262aeb19e",
@@ -21,10 +21,29 @@
         ""
       ]
     },
+    "01_web_v3_最终可执行架构与开发方案.md": {
+      "hash": "a1f07b1cbfa34fe179ceabb3d161f18b5648ca7158a9f27b4e67ddb0ba1f706d",
+      "lineCount": 428,
+      "sizeBytes": 34389,
+      "previewHead": [
+        "# SMI & FFI Web 端销售与在手订单看板系统——最终可执行架构与开发方案（v3.0 纠偏定稿版）",
+        "",
+        "> **文档版本**：v3.0（纠偏定稿版 — 替代 v2.0 `01_web (1).md`）  ",
+        "> **架构定型**：**Vite + React + TypeScript + Tailwind CSS（AntV S2 + AG Grid + ECharts 5+ + DuckDB-Wasm）** + **轻量 Fastify 5（TypeScript）+ Nginx** 直连 **SAP HANA**  ",
+        "> **核心定位**：零帆软依赖、零 Java 看板接口依赖、100% 复用 HANA 权威数仓（`ADS.V_FR_*` + `SEC.*`）、两期 8 周可控落地（第 5 周 MVP 上线查数，第 8 周全量 1:1 齐平 QlikView）  ",
+        "> **审计基准**：仓库最新 `00~05*.sql`（17 张 `ODS.V_SRC_*` 视图、6 张 `ADS.V_FR_*` 宽表视图、已含 1 月跨年回溯的 `DW.SP_RUN_DAILY_ETL`）、`设计师/` 全部 14 张 QlikView 原稿截图及 `02_java_qlikview.md` 上游缺口清单",
+        "",
+        "---",
+        "",
+        "## 0. v3.0 相对 v2.0 的 5 项核心纠偏摘要",
+        "",
+        "在审校 v2.0 方案并与仓库最新 `01_ODS` / `03_DW` / `04_ADS` SQL 逐行核对后，v3.0 彻底修正了以下 **5 处会导致开工返工或上线风险的架构漏洞**："
+      ]
+    },
     "01_项目经理/01_迁移评估与立项方案.md": {
-      "hash": "6367acb59289b068e1ca0a69254608a8660da8aa8198c4dff509459585d742ee",
+      "hash": "d1ffc5bc81ad08fc4449d28879ccf49fe0d21727ffe4f4e55988ce1dfb3b3505",
       "lineCount": 155,
-      "sizeBytes": 18262,
+      "sizeBytes": 18394,
       "previewHead": [
         "# QlikView 平替迁移至帆软（FineReport）项目立项与迁移评估报告",
         "",
@@ -98,9 +117,9 @@
       ]
     },
     "02_DBA架构师/03_数仓建表DDL与帆软宽表查询SQL交付包.md": {
-      "hash": "735956f32c696dc79042186a65f5c3049059d69d651eaa269185efd84913e6d4",
+      "hash": "2634c88ecf3c94e93e15bcfeb8398961b9a71a27653e82e7cb6b9817334d0836",
       "lineCount": 1798,
-      "sizeBytes": 91630,
+      "sizeBytes": 91653,
       "previewHead": [
         "# SAP HANA 建表 DDL、SQLScript ETL 存储过程与帆软宽表 SQL 交付包（衔接 `MANWAHCRM` 14 表版）",
         "",
@@ -117,41 +136,41 @@
       ]
     },
     "02_DBA架构师/SAP_HANA可执行数据库运行脚本包/00_Preflight_And_Schemas.sql": {
-      "hash": "8aade061b3a5f95fd004d5e9f3576c8cac741f64a781aa695b5fdb9cf224c8ba",
-      "lineCount": 135,
-      "sizeBytes": 6964,
+      "hash": "91757163c0d07aaee84129c54ff51df6186c54822e3176586fc1ed81709dc219",
+      "lineCount": 190,
+      "sizeBytes": 9487,
       "previewHead": [
         "-- ============================================================================",
         "-- Script:  00_Preflight_And_Schemas.sql",
-        "-- Purpose: SAP HANA 2.0 SPS05+ / HANA Cloud 上线前源表盘点、Schema 初始化与最小权限授权模板",
-        "-- Target:  衔接 Java 后端已在 Schema \"MANWAHCRM\" 建好的 14 张 ERP 贴源表",
+        "-- Purpose: SAP HANA 2.0 SPS05+ / HANA Cloud 上线前源表建表(3张手工表)、盘点(17表)、Schema 初始化与最小权限授权模板",
+        "-- Target:  衔接 Java 后端已在 Schema \"MANWAHCRM\" 建好的 14 张 ERP 贴源表 + 3 张手工 Excel 同步表（共 17 表）",
         "-- Usage:   按顺序第 1 步执行（建议由具备 SCHEMA/USER 管理权限的 DBA 账号在 HANA Database Explorer 或 hdbsql 中运行）",
         "-- Note:    安全规范——本脚本不包含任何真实密码或主机 IP，账号授权区默认注释，按实际环境替换占位符后取消注释执行。",
         "-- ============================================================================",
         "",
         "-- ----------------------------------------------------------------------------",
-        "-- STEP 0.1 盘点 MANWAHCRM 14 张物理表存在性、记录数与列存状态（应返回 14 行）",
-        "-- ----------------------------------------------------------------------------",
-        "SELECT"
+        "-- STEP 0.0 幂等创建 3 张手工 Excel 同步贴源表（14 表 -> 17 表，与现有 14 表规范一致：无主键 + LOAD_TIME）",
+        "--          若 Java 后端已提前建好此 3 表，本步骤自动跳过不报错",
+        "-- ----------------------------------------------------------------------------"
       ]
     },
     "02_DBA架构师/SAP_HANA可执行数据库运行脚本包/01_ODS_AdapterViews_And_ConfigTables.sql": {
-      "hash": "5fe9f8c9850d103a3336d989dc5b59c6ec71a78dfb542bd3569796fe67d62158",
-      "lineCount": 390,
-      "sizeBytes": 16435,
+      "hash": "4016fc7780ef1eac2ae72554874cf55dd14d5d391e271d46f541cf4eee34548c",
+      "lineCount": 442,
+      "sizeBytes": 18787,
       "previewHead": [
         "-- ============================================================================",
         "-- Script:  01_ODS_AdapterViews_And_ConfigTables.sql",
-        "-- Purpose: 创建 3 张手工/帆软填报配置表 (ODS.EXCEL_*) 与 14 张零拷贝贴源适配视图 (ODS.V_SRC_*)",
-        "-- Exact:   100% 严格对齐 Java 后端 14张表结构.sql 中 \"MANWAHCRM\".* 的真实物理列名！",
+        "-- Purpose: 创建 3 张保留兼容配置表 (ODS.EXCEL_*) 与 17 张零拷贝贴源适配视图 (ODS.V_SRC_*)",
+        "-- Exact:   100% 严格对齐 Java 后端 \"MANWAHCRM\".* 的真实物理列名（14 张 ERP 表 + 3 张手工 Excel 同步表）！",
         "--          重点修正映射：",
         "--            - MANWAHCRM.CUSTOMERS.\"SM\" -> CUSTOMER_GROUP (保留 \"SACUSTOMERCODE\")",
         "--            - MANWAHCRM.INVOICEHEADER.\"INVOICEORDERNO\"/\"INVOICEORDERDATE\"/\"INVOICEREQUESTDATE\"/\"INVOICECUSTOMERPO\"/\"LOAD_LD_01_\"/\"FRT_\"/\"FISCALYEAR\"/\"FISCALQTR\"/\"FISCALPERIOD\"/\"ORDERCODE\"",
         "--            - MANWAHCRM.INVOICEDETAIL.\"DOCUMENT\"/\"DOCUMENTLINENO\"/\"INVOICELINEORDERNO\"/\"INVOICELINEORDERLINE\"/\"SERIALNUMBER\"",
-        "--            - 全部 14 张表保留 \"LOAD_TIME\" 供下游按最新批次幂等去重；4 张发票表保留 \"YEAR\" 供按年分区过滤",
+        "--            - 全部 17 张表保留 \"LOAD_TIME\" 供下游按最新批次幂等去重；4 张发票表保留 \"YEAR\" 供按年分区过滤",
+        "--            - 新增 3 张手工 Excel 适配视图：ODS.V_SRC_FISCAL_CALENDAR / ODS.V_SRC_SALES_MANAGERS / ODS.V_SRC_SALES_MANAGERS_REPS（内置重复键去重）",
         "-- Usage:   按顺序第 2 步执行（紧随 00_Preflight_And_Schemas.sql 之后）",
-        "-- ============================================================================",
-        ""
+        "-- ============================================================================"
       ]
     },
     "02_DBA架构师/SAP_HANA可执行数据库运行脚本包/02_DW_SEC_PhysicalTables.sql": {
@@ -174,9 +193,9 @@
       ]
     },
     "02_DBA架构师/SAP_HANA可执行数据库运行脚本包/03_DW_Functions_And_ETL_Procedures.sql": {
-      "hash": "48dba109cd91a1617f5a03ed30ce10c7ab50a1eae6e1d2c65a48ee68729ec5da",
-      "lineCount": 1223,
-      "sizeBytes": 60837,
+      "hash": "be2b832e094defe28230b016c6e0c8848d0585c2bed970a8164924417e1fc5eb",
+      "lineCount": 1251,
+      "sizeBytes": 62403,
       "previewHead": [
         "-- ============================================================================",
         "-- Script:  03_DW_Functions_And_ETL_Procedures.sql",
@@ -184,12 +203,12 @@
         "-- Target:  SAP HANA 2.0 SPS05+ / SAP HANA Cloud",
         "-- Usage:   按顺序第 4 步执行（紧随 02_DW_SEC_PhysicalTables.sql 之后）",
         "-- Highlights:",
-        "--   1) 全部 14 张 MANWAHCRM 源表均无主键且含 LOAD_TIME，各存储过程均内置 ROW_NUMBER() 按 LOAD_TIME DESC 去重，",
+        "--   1) 全部 17 张 MANWAHCRM 源表（14 ERP + 3 手工 Excel）均无主键且含 LOAD_TIME，各存储过程均内置 ROW_NUMBER() 按 LOAD_TIME DESC 去重，",
         "--      即便 Java 端重复灌入同一批次数据，DW 入仓也绝不触发唯一键冲突。",
-        "--   2) DW.SP_BUILD_DIM_CALENDAR 支持三级财年优先级：ODS.EXCEL_FISCAL_CALENDAR > MANWAHCRM.INVOICEHEADER 财年列 > 自然日历。",
-        "--   3) DW.SP_LOAD_DIM_PRODUCT 同时清洗 SMI (STYLES + BOLCODES) 与 FFI (FFI_STYLE + FFI_CATEGORY)。",
-        "--   4) DW.SP_LOAD_FACT_OPEN_ORDERS 自动截取最近一个 LOAD_TIME 快照批次，防止多日快照叠加翻倍。",
-        "-- ============================================================================"
+        "--   2) DW.SP_BUILD_DIM_CALENDAR 支持三级财年优先级：ODS.V_SRC_FISCAL_CALENDAR > MANWAHCRM.INVOICEHEADER 财年列 > 自然日历，且统一季度格式为 Q1~Q4。",
+        "--   3) DW.SP_LOAD_DIM_SALES_REP 读取 ODS.V_SRC_SALES_MANAGERS 与已去重的 ODS.V_SRC_SALES_MANAGERS_REPS，防止 FFI-510/SMI-238 重复键冲突。",
+        "--   4) DW.SP_LOAD_DIM_PRODUCT 同时清洗 SMI (STYLES + BOLCODES) 与 FFI (FFI_STYLE + FFI_CATEGORY)。",
+        "--   5) DW.SP_LOAD_FACT_OPEN_ORDERS 自动截取最近一个 LOAD_TIME 快照批次，防止多日快照叠加翻倍。"
       ]
     },
     "02_DBA架构师/SAP_HANA可执行数据库运行脚本包/04_ADS_FineReport_WideViews.sql": {
@@ -212,13 +231,13 @@
       ]
     },
     "02_DBA架构师/SAP_HANA可执行数据库运行脚本包/05_Run_Initial_Daily_And_UAT_Audit.sql": {
-      "hash": "3837ad44f3a79db8b823d9212137da12271f57a3e1cb4a0790b5b0ad89f22f32",
-      "lineCount": 166,
-      "sizeBytes": 8757,
+      "hash": "6b4abb00cf951160947fe707b320f233503c0f8e7a04fc7a3e3b1367aa0e062f",
+      "lineCount": 174,
+      "sizeBytes": 9561,
       "previewHead": [
         "-- ============================================================================",
         "-- Script:  05_Run_Initial_Daily_And_UAT_Audit.sql",
-        "-- Purpose: 首次全量运行、日常增量调度、初始 RBAC 种子授权与 UAT-00 ~ UAT-06 全自动对账脚本",
+        "-- Purpose: 首次全量运行、日常增量调度、初始 RBAC 种子授权与 UAT-00 ~ UAT-07 全自动对账脚本",
         "-- Target:  SAP HANA 2.0 SPS05+ / SAP HANA Cloud",
         "-- Usage:   按顺序第 6 步（最后一步）执行；其中 STEP 5.1 用于首次上线，STEP 5.2 用于每日增量运维",
         "-- ============================================================================",
@@ -307,9 +326,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/01_Sales_Dashboard.cpt": {
-      "hash": "f43d7a77507fc68656bcd5163f4743f936fdea8cddb662efe0a1df02ec91707a",
-      "lineCount": 549,
-      "sizeBytes": 31058,
+      "hash": "147921dda82059377814f8e9c1d18de35ca884d97535e6a93dce2a68d3e0858c",
+      "lineCount": 2170,
+      "sizeBytes": 209767,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -320,15 +339,15 @@
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
         "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
         "      </Connection>",
-        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN",
-        "FROM DW.DIM_COMPANY",
-        "ORDER BY COMPANY_CODE]]></Query>"
+        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
+        "      <PageQuery><![CDATA[]]></PageQuery>",
+        "    </TableData>"
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/02_FiscalSales_Analysis.cpt": {
-      "hash": "29927b72b84af102360b26ed3e644e1a75706ecdc54e192d779dc2ba346b8f44",
-      "lineCount": 313,
-      "sizeBytes": 18410,
+      "hash": "b525d2852aad0906fbdb565cf293bec2de8af1df704d986bf4c07f82945b48bb",
+      "lineCount": 693,
+      "sizeBytes": 69788,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -339,15 +358,15 @@
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
         "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
         "      </Connection>",
-        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN",
-        "FROM DW.DIM_COMPANY",
-        "ORDER BY COMPANY_CODE]]></Query>"
+        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
+        "      <PageQuery><![CDATA[]]></PageQuery>",
+        "    </TableData>"
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/03_OpenOrders_Backlog.cpt": {
-      "hash": "440e69195a5b69143998766d3cd34e4b786f8be5baa10a03a4e4ebda51d8f42c",
-      "lineCount": 315,
-      "sizeBytes": 21177,
+      "hash": "dee8a5a0063eb433c9a13b76098cb5a1e4f809f79b3c43169303a5eecc91fc56",
+      "lineCount": 648,
+      "sizeBytes": 73422,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -358,15 +377,15 @@
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
         "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
         "      </Connection>",
-        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
-        "    </TableData>",
-        ""
+        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
+        "      <PageQuery><![CDATA[]]></PageQuery>",
+        "    </TableData>"
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/04_Invoice_Search.cpt": {
-      "hash": "5c0aeae21e7155979f1e86783fffe9612946a7af10f5056dc039253de9d5b790",
-      "lineCount": 340,
-      "sizeBytes": 23461,
+      "hash": "2265ffd08e0366a121aa3dd9d13c1b69963f76d8ee395029930f670eec51e077",
+      "lineCount": 607,
+      "sizeBytes": 60509,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -377,15 +396,15 @@
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
         "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
         "      </Connection>",
-        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
-        "    </TableData>",
-        ""
+        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
+        "      <PageQuery><![CDATA[]]></PageQuery>",
+        "    </TableData>"
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/05_Adhoc_Pivot_Analyzer.cpt": {
-      "hash": "edd1fa7778934b319b0f196da74202f25bd24ff109f9203cc5147fe446ae4bb9",
-      "lineCount": 256,
-      "sizeBytes": 17400,
+      "hash": "4783eb864ea4435a407b44a6bbe5223da3309b73f53ae639a69bd161ef17a6cf",
+      "lineCount": 618,
+      "sizeBytes": 70642,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -396,20 +415,19 @@
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
         "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
         "      </Connection>",
-        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_SHORT_CN FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
-        "    </TableData>",
-        ""
+        "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
+        "      <PageQuery><![CDATA[]]></PageQuery>",
+        "    </TableData>"
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/06_MasterData_Entry.cpt": {
-      "hash": "a5894abca30328c85ec41b63ba9a0f82ea2801348f5d933a2747b676a9359881",
-      "lineCount": 192,
-      "sizeBytes": 11495,
+      "hash": "c0ffd8c615a3d5f0af5d95982e17bb1d1207b846e7bda88579fdd00a75556f61",
+      "lineCount": 268,
+      "sizeBytes": 32491,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
         "  <TableDataMap>",
-        "    <!-- 仅限管理员访问: 替代遗留本地 FiscalCalendar.xls / SalesManagers.xls / SalesManagers_SalesReps.xls -->",
         "    <TableData name=\"ds_fiscal_calendar\" class=\"com.fr.data.impl.DBTableData\">",
         "      <Parameters>",
         "        <Parameter><Attributes name=\"p_Year\"/><O t=\"I\">2026</O></Parameter>",
@@ -417,26 +435,27 @@
         "      <Attributes maxMemRowCount=\"-1\"/>",
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
         "        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>",
-        "      </Connection>"
+        "      </Connection>",
+        "      <Query><![CDATA[SELECT"
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/README_CPT部署与HANA连接填入指南.md": {
-      "hash": "66c61a0e61105af0340e6af91d4a7da48ee2016cb6b5f779a3d2d73aa0f89892",
-      "lineCount": 58,
-      "sizeBytes": 6276,
+      "hash": "2937c46b82763a9eb094183af594d7bf575a4fa50cf20ece5a9d5d779db08abf",
+      "lineCount": 59,
+      "sizeBytes": 7640,
       "previewHead": [
         "# 帆软（FineReport）CPT 报表工程包与 SAP HANA 空白连接部署指南",
         "",
         "> **适用版本**：FineReport 10.0 / 11.0+ 设计器与决策平台  ",
-        "> **数据链路**：Java 后端已建 **`MANWAHCRM` 14 张贴源列存表** -> SAP HANA **`DW`** 核心星型列存层 -> **`ADS.V_FR_*`** 6 张宽表视图 -> 本目录 **6 套完整 `.cpt` 报表模板**  ",
+        "> **UI 视觉还原基准**：100% 依据仓库 `/设计师/` 目录全部 **14 张 QlikView 原稿截图** 完成原汁原味红框主题（`#E60000`）原型布局还原（共 **6 套 `.cpt` / 17 个 WorkSheet**）  ",
+        "> **数据链路**：Java 后端已建 **`MANWAHCRM` 17 张贴源列存表（14 ERP + 3 手工 Excel）** -> SAP HANA **`DW`** 核心星型列存层 -> **`ADS.V_FR_*`** 6 张宽表视图 -> 本目录 **6 套完整 `.cpt` 报表模板**  ",
         "> **连接安全规范**：`00_HANA数据连接配置模板_datasource.xml` 中全部 `url`、`user`、`password` 字段已按要求**留空 (`\"\"`)**，严禁将真实凭据提交至版本库。",
         "",
         "---",
         "",
-        "## 一、工程包完整文件清单（共 7 个核心交付文件）",
+        "## 一、工程包完整文件清单（共 7 个核心交付文件 · 17 个 WorkSheet）",
         "",
-        "| 序号 | 文件名 | 对应业务模块 / 用途 | 绑定数据连接 | 绑定 SAP HANA 视图 / 表 | 核心特性与安全机制 |",
-        "| :---: | :--- | :--- | :--- | :--- | :--- |"
+        "| 序号 | 文件名 | 还原的设计师原稿 & WorkSheet 清单 | 绑定数据连接 | 绑定 SAP HANA 视图 / 表 | 核心特性与安全机制 |"
       ]
     },
     "04_数据分析师/01_家具制造业务手册与指标口径说明书.md": {
@@ -1453,6 +1472,25 @@
         "    \"code-view:install-hooks\": \"node skills/code-view/scripts/install-git-hooks.mjs\","
       ]
     },
+    "review.md": {
+      "hash": "771ff59d7d4c95eb644371e062973fd1c8588c7e757f1d978b21c9f5db7ba0e0",
+      "lineCount": 90,
+      "sizeBytes": 16084,
+      "previewHead": [
+        "# Code Review 评审报告（最新版）— 帆软 CPT 原型 UI 1:1 还原 QlikView 全部 14 张设计师原稿",
+        "",
+        "> **评审基线**：基于 `/设计师/` 文件夹下全部 **14 张 QlikView 原稿截图** + 已落地的 SAP HANA **17 张 `MANWAHCRM` 贴源表（14 ERP + 3 手工 Excel）→ `ODS.V_SRC_*` → `DW.*` → `ADS.V_FR_*`** 架构。  ",
+        "> **历史版本说明**：旧版纯 SQL 评审 `review.md` 已替换为本最新版全景评审（保留 `审核差异.md` 治理台账追加记录，确保无冗余历史 review 文件残留）。",
+        "",
+        "---",
+        "",
+        "## 一、14 张设计师原稿 → 6 套帆软 `.cpt`（17 个 WorkSheet）1:1 还原矩阵",
+        "",
+        "| # | 设计师原稿（`/设计师/`） | 落地 `.cpt` 模板与 Sheet | 核心 UI 与业务还原要点 |",
+        "| :-: | :--- | :--- | :--- |",
+        "| 1 | `selections.png` | 统一融入 `01`–`05` 的 `<ParameterUI>` 参数面板 + 顶部红框 `Current Selections` 实时回显条 | 完整还原 `Company / Year / Quarter / Month / RSM(Director) / Sales Rep / Customer Grp / Prod Type / Group / Cover Type / State / Power Options (9项电动功能)` |"
+      ]
+    },
     "skills/code-view/SKILL.md": {
       "hash": "0b936189e72c2067637efa22a30bb442b0e141c575001893208627849a80640d",
       "lineCount": 80,
@@ -1662,9 +1700,9 @@
       ]
     },
     "src/utils/cptCatalog.ts": {
-      "hash": "7a172bb347724c8f027ed21f2cfce4382a816fad95ad9059a0ff3542a59ee0a1",
-      "lineCount": 180,
-      "sizeBytes": 8481,
+      "hash": "cb774cd0a0198104ef650f7d5ff6665b9cf100ebfe50396a5c56608f914948f2",
+      "lineCount": 181,
+      "sizeBytes": 9819,
       "previewHead": [
         "import datasourceXml from '../../03_高级程序员/帆软CPT报表工程包/00_HANA数据连接配置模板_datasource.xml?raw';",
         "import cpt01Sales from '../../03_高级程序员/帆软CPT报表工程包/01_Sales_Dashboard.cpt?raw';",
@@ -1813,6 +1851,70 @@
         ""
       ]
     },
+    "tools/finereport-mcp/README.md": {
+      "hash": "21ef4896ab71e4141d59243d8979891bf46bcabf0a423317f0119b9df0b69cc9",
+      "lineCount": 20,
+      "sizeBytes": 1733,
+      "previewHead": [
+        "# FineReport 11.0 Local Debug MCP Server (`finereport-local-debug`)",
+        "",
+        "本工具为本地 FineReport 11.0 报表模板（`.cpt`）提供 **零依赖 Python 3 Stdio MCP Server**，可直接联动本地 `C:\\FineReport_11.0` 的真实 Java 报表引擎（`com.fr.main.impl.WorkBook.readStream`）完成离线反序列化真机校验、热部署与日志排错（**无需连接 HANA 数据库，也不与正在运行的设计器/内置 Tomcat 争抢 `finedb` 文件锁**）。",
+        "",
+        "## 已注册的 MCP 配置位置",
+        "",
+        "- 全局配置：[mcp_config.json](file:///C:/Users/mw-evan/.gemini/config/mcp_config.json)",
+        "- 服务名称：`finereport-local-debug`",
+        "- 传输协议：Stdio JSON-RPC 2.0",
+        "",
+        "## 提供的 5 个本地调试工具",
+        ""
+      ]
+    },
+    "tools/finereport-mcp/fr11_cp/com/fr/config/starter/headless-basic.xml": {
+      "hash": "e8fad28ed992d2941548f7113a024927280ed873ec3690c5d6e7b9f4e67c66ad",
+      "lineCount": 5,
+      "sizeBytes": 111,
+      "previewHead": [
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+        "<headless-basic>",
+        "    <basic ref=\"../base/basic.xml\"/>",
+        "</headless-basic>",
+        ""
+      ]
+    },
+    "tools/finereport-mcp/fr11_cp/com/fr/config/starter/headless-engine.xml": {
+      "hash": "c387b46703f3bcf52af455b600db4d38260efd906776f6d948524f5436745814",
+      "lineCount": 7,
+      "sizeBytes": 245,
+      "previewHead": [
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+        "<headless-engine>",
+        "    <core ref=\"../base/core.xml\"/>",
+        "    <datasource activator=\"com.fr.data.DatasourceActivator\" version=\"11.0\"/>",
+        "    <function-base ref=\"../function/function-base.xml\"/>",
+        "</headless-engine>",
+        ""
+      ]
+    },
+    "tools/finereport-mcp/verify_engine.js": {
+      "hash": "907ddd863dc3c4c86246f5030f189a05831d3fdd5958bd5802ca00fa98ac418b",
+      "lineCount": 124,
+      "sizeBytes": 5549,
+      "previewHead": [
+        "// Headless FineReport 11.0 WorkBook Deserialization Verifier",
+        "// Usage: java -cp \"<fr11_cp>;<FR11 classpath>\" jdk.nashorn.tools.Shell verify_engine.js -- <scratchWebInf> <cpt1> [cpt2 ...]",
+        "var FineRuntime = Java.type(\"com.fr.runtime.FineRuntime\");",
+        "FineRuntime.start();",
+        "",
+        "function esc(s) {",
+        "    return String(s).replace(/\\\\/g, \"\\\\\\\\\").replace(/\"/g, '\\\\\"').replace(/\\r/g, \"\\\\r\").replace(/\\n/g, \"\\\\n\");",
+        "}",
+        "",
+        "try {",
+        "    var args = arguments;",
+        "    if (args.length < 2) {"
+      ]
+    },
     "tsconfig.json": {
       "hash": "71d455248acf56869e34b71469a1333f77d5af3648a3aa430bdaf0ce27afc244",
       "lineCount": 22,
@@ -1849,25 +1951,6 @@
         "    hmr: false,",
         "    fs: {",
         "      allow: ['.'],"
-      ]
-    },
-    "反推业务.md": {
-      "hash": "8c31189ccb868451e6089467a46cbc403333f5ce2f15ba6b1513469bb1449138",
-      "lineCount": 367,
-      "sizeBytes": 24805,
-      "previewHead": [
-        "### 1. 结论与作战策略",
-        "",
-        "在“无人维护、无人懂业务”的遗留系统迁移中，**千万不要靠人工逐个打开 .qvw 点鼠标看，也不要让帆软开发自己去理解 QlikView 的关联模型**。",
-        "",
-        "QlikView 的底层机制对逆向工程非常友好：每一个 `.qvw` 文件的尾部都明文嵌入了完整的 **XML 格式加载脚本（<Script>）**，且 QlikView 支持一键导出所有前端图表/表格的 **Layout XML（包含所有隐藏在界面里的计算公式与过滤条件）**。",
-        "",
-        "你的标准打法应该是“四步逆向流水线”：",
-        "",
-        "1. **摸清调度链（QMC + Log）**：确定哪些 `.qvw` 负责抽数生成 `.qvd`，哪些 `.qvw` 负责前端展示；",
-        "2. **脚本批量扒光（PowerShell + Layout XML）**：用脚本 10 秒内把服务器上所有 `.qvw` 的加载脚本和前端公式全量导出到本地，用 VS Code 全局搜索；",
-        "3. **翻译三层业务逻辑**：抓底层源库 SQL $\\rightarrow$ 抓 QVD 清洗映射 $\\rightarrow$ **抓前端 Set Analysis 隐藏过滤条件**；",
-        "4. **封装“零脑力”交付包**：把复杂关联全部收口到 SQL Server 的标准宽表视图（`VIEW`）**里，连同**《字段口径字典》**和**《QlikView 黄金对账基准数》一起甩给帆软开发，要求他们必须对上小数点后两位才算验收。"
       ]
     }
   }
