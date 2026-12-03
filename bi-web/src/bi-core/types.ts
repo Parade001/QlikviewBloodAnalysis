@@ -86,6 +86,11 @@ export interface FilterSnapshot {
   exclude: Partial<Record<DimensionKey, string[]>>;
 }
 
+export interface SelectValueOptions {
+  singleSelect?: boolean;
+  multi?: boolean;
+}
+
 export interface SelectionState extends FilterSnapshot {
   locked: DimensionKey[];
   activeSheet: BiTabId;
@@ -212,6 +217,8 @@ export interface OpenOrderSliceRow {
   schedDate: string;
   schedStatus: string;
   year: string;
+  orderQuarter?: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  orderMonth?: string;
   fiscalYear: string;
   customerKey: string;
   customer: string;

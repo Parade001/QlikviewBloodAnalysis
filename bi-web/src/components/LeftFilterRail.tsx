@@ -12,6 +12,7 @@ import type {
   AssociativeItem,
   BiSkin,
   DimensionKey,
+  SelectValueOptions,
   SelectionState,
 } from '../bi-core/types';
 import {
@@ -24,36 +25,53 @@ interface LeftFilterRailProps {
   state: SelectionState;
   skin: BiSkin;
   associativeMap: Record<DimensionKey, AssociativeItem[]>;
-  onSelectValue: (dim: DimensionKey, value: string, isExcludedGray: boolean) => void;
+  onSelectValue: (
+    dim: DimensionKey,
+    value: string,
+    isExcludedGray: boolean,
+    options?: SelectValueOptions,
+  ) => void;
   onClearDim: (dim: DimensionKey) => void;
   onToggleLockDim: (dim: DimensionKey) => void;
 }
 
-const MAKE_SELECTION_DIMS: DimensionKey[] = [
-  'productType',
-  'productSubType',
-  'styleGroup',
-  'collection',
-  'style',
-  'coverType',
-  'coverSubType',
-  'covers',
-  'salesRep',
-  'rsm',
-  'power',
-  'powerPlus',
-  'powerHeadrest',
-  'memoryPower',
-  'swivel',
-  'iRecliner',
-  'socozi',
-  'lumbar',
-  'wirelessPower',
-  'nextLevel',
-  'wirelessCharge',
+interface HierarchyDimItem {
+  dim: DimensionKey;
+  depth: number;
+  parentHint?: string;
+}
+
+// 严格按父->子集合层级排列：Product 树 / Cover 树 / Org 树 / Options 属性
+const MAKE_SELECTION_DIMS: HierarchyDimItem[] = [
+  { dim: 'productType', depth: 0 },
+  { dim: 'productSubType', depth: 1, parentHint: 'Prod Type' },
+  { dim: 'styleGroup', depth: 2, parentHint: 'Prod SubType' },
+  { dim: 'collection', depth: 3, parentHint: 'Group' },
+  { dim: 'style', depth: 4, parentHint: 'Collection' },
+  { dim: 'coverType', depth: 0 },
+  { dim: 'coverSubType', depth: 1, parentHint: 'Cover Type' },
+  { dim: 'covers', depth: 2, parentHint: 'Cover SubType' },
+  { dim: 'rsm', depth: 0 },
+  { dim: 'salesRep', depth: 1, parentHint: 'RSM' },
+  { dim: 'customerGroup', depth: 2, parentHint: 'Sales Rep' },
+  { dim: 'power', depth: 0 },
+  { dim: 'powerPlus', depth: 0 },
+  { dim: 'powerHeadrest', depth: 0 },
+  { dim: 'memoryPower', depth: 0 },
+  { dim: 'swivel', depth: 0 },
+  { dim: 'iRecliner', depth: 0 },
+  { dim: 'socozi', depth: 0 },
+  { dim: 'lumbar', depth: 0 },
+  { dim: 'wirelessPower', depth: 0 },
+  { dim: 'nextLevel', depth: 0 },
+  { dim: 'wirelessCharge', depth: 0 },
 ];
 
-const LOCATION_DIMS: DimensionKey[] = ['shipCity', 'shipState'];
+// Locations 严格按父->子顺序：State -> City
+const LOCATION_DIMS: HierarchyDimItem[] = [
+  { dim: 'shipState', depth: 0 },
+  { dim: 'shipCity', depth: 1, parentHint: 'State' },
+];
 
 function BrandWordmark({ company }: { company: 'ALL' | 'SMI' | 'FFI' }) {
   if (company === 'FFI') {
@@ -120,9 +138,12 @@ export function LeftFilterRail({
     return fuse.search(q).map((r) => r.item);
   }, [customerItems, customerSearch]);
 
-  const renderCollapsibleDimRow = (dim: DimensionKey) => {
+  const renderCollapsibleDimRow = ({ dim, depth, parentHint }: HierarchyDimItem) => {
     const items = associativeMap[dim] ?? [];
     const selectedVals = state.include[dim] ?? [];
+    const possibleItems = items.filter((i) => i.state === 'possible');
+    const inferredSingleVal =
+      selectedVals.length === 0 && possibleItems.length === 1 ? possibleItems[0].value : null;
     const isExpanded = expandedDim === dim;
     const summaryText =
       selectedVals.length === 0
@@ -137,6 +158,9 @@ export function LeftFilterRail({
         )
       : items;
 
+    const indentPadding =
+      depth === 0 ? 'pl-2' : depth === 1 ? 'pl-3.5' : depth === 2 ? 'pl-5' : depth === 3 ? 'pl-6' : 'pl-7';
+
     return (
       <div key={dim} className="border-b border-slate-200 last:border-b-0">
         <button
@@ -146,7 +170,8 @@ export function LeftFilterRail({
             setDimSearch('');
           }}
           aria-expanded={isExpanded}
-          className="flex w-full items-center justify-between gap-1 px-2 py-1 text-left text-[11px] hover:bg-slate-50 transition-colors"
+          title={parentHint ? `${DIMENSION_LABELS[dim]}（子级，隶属 ${parentHint}）` : DIMENSION_LABELS[dim]}
+          className={`flex w-full items-center justify-between gap-1 ${indentPadding} pr-2 py-1 text-left text-[11px] hover:bg-slate-50 transition-colors`}
         >
           <span className="inline-flex items-center gap-1 font-medium text-slate-800 truncate">
             {isExpanded ? (
@@ -154,14 +179,20 @@ export function LeftFilterRail({
             ) : (
               <ChevronRight className="h-3 w-3 shrink-0 text-slate-400" />
             )}
+            {depth > 0 && <span className="text-[9px] text-slate-400 select-none">└</span>}
             <span className="truncate">{DIMENSION_LABELS[dim]}</span>
           </span>
           <span
             className={`max-w-[104px] truncate text-[11px] ${
-              selectedVals.length > 0 ? 'font-semibold text-emerald-700' : 'text-slate-400'
+              selectedVals.length > 0
+                ? 'font-semibold text-emerald-700'
+                : inferredSingleVal
+                  ? 'text-slate-600 italic'
+                  : 'text-slate-400'
             }`}
+            title={inferredSingleVal ? `唯一关联值: ${inferredSingleVal}` : summaryText || undefined}
           >
-            {summaryText || `${items.filter((i) => i.state !== 'excluded').length}`}
+            {summaryText || inferredSingleVal || `${items.filter((i) => i.state !== 'excluded').length}`}
           </span>
         </button>
 
@@ -182,7 +213,11 @@ export function LeftFilterRail({
                 <button
                   key={item.value}
                   type="button"
-                  onClick={() => onSelectValue(dim, item.value, item.state === 'excluded')}
+                  onClick={(e) =>
+                    onSelectValue(dim, item.value, item.state === 'excluded', {
+                      multi: e.ctrlKey || e.metaKey,
+                    })
+                  }
                   className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
                     item.state,
                     skin,
@@ -306,11 +341,11 @@ export function LeftFilterRail({
         </div>
       </section>
 
-      {/* Make Selections (21 collapsible multi-selectors) */}
+      {/* Make Selections (22 parent-child hierarchical selectors) */}
       <section className={palette.panelBorder}>
         <div className={`px-2 py-1 text-[11px] flex items-center justify-between ${palette.panelHeader}`}>
           <span>Make Selections</span>
-          <span className="text-[10px] opacity-90">21 维度</span>
+          <span className="text-[10px] opacity-90">{MAKE_SELECTION_DIMS.length} 维度</span>
         </div>
         <div className="max-h-[360px] overflow-y-auto">
           {MAKE_SELECTION_DIMS.map(renderCollapsibleDimRow)}

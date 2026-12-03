@@ -119,6 +119,8 @@ export interface OpenOrderRecord {
   schedDate: string;
   schedStatus: string;
   year: string;
+  orderQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  orderMonth: string;
   fiscalYear: string;
   customerKey: string;
   customer: string;
@@ -271,8 +273,8 @@ const SEED_STYLES: SeedStyle[] = [
   { company: 'SMI', style: '1014-48', group: '1014', collection: 'HERO RECLINER', productType: 'Recliner', productSubType: 'Wall Hugger', coverType: 'Fabric', coverSubType: 'Fabric - Fabric', covers: '101427121 Storm Chenille', unitPrice: 385, seatsPerUnit: 1.25, power: 'Yes', powerPlus: 'No', powerHeadrest: 'Yes', socozi: 'No', lumbar: 'Yes', swivel: 'No', nextLevel: 'No', wirelessCharge: 'No' },
   { company: 'SMI', style: '1140-88', group: '1140', collection: 'ELEVATE LIFT', productType: 'Elevate', productSubType: 'Lift Chair', coverType: 'Fabric', coverSubType: 'Fabric - Fabric', covers: 'Grande Mist | Starter Sky', unitPrice: 680, seatsPerUnit: 1.5, power: 'Yes', powerPlus: 'Yes', powerHeadrest: 'Yes', socozi: 'Yes', lumbar: 'Yes', swivel: 'No', nextLevel: 'Yes', wirelessCharge: 'No' },
   { company: 'SMI', style: '1144-55', group: '1144', collection: 'THE MIX MODULAR', productType: 'THE MIX', productSubType: 'Modular Wedge', coverType: 'Fabric', coverSubType: 'Fabric - Performance', covers: 'Blair Cream | Monroe Ash', unitPrice: 440, seatsPerUnit: 2.0, power: 'Yes', powerPlus: 'No', powerHeadrest: 'No', socozi: 'No', lumbar: 'No', swivel: 'No', nextLevel: 'No', wirelessCharge: 'Yes' },
-  { company: 'SMI', style: '34-00-KP', group: '28', collection: 'REVIVE ZERO GRAVITY', productType: 'Revive', productSubType: 'Zero Gravity Sofa', coverType: 'Leather', coverSubType: 'Leather Rich', covers: 'Cecile Linen | Seville Cancun', unitPrice: 590, seatsPerUnit: 3.0, power: 'Yes', powerPlus: 'Yes', powerHeadrest: 'Yes', socozi: 'Yes', lumbar: 'Yes', swivel: 'No', nextLevel: 'Yes', wirelessCharge: 'Yes' },
-  { company: 'SMI', style: '21-02G', group: '21', collection: 'STUDIO RECLINER', productType: 'Recliner', productSubType: 'Swivel Glider Recliner', coverType: 'Bonded Leather', coverSubType: 'Bonded Leather - Bonded', covers: 'Accolade Pewter | Brigade Coffee', unitPrice: 345, seatsPerUnit: 1.25, power: 'Yes', powerPlus: 'No', powerHeadrest: 'No', socozi: 'No', lumbar: 'No', swivel: 'Yes', nextLevel: 'No', wirelessCharge: 'No' },
+  { company: 'SMI', style: '34-00-KP', group: '3400', collection: 'REVIVE ZERO GRAVITY', productType: 'Revive', productSubType: 'Zero Gravity Sofa', coverType: 'Leather', coverSubType: 'Leather Rich', covers: 'Cecile Linen | Seville Cancun', unitPrice: 590, seatsPerUnit: 3.0, power: 'Yes', powerPlus: 'Yes', powerHeadrest: 'Yes', socozi: 'Yes', lumbar: 'Yes', swivel: 'No', nextLevel: 'Yes', wirelessCharge: 'Yes' },
+  { company: 'SMI', style: '21-02G', group: '2102', collection: 'STUDIO RECLINER', productType: 'Recliner', productSubType: 'Swivel Glider Recliner', coverType: 'Bonded Leather', coverSubType: 'Bonded Leather - Bonded', covers: 'Accolade Pewter | Brigade Coffee', unitPrice: 345, seatsPerUnit: 1.25, power: 'Yes', powerPlus: 'No', powerHeadrest: 'No', socozi: 'No', lumbar: 'No', swivel: 'Yes', nextLevel: 'No', wirelessCharge: 'No' },
 ];
 
 function computeFiscalFromDate(year: number, monthNum: number): {
@@ -536,6 +538,11 @@ class BiDataEngine {
           const openDollars = Math.round(openQty * st.unitPrice * 100) / 100;
           const status = schedStatuses[(i + lineNo) % schedStatuses.length];
 
+          const ordMonthNum = Number(orderDate.slice(5, 7)) || 1;
+          const ordMonthShort = MONTHS[Math.max(0, Math.min(11, ordMonthNum - 1))];
+          const ordQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4' =
+            ordMonthNum <= 3 ? 'Q1' : ordMonthNum <= 6 ? 'Q2' : ordMonthNum <= 9 ? 'Q3' : 'Q4';
+
           this.openOrders.push({
             openOrderRowId: `${cust.company}-${orderNo}-${lineNo}`,
             snapshotDate: '2026-12-02',
@@ -547,6 +554,8 @@ class BiDataEngine {
             schedDate: status === '-' ? '-' : '2026-12-09',
             schedStatus: status,
             year: isAbnormalDate ? '2066' : '2026',
+            orderQuarter: ordQuarter,
+            orderMonth: ordMonthShort,
             fiscalYear: '2027',
             customerKey: `${cust.company}-${cust.code}`,
             customer: `${cust.name} (${cust.code})`,
@@ -893,10 +902,11 @@ class BiDataEngine {
       }
 
       const filteredExcludingSelf = this.filterSalesLines(scoped, filters, dim);
+      const explicitExcludes = new Set(filters.exclude?.[dim] ?? []);
       const possibleSet = new Set<string>();
       for (const row of filteredExcludingSelf) {
         const val = this.getFieldValue(row, dim);
-        if (val) possibleSet.add(val);
+        if (val && !explicitExcludes.has(val)) possibleSet.add(val);
       }
 
       out[dim] = {

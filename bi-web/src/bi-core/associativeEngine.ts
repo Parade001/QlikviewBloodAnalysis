@@ -130,6 +130,63 @@ export function filterOpenOrdersSlice(
   });
 }
 
+// 精准全局父子集合层级树（与 QlikView 数据模型及 HANA 维度血缘 1:1 对齐）
+export const DIMENSION_HIERARCHIES: Record<string, DimensionKey[]> = {
+  org: ['company', 'rsm', 'salesRep', 'customerGroup', 'customer'],
+  product: ['company', 'productType', 'productSubType', 'styleGroup', 'collection', 'style'],
+  cover: ['coverType', 'coverSubType', 'covers'],
+  location: ['shipState', 'shipCity', 'shipZip'],
+  calendar: ['year', 'quarter', 'month', 'yearMonth'],
+  fiscal: ['fiscalYear', 'fiscalQuarter', 'fiscalPeriod'],
+};
+
+// 返回某维度在所有层级树中的后代维度（按父->子顺序去重）
+export function getDescendantDimensions(dim: DimensionKey): DimensionKey[] {
+  const out: DimensionKey[] = [];
+  const seen = new Set<DimensionKey>();
+  for (const chain of Object.values(DIMENSION_HIERARCHIES)) {
+    const idx = chain.indexOf(dim);
+    if (idx >= 0) {
+      for (let i = idx + 1; i < chain.length; i++) {
+        const d = chain[i];
+        if (!seen.has(d)) {
+          seen.add(d);
+          out.push(d);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// 返回某维度在所有层级树中的祖先维度（按近父->远祖顺序去重）
+export function getAncestorDimensions(dim: DimensionKey): DimensionKey[] {
+  const out: DimensionKey[] = [];
+  const seen = new Set<DimensionKey>();
+  for (const chain of Object.values(DIMENSION_HIERARCHIES)) {
+    const idx = chain.indexOf(dim);
+    if (idx > 0) {
+      for (let i = idx - 1; i >= 0; i--) {
+        const d = chain[i];
+        if (!seen.has(d)) {
+          seen.add(d);
+          out.push(d);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// 返回某维度直接父级（用于 UI 层级缩进与提示）
+export function getParentDimension(dim: DimensionKey): DimensionKey | null {
+  for (const chain of Object.values(DIMENSION_HIERARCHIES)) {
+    const idx = chain.indexOf(dim);
+    if (idx > 0) return chain[idx - 1];
+  }
+  return null;
+}
+
 // 核心“绿-白-灰”三色关联排序：Selected(绿)置顶 -> Possible(白)居中 -> Excluded(灰)沉底
 export function buildAssociativeList(
   allValues: string[],
@@ -160,21 +217,49 @@ export function computeLocalAssociativeMap(
   snapshot: FilterSnapshot,
   dimensions: DimensionKey[],
   dictionaryFallback?: Partial<Record<DimensionKey, string[]>>,
+  sliceWindowYears?: string[],
 ): Record<DimensionKey, AssociativeItem[]> {
   const result = {} as Record<DimensionKey, AssociativeItem[]>;
+  const sliceYearSet = sliceWindowYears ? new Set(sliceWindowYears) : null;
+  const sliceFiscalSet = sliceWindowYears
+    ? new Set([
+        ...sliceWindowYears,
+        String(Number(sliceWindowYears[sliceWindowYears.length - 1] ?? 2026) + 1),
+      ])
+    : null;
 
   for (const dim of dimensions) {
     const allSet = new Set<string>(dictionaryFallback?.[dim] ?? []);
+    const inSliceSet = new Set<string>();
     for (const row of allRows) {
       const v = getRowDimensionValue(row, dim);
-      if (v) allSet.add(v);
+      if (v) {
+        allSet.add(v);
+        inSliceSet.add(v);
+      }
     }
 
     const filteredOther = filterSalesSlice(allRows, snapshot, dim);
+    const explicitExcludes = new Set(snapshot.exclude[dim] ?? []);
     const possibleSet = new Set<string>();
     for (const row of filteredOther) {
       const v = getRowDimensionValue(row, dim);
-      if (v) possibleSet.add(v);
+      if (v && !explicitExcludes.has(v)) possibleSet.add(v);
+    }
+
+    // 超出近 3 年切片的历史年度（Mode B 实时 HANA）默认保持白色可选，避免误灰
+    if (dim === 'year' && sliceYearSet) {
+      for (const y of allSet) {
+        if (!sliceYearSet.has(y) && !inSliceSet.has(y) && !explicitExcludes.has(y)) {
+          possibleSet.add(y);
+        }
+      }
+    } else if (dim === 'fiscalYear' && sliceFiscalSet) {
+      for (const fy of allSet) {
+        if (!sliceFiscalSet.has(fy) && !inSliceSet.has(fy) && !explicitExcludes.has(fy)) {
+          possibleSet.add(fy);
+        }
+      }
     }
 
     const selected =
@@ -220,39 +305,308 @@ function compareDimensionValues(dim: DimensionKey, a: string, b: string): number
   return a.localeCompare(b);
 }
 
-// 检测点击灰色项时，究竟与哪些当前活跃筛选维度发生了冲突
+function cloneSnapInternal(snap: FilterSnapshot): FilterSnapshot {
+  const include: Partial<Record<DimensionKey, string[]>> = {};
+  for (const [k, v] of Object.entries(snap.include)) {
+    if (v && v.length > 0) include[k as DimensionKey] = [...v];
+  }
+  const exclude: Partial<Record<DimensionKey, string[]>> = {};
+  for (const [k, v] of Object.entries(snap.exclude)) {
+    if (v && v.length > 0) exclude[k as DimensionKey] = [...v];
+  }
+  return { company: snap.company, include, exclude };
+}
+
+function getSelectedValuesForDim(snap: FilterSnapshot, dim: DimensionKey): string[] {
+  if (dim === 'company') {
+    return snap.company === 'ALL' ? [] : [snap.company];
+  }
+  return snap.include[dim] ?? [];
+}
+
+function getActiveDimsExcluding(snap: FilterSnapshot, excludeDim: DimensionKey): DimensionKey[] {
+  const dims = new Set<DimensionKey>();
+  if (snap.company !== 'ALL' && excludeDim !== 'company') dims.add('company');
+  for (const [k, v] of Object.entries(snap.include)) {
+    if (k !== excludeDim && v && v.length > 0) dims.add(k as DimensionKey);
+  }
+  for (const [k, v] of Object.entries(snap.exclude)) {
+    if (k !== excludeDim && v && v.length > 0) dims.add(k as DimensionKey);
+  }
+  return Array.from(dims);
+}
+
+function clearDimFromSnap(snap: FilterSnapshot, dim: DimensionKey): void {
+  if (dim === 'company') {
+    snap.company = 'ALL';
+  } else {
+    delete snap.include[dim];
+    delete snap.exclude[dim];
+  }
+}
+
+export interface HierarchyReconcileResult {
+  snapshot: FilterSnapshot;
+  prunedDims: DimensionKey[];
+  blockedByLockedDims: DimensionKey[];
+}
+
+// 全局父子集合与联合冲突核对：
+// 1. 当父级变更（含 Company/RSM/ProdType/Quarter/State 等）时，自动校验并裁剪不兼容的子级选中值；
+// 2. 若仍发生多维联合冲突（交集为 0 行），按「后代 -> 同树兄弟/祖先 -> 跨树维度」顺序清理未锁定冲突；
+// 3. 任何不兼容维度处于锁定状态时阻止切换，并返回 blockedByLockedDims 以闪烁提示。
+export function reconcileSelectionHierarchy(
+  allRows: SalesLineSliceRow[],
+  candidateSnap: FilterSnapshot,
+  changedDim: DimensionKey,
+  lockedDims: DimensionKey[],
+  sliceWindowYears?: string[],
+): HierarchyReconcileResult {
+  const next = cloneSnapInternal(candidateSnap);
+  const prunedSet = new Set<DimensionKey>();
+  const blockedSet = new Set<DimensionKey>();
+
+  const targetVals = getSelectedValuesForDim(next, changedDim);
+  const excludedTargetVals = changedDim === 'company' ? [] : next.exclude[changedDim] ?? [];
+  if ((targetVals.length === 0 && excludedTargetVals.length === 0) || allRows.length === 0) {
+    return { snapshot: next, prunedDims: [], blockedByLockedDims: [] };
+  }
+
+  // 针对超出近 3 年切片窗口的历史年度（Mode B），用日历/财年规则清理不兼容时间子集而不误伤非时间维度
+  if (targetVals.length > 0 && sliceWindowYears && sliceWindowYears.length > 0) {
+    const sliceYearSet = new Set(sliceWindowYears);
+    const sliceFiscalSet = new Set([
+      ...sliceWindowYears,
+      String(Number(sliceWindowYears[sliceWindowYears.length - 1] ?? 2026) + 1),
+    ]);
+    const isHistoricalModeB =
+      (changedDim === 'year' && targetVals.every((y) => !sliceYearSet.has(y))) ||
+      (changedDim === 'fiscalYear' && targetVals.every((fy) => !sliceFiscalSet.has(fy)));
+
+    if (isHistoricalModeB) {
+      if (changedDim === 'year') {
+        const yearSet = new Set(targetVals);
+        const ymVals = next.include.yearMonth ?? [];
+        if (ymVals.length > 0) {
+          const kept = ymVals.filter((ym) => yearSet.has(ym.split('-')[1] ?? ''));
+          if (kept.length !== ymVals.length) {
+            if (lockedDims.includes('yearMonth')) blockedSet.add('yearMonth');
+            else {
+              if (kept.length > 0) next.include.yearMonth = kept;
+              else delete next.include.yearMonth;
+              prunedSet.add('yearMonth');
+            }
+          }
+        }
+        const fyVals = next.include.fiscalYear ?? [];
+        if (fyVals.length > 0) {
+          const validFys = new Set<string>();
+          for (const y of targetVals) {
+            validFys.add(y);
+            validFys.add(String(Number(y) + 1));
+          }
+          const kept = fyVals.filter((fy) => validFys.has(fy));
+          if (kept.length !== fyVals.length) {
+            if (lockedDims.includes('fiscalYear')) blockedSet.add('fiscalYear');
+            else {
+              if (kept.length > 0) next.include.fiscalYear = kept;
+              else delete next.include.fiscalYear;
+              prunedSet.add('fiscalYear');
+            }
+          }
+        }
+      } else if (changedDim === 'fiscalYear') {
+        const validCalYears = new Set<string>();
+        for (const fy of targetVals) {
+          validCalYears.add(fy);
+          validCalYears.add(String(Number(fy) - 1));
+        }
+        const yVals = next.include.year ?? [];
+        if (yVals.length > 0) {
+          const kept = yVals.filter((y) => validCalYears.has(y));
+          if (kept.length !== yVals.length) {
+            if (lockedDims.includes('year')) blockedSet.add('year');
+            else {
+              if (kept.length > 0) next.include.year = kept;
+              else delete next.include.year;
+              prunedSet.add('year');
+            }
+          }
+        }
+      }
+
+      if (blockedSet.size > 0) {
+        return {
+          snapshot: candidateSnap,
+          prunedDims: [],
+          blockedByLockedDims: Array.from(blockedSet),
+        };
+      }
+      return {
+        snapshot: next,
+        prunedDims: Array.from(prunedSet),
+        blockedByLockedDims: [],
+      };
+    }
+  }
+
+  // 在切片中找出满足 changedDim 的所有行
+  const rowsMatchingChanged =
+    targetVals.length > 0
+      ? allRows.filter((row) => targetVals.includes(getRowDimensionValue(row, changedDim)))
+      : allRows.filter((row) => !excludedTargetVals.includes(getRowDimensionValue(row, changedDim)));
+  if (rowsMatchingChanged.length === 0) {
+    return { snapshot: next, prunedDims: [], blockedByLockedDims: [] };
+  }
+
+  // 第一阶段：严格父子集合裁剪（仅保留属于当前父级范围内的子级值）
+  const descendants = getDescendantDimensions(changedDim);
+  for (const descDim of descendants) {
+    const selectedDescVals = next.include[descDim];
+    if (selectedDescVals && selectedDescVals.length > 0) {
+      const validDescValues = new Set<string>();
+      for (const row of rowsMatchingChanged) {
+        const v = getRowDimensionValue(row, descDim);
+        if (v) validDescValues.add(v);
+      }
+      const kept = selectedDescVals.filter((v) => validDescValues.has(v));
+      if (kept.length !== selectedDescVals.length) {
+        if (lockedDims.includes(descDim)) {
+          blockedSet.add(descDim);
+        } else {
+          if (kept.length > 0) next.include[descDim] = kept;
+          else delete next.include[descDim];
+          prunedSet.add(descDim);
+        }
+      }
+    }
+
+    const excludedDescVals = next.exclude[descDim];
+    if (excludedDescVals && excludedDescVals.length > 0) {
+      const hasRemaining = rowsMatchingChanged.some(
+        (row) => !excludedDescVals.includes(getRowDimensionValue(row, descDim)),
+      );
+      if (!hasRemaining) {
+        if (lockedDims.includes(descDim)) {
+          blockedSet.add(descDim);
+        } else {
+          delete next.exclude[descDim];
+          prunedSet.add(descDim);
+        }
+      }
+    }
+  }
+
+  if (blockedSet.size > 0) {
+    return {
+      snapshot: candidateSnap,
+      prunedDims: [],
+      blockedByLockedDims: Array.from(blockedSet),
+    };
+  }
+
+  // 第二阶段：检查成对冲突 + 多维联合交集是否为 0 行
+  if (filterSalesSlice(allRows, next).length === 0) {
+    const activeOthers = getActiveDimsExcluding(next, changedDim);
+    const descSet = new Set(descendants);
+    const ancSet = new Set(getAncestorDimensions(changedDim));
+
+    // 先检查与 changedDim 直接成对冲突的维度
+    const pairwiseConflicts: DimensionKey[] = [];
+    for (const dim of activeOthers) {
+      if (dim === 'company') {
+        if (!rowsMatchingChanged.some((r) => r.company === next.company)) {
+          pairwiseConflicts.push('company');
+        }
+        continue;
+      }
+      const inc = next.include[dim];
+      if (inc && inc.length > 0) {
+        if (!rowsMatchingChanged.some((r) => inc.includes(getRowDimensionValue(r, dim)))) {
+          pairwiseConflicts.push(dim);
+          continue;
+        }
+      }
+      const exc = next.exclude[dim];
+      if (exc && exc.length > 0) {
+        if (!rowsMatchingChanged.some((r) => !exc.includes(getRowDimensionValue(r, dim)))) {
+          pairwiseConflicts.push(dim);
+        }
+      }
+    }
+
+    for (const cDim of pairwiseConflicts) {
+      if (lockedDims.includes(cDim)) {
+        blockedSet.add(cDim);
+      } else {
+        clearDimFromSnap(next, cDim);
+        prunedSet.add(cDim);
+      }
+    }
+
+    if (blockedSet.size > 0) {
+      return {
+        snapshot: candidateSnap,
+        prunedDims: [],
+        blockedByLockedDims: Array.from(blockedSet),
+      };
+    }
+
+    // 若清除成对冲突后，多维联合交集仍为 0 行，则按「后代 -> 非祖先跨树 -> 祖先」顺序贪心解除联合冲突
+    if (filterSalesSlice(allRows, next).length === 0) {
+      const remainingOthers = getActiveDimsExcluding(next, changedDim).sort((a, b) => {
+        const rank = (d: DimensionKey) => (descSet.has(d) ? 0 : !ancSet.has(d) ? 1 : 2);
+        return rank(a) - rank(b);
+      });
+
+      for (const dim of remainingOthers) {
+        if (lockedDims.includes(dim)) continue;
+        clearDimFromSnap(next, dim);
+        prunedSet.add(dim);
+        if (filterSalesSlice(allRows, next).length > 0) {
+          break;
+        }
+      }
+
+      // 如果清理完所有未锁定维度仍然为 0 行，说明被已锁定维度联合锁死
+      if (filterSalesSlice(allRows, next).length === 0) {
+        const lockedRemaining = getActiveDimsExcluding(next, changedDim).filter((d) =>
+          lockedDims.includes(d),
+        );
+        if (lockedRemaining.length > 0) {
+          return {
+            snapshot: candidateSnap,
+            prunedDims: [],
+            blockedByLockedDims: lockedRemaining,
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    snapshot: next,
+    prunedDims: Array.from(prunedSet),
+    blockedByLockedDims: [],
+  };
+}
+
+// 检测点击灰色项时，究竟与哪些当前活跃筛选维度发生了冲突（包含成对冲突与联合冲突）
 export function detectConflictingDimensions(
   allRows: SalesLineSliceRow[],
   snapshot: FilterSnapshot,
   targetDim: DimensionKey,
   targetValue: string,
 ): DimensionKey[] {
-  const rowsWithTarget = allRows.filter(
-    (r) => getRowDimensionValue(r, targetDim) === targetValue,
-  );
-  if (rowsWithTarget.length === 0) return [];
-
-  const conflicts: DimensionKey[] = [];
-  if (snapshot.company !== 'ALL' && targetDim !== 'company') {
-    const matchesCompany = rowsWithTarget.some((r) => r.company === snapshot.company);
-    if (!matchesCompany) conflicts.push('company');
+  const candidate = cloneSnapInternal(snapshot);
+  if (targetDim === 'company') {
+    candidate.company = targetValue === 'SMI' || targetValue === 'FFI' ? targetValue : 'ALL';
+  } else {
+    delete candidate.exclude[targetDim];
+    candidate.include[targetDim] = [targetValue];
   }
-
-  for (const [k, vals] of Object.entries(snapshot.include)) {
-    const dim = k as DimensionKey;
-    if (dim === targetDim || !vals || vals.length === 0) continue;
-    const matches = rowsWithTarget.some((r) => vals.includes(getRowDimensionValue(r, dim)));
-    if (!matches) conflicts.push(dim);
-  }
-
-  for (const [k, vals] of Object.entries(snapshot.exclude)) {
-    const dim = k as DimensionKey;
-    if (dim === targetDim || !vals || vals.length === 0) continue;
-    const matches = rowsWithTarget.some((r) => !vals.includes(getRowDimensionValue(r, dim)));
-    if (!matches) conflicts.push(dim);
-  }
-
-  return conflicts;
+  const reconciled = reconcileSelectionHierarchy(allRows, candidate, targetDim, []);
+  return reconciled.prunedDims;
 }
 
 export function formatCurrency(amount: number, decimals = 2): string {

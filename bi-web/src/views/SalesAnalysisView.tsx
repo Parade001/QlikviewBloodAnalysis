@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   BarChart3,
   Download,
@@ -18,6 +18,7 @@ import type {
   OpenOrderSliceRow,
   SalesLineSliceRow,
   SalesSubView,
+  SelectValueOptions,
   SelectionState,
 } from '../bi-core/types';
 import {
@@ -51,7 +52,12 @@ interface SalesAnalysisViewProps {
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
   onGlobalSearchChange: (q: string) => void;
   onSelectCompany: (company: 'ALL' | 'SMI' | 'FFI') => void;
-  onSelectValue: (dim: DimensionKey, value: string, isExcludedGray: boolean) => void;
+  onSelectValue: (
+    dim: DimensionKey,
+    value: string,
+    isExcludedGray: boolean,
+    options?: SelectValueOptions,
+  ) => void;
   onExcludeFiscalPeriods9to12: () => void;
   onSelectSubView: (subView: SalesSubView) => void;
   onCycleDim: (total: number) => void;
@@ -124,6 +130,48 @@ export function SalesAnalysisView({
   const palette = getSkinPalette(skin);
   const [modeBSeriesRows, setModeBSeriesRows] = useState<Record<string, unknown>[] | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [flashingTileKey, setFlashingTileKey] = useState<string | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerBriefHighlight = (dim: DimensionKey, val: string) => {
+    const key = `${dim}:${val}`;
+    setFlashingTileKey(key);
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    flashTimerRef.current = window.setTimeout(() => {
+      setFlashingTileKey((cur) => (cur === key ? null : cur));
+      flashTimerRef.current = null;
+    }, 320);
+  };
+
+  // QlikView 风格单选切换 + 短暂高亮过渡（同时保留 Ctrl/⌘+点击 触发后端 SQL IN 多选）
+  const handleSingleSelectTimeClick = (
+    e: MouseEvent,
+    dim: DimensionKey,
+    val: string,
+    isExcludedGray: boolean,
+  ) => {
+    const isMulti = e.ctrlKey || e.metaKey;
+    triggerBriefHighlight(dim, val);
+    onSelectValue(dim, val, isExcludedGray, {
+      singleSelect: !isMulti,
+      multi: isMulti,
+    });
+  };
+
+  const getFlashClass = (dim: DimensionKey, val: string) =>
+    flashingTileKey === `${dim}:${val}`
+      ? 'ring-2 ring-emerald-400 bg-[#4ADE80]! text-slate-950! font-bold scale-[1.04] z-10 relative shadow-xs'
+      : '';
 
   const snapshot = useMemo(() => extractSnapshot(state), [state]);
   const routeInfo = useMemo(
@@ -255,6 +303,11 @@ export function SalesAnalysisView({
     {
       id: 'year-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year',
+      headerRight: (
+        <span className="text-[9px] opacity-80 whitespace-nowrap" title="单击单选替换 · Ctrl/⌘+点击可多选">
+          单选
+        </span>
+      ),
       content: (
         <div className="flex flex-wrap gap-px bg-slate-200 p-px">
           {yearList.map((yr) => {
@@ -263,11 +316,12 @@ export function SalesAnalysisView({
               <button
                 key={yr}
                 type="button"
-                onClick={() => onSelectValue(yearDim, yr, st === 'excluded')}
-                className={`px-2 py-1 text-[11px] font-mono transition-colors ${getAssociativeCellClass(
+                onClick={(e) => handleSingleSelectTimeClick(e, yearDim, yr, st === 'excluded')}
+                title="单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选"
+                className={`px-2 py-1 text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
-                )}`}
+                )} ${getFlashClass(yearDim, yr)}`}
               >
                 {yr}
               </button>
@@ -279,6 +333,11 @@ export function SalesAnalysisView({
     {
       id: 'quarter-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Quarter' : 'Quarter',
+      headerRight: (
+        <span className="text-[9px] opacity-80 whitespace-nowrap" title="单击单选替换 · Ctrl/⌘+点击可多选">
+          单选
+        </span>
+      ),
       content: (
         <div className="grid grid-cols-4 gap-px bg-slate-200 p-px">
           {QUARTERS.map((q) => {
@@ -287,11 +346,12 @@ export function SalesAnalysisView({
               <button
                 key={q}
                 type="button"
-                onClick={() => onSelectValue(quarterDim, q, st === 'excluded')}
-                className={`py-1 text-center text-[11px] font-mono transition-colors ${getAssociativeCellClass(
+                onClick={(e) => handleSingleSelectTimeClick(e, quarterDim, q, st === 'excluded')}
+                title="单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选"
+                className={`py-1 text-center text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
-                )}`}
+                )} ${getFlashClass(quarterDim, q)}`}
               >
                 {q}
               </button>
@@ -309,25 +369,38 @@ export function SalesAnalysisView({
             type="button"
             onClick={onExcludeFiscalPeriods9to12}
             className="text-[10px] underline hover:opacity-90 whitespace-nowrap"
-            title="模拟 QlikView 常用反选：NOT 09, 10, 11, 12"
+            title="模拟 QlikView 常用反选：NOT 09, 10, 11, 12（再次点击取消）"
           >
-            NOT 09-12
+            {(state.exclude.fiscalPeriod?.length ?? 0) > 0 ? '取消 NOT 09-12' : 'NOT 09-12'}
           </button>
-        ) : undefined,
+        ) : (
+          <span className="text-[9px] opacity-80 whitespace-nowrap" title="单击单选替换 · Ctrl/⌘+点击可多选">
+            单选
+          </span>
+        ),
       content: (
         <div className="grid grid-cols-6 gap-px bg-slate-200 p-px">
           {periodList.map((p) => {
+            const hasActiveExclude =
+              (state.exclude[periodDim]?.length ?? 0) > 0 &&
+              (state.include[periodDim]?.length ?? 0) === 0;
             const isExcludedNot = state.exclude[periodDim]?.includes(p);
-            const st = isExcludedNot ? 'excluded' : getDimItemState(periodDim, p);
+            const rawState = getDimItemState(periodDim, p);
+            const st = isExcludedNot
+              ? 'excluded'
+              : hasActiveExclude && rawState === 'possible'
+                ? 'selected'
+                : rawState;
             return (
               <button
                 key={p}
                 type="button"
-                onClick={() => onSelectValue(periodDim, p, st === 'excluded')}
-                className={`py-1 text-center text-[11px] font-mono transition-colors ${getAssociativeCellClass(
+                onClick={(e) => handleSingleSelectTimeClick(e, periodDim, p, st === 'excluded')}
+                title="单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选"
+                className={`py-1 text-center text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
-                )}`}
+                )} ${getFlashClass(periodDim, p)}`}
               >
                 {p}
               </button>
@@ -417,7 +490,7 @@ export function SalesAnalysisView({
                 <td className="px-2.5 py-1 font-mono">
                   <button
                     type="button"
-                    onClick={() => onSelectValue(yearDim, r.yr, false)}
+                    onClick={(e) => handleSingleSelectTimeClick(e, yearDim, r.yr, false)}
                     className="hover:text-blue-700 hover:underline"
                   >
                     {r.yr}
@@ -442,11 +515,14 @@ export function SalesAnalysisView({
             <button
               key={item.value}
               type="button"
-              onClick={() => onSelectValue('yearMonth', item.value, item.state === 'excluded')}
-              className={`px-1.5 py-1 text-[10px] font-mono text-center truncate transition-colors ${getAssociativeCellClass(
+              onClick={(e) =>
+                handleSingleSelectTimeClick(e, 'yearMonth', item.value, item.state === 'excluded')
+              }
+              title="单击单选切换 · Ctrl/⌘+点击多选"
+              className={`px-1.5 py-1 text-[10px] font-mono text-center truncate transition-all duration-200 ${getAssociativeCellClass(
                 item.state,
                 skin,
-              )}`}
+              )} ${getFlashClass('yearMonth', item.value)}`}
             >
               {item.value}
             </button>

@@ -4,6 +4,7 @@ import type {
   AssociativeItem,
   BiSkin,
   DimensionKey,
+  SelectValueOptions,
   SelectionState,
 } from '../bi-core/types';
 import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
@@ -16,7 +17,12 @@ interface SelectionsViewProps {
   associativeMap: Record<DimensionKey, AssociativeItem[]>;
   persistedLayout?: unknown;
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
-  onSelectValue: (dim: DimensionKey, value: string, isExcludedGray: boolean) => void;
+  onSelectValue: (
+    dim: DimensionKey,
+    value: string,
+    isExcludedGray: boolean,
+    options?: SelectValueOptions,
+  ) => void;
   onSelectCompany: (company: 'ALL' | 'SMI' | 'FFI') => void;
 }
 
@@ -67,7 +73,12 @@ function ListBoxBody({
   dim: DimensionKey;
   items: AssociativeItem[];
   skin: BiSkin;
-  onSelect: (dim: DimensionKey, value: string, isExcludedGray: boolean) => void;
+  onSelect: (
+    dim: DimensionKey,
+    value: string,
+    isExcludedGray: boolean,
+    options?: SelectValueOptions,
+  ) => void;
 }) {
   const [query, setQuery] = useState('');
   const visible = query.trim()
@@ -92,7 +103,11 @@ function ListBoxBody({
           <button
             key={item.value}
             type="button"
-            onClick={() => onSelect(dim, item.value, item.state === 'excluded')}
+            onClick={(e) =>
+              onSelect(dim, item.value, item.state === 'excluded', {
+                multi: e.ctrlKey || e.metaKey,
+              })
+            }
             className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
               item.state,
               skin,
@@ -118,12 +133,23 @@ export function SelectionsView({
 }: SelectionsViewProps) {
   const palette = getSkinPalette(skin);
 
-  const makeListPanel = (id: string, title: string, dim: DimensionKey): FreeformPanelDef => {
+  const makeListPanel = (
+    id: string,
+    title: string,
+    dim: DimensionKey,
+    hierarchyNote?: string,
+  ): FreeformPanelDef => {
     const items = associativeMap[dim] ?? [];
+    const possibleCount = items.filter((i) => i.state !== 'excluded').length;
     return {
       id,
       title,
-      headerRight: <span className="text-[10px] opacity-90 tabular-nums">{items.length}</span>,
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+          {hierarchyNote ? `${hierarchyNote} · ` : ''}
+          {possibleCount}/{items.length}
+        </span>
+      ),
       content: (
         <ListBoxBody
           title={title}
@@ -137,12 +163,13 @@ export function SelectionsView({
   };
 
   const canvasPanels: FreeformPanelDef[] = [
-    makeListPanel('sel-customer', 'Customer Name', 'customer'),
-    makeListPanel('sel-rep', 'Rep Name', 'salesRep'),
-    makeListPanel('sel-rsm', 'Director (RSM)', 'rsm'),
+    makeListPanel('sel-customer', 'Customer Name', 'customer', '子级: Rep'),
+    makeListPanel('sel-rep', 'Rep Name', 'salesRep', '子级: RSM'),
+    makeListPanel('sel-rsm', 'Director (RSM)', 'rsm', '父级'),
     {
       id: 'sel-company',
       title: 'Company',
+      headerRight: <span className="text-[10px] opacity-90">根父级</span>,
       content: (
         <div className="divide-y divide-slate-100">
           {(
@@ -174,11 +201,11 @@ export function SelectionsView({
         </div>
       ),
     },
-    makeListPanel('sel-prod-type', 'Product Type', 'productType'),
-    makeListPanel('sel-group', 'Group', 'styleGroup'),
-    makeListPanel('sel-style', 'Style', 'style'),
-    makeListPanel('sel-cover-type', 'Cover Type', 'coverType'),
-    makeListPanel('sel-covers', 'Covers', 'covers'),
+    makeListPanel('sel-prod-type', 'Product Type', 'productType', '子级: Company'),
+    makeListPanel('sel-group', 'Group', 'styleGroup', '子级: Prod'),
+    makeListPanel('sel-style', 'Style', 'style', '子级: Collection'),
+    makeListPanel('sel-cover-type', 'Cover Type', 'coverType', '父级'),
+    makeListPanel('sel-covers', 'Covers', 'covers', '子级: Sub Cat'),
     {
       id: 'sel-options',
       title: 'Options (功能选配)',
@@ -220,9 +247,9 @@ export function SelectionsView({
         </div>
       ),
     },
-    makeListPanel('sel-cover-sub', 'Cover Type Sub Cat', 'coverSubType'),
-    makeListPanel('sel-collection', 'Collection', 'collection'),
-    makeListPanel('sel-state', 'Ship State', 'shipState'),
+    makeListPanel('sel-cover-sub', 'Cover Type Sub Cat', 'coverSubType', '子级: Cover'),
+    makeListPanel('sel-collection', 'Collection', 'collection', '子级: Group'),
+    makeListPanel('sel-state', 'Ship State', 'shipState', '父级: 区域'),
   ];
 
   return (
@@ -232,7 +259,7 @@ export function SelectionsView({
           Selections — 多维绿-白-灰关联选择器
         </h1>
         <div className="text-xs text-slate-500">
-          绿 = 已选置顶 · 白 = 关联可选 · 灰 = 冲突沉底（13 张筛选卡均可自由拖拽、缩放与层叠）
+          绿 = 已选置顶 · 白 = 关联可选 · 灰 = 冲突沉底（切换父级自动核对并裁剪不兼容子级集合）
         </div>
       </div>
 

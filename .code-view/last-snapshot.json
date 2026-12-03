@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-02 09:25:19",
-  "fileCount": 106,
+  "capturedAt": "2026-12-03 03:21:23",
+  "fileCount": 161,
   "files": {
     ".githooks/pre-commit": {
       "hash": "8c3410534c94769b24da5cc086f05e728809c7090cf875e0c71bae1262aeb19e",
@@ -532,6 +532,1031 @@
         "本项目在仓库根目录按 **4 个专业角色** 拆分为完整可落地的 Markdown 交付体系，实现 **“管理可把控、架构可落地、开发标准化、数据可对平”**：",
         "",
         "| 角色目录 | 核心职责定位 | 交付文档清单 | 核心受众 |"
+      ]
+    },
+    "bi-gateway-fastify/README.md": {
+      "hash": "0fb7c0d136743ebea773170fcb0a2a67a21ecf1c5361e8602b268352de8b920f",
+      "lineCount": 30,
+      "sizeBytes": 1171,
+      "previewHead": [
+        "# bi-gateway-fastify — SMI & FFI Web BI Node.js 后台网关服务",
+        "",
+        "基于 `Node.js 22 + Fastify 5 + TypeScript + Zod + LRU-Cache + ExcelJS` 构建的只读/写双池隔离 BI 网关。",
+        "",
+        "## 填入您的 SAP HANA 连接信息",
+        "",
+        "请直接编辑本目录下的 `.env` 文件（所有 HANA 字段已为您留空）：",
+        "",
+        "```dotenv",
+        "HANA_HOST=your-hana-host",
+        "HANA_PORT=30015",
+        "HANA_DATABASE=HXE"
+      ]
+    },
+    "bi-gateway-fastify/package.json": {
+      "hash": "6c4eba8426b792f9727c9e91e6185a57dce125d4fdb5123ccb4f8ccb60d7a6fb",
+      "lineCount": 33,
+      "sizeBytes": 855,
+      "previewHead": [
+        "{",
+        "  \"name\": \"bi-gateway-fastify\",",
+        "  \"version\": \"3.0.0\",",
+        "  \"private\": true,",
+        "  \"type\": \"module\",",
+        "  \"description\": \"SMI & FFI Web BI 轻量级 Node.js (Fastify 5) 网关服务：直连 SAP HANA、Lazy Parquet 切片裁剪与物理去成本列脱敏\",",
+        "  \"scripts\": {",
+        "    \"dev\": \"tsx watch src/server.ts\",",
+        "    \"start\": \"tsx src/server.ts\",",
+        "    \"build\": \"tsc\",",
+        "    \"lint\": \"tsc --noEmit\",",
+        "    \"test\": \"tsx --test src/**/*.test.ts\""
+      ]
+    },
+    "bi-gateway-fastify/sql/06_WebBI_Delta_Patch.sql": {
+      "hash": "0a90a6bf0df5a86c7868d6f0f2410fd61de5674750fbea17d2f53e4a3b50934f",
+      "lineCount": 162,
+      "sizeBytes": 5811,
+      "previewHead": [
+        "-- ============================================================================",
+        "-- Script:  06_WebBI_Delta_Patch.sql",
+        "-- Purpose: SMI & FFI Web BI v3.0 增量补丁脚本（PATCH-01 ~ PATCH-04）",
+        "-- Target:  SAP HANA 2.0 SPS05+ / SAP HANA Cloud",
+        "-- Usage:   在 00~05*.sql 之后执行，补齐双轨主数据优先视图、Tag字段与配置表",
+        "-- ============================================================================",
+        "",
+        "-- 0) 创建 WEB_BI 专属 Schema",
+        "DO BEGIN",
+        "    DECLARE v_cnt INTEGER := 0;",
+        "    SELECT COUNT(*) INTO v_cnt FROM SYS.SCHEMAS WHERE SCHEMA_NAME = 'WEB_BI';",
+        "    IF :v_cnt = 0 THEN"
+      ]
+    },
+    "bi-gateway-fastify/src/app.ts": {
+      "hash": "6cd2a80e4a03dd22ba8a277671587229900815b0f557fe6aba62fef1fea1b707",
+      "lineCount": 68,
+      "sizeBytes": 2167,
+      "previewHead": [
+        "import Fastify, { type FastifyInstance } from 'fastify';",
+        "import cors from '@fastify/cors';",
+        "import helmet from '@fastify/helmet';",
+        "import { env } from './config/env';",
+        "import { hanaPool } from './plugins/hanaPool';",
+        "import { etlWatcher } from './services/etlWatcher';",
+        "import { authRoutes } from './routes/auth';",
+        "import { bootstrapRoutes } from './routes/bootstrap';",
+        "import { slicesRoutes } from './routes/slices';",
+        "import { queryRoutes } from './routes/query';",
+        "import { invoicesRoutes } from './routes/invoices';",
+        "import { exportRoutes } from './routes/export';"
+      ]
+    },
+    "bi-gateway-fastify/src/config/env.ts": {
+      "hash": "1bafa217977519d8c7d3abb121483156b3280174f8333e7331f2fc4ff5ef501b",
+      "lineCount": 68,
+      "sizeBytes": 2629,
+      "previewHead": [
+        "import crypto from 'node:crypto';",
+        "import path from 'node:path';",
+        "import dotenv from 'dotenv';",
+        "import { z } from 'zod';",
+        "",
+        "// 优先加载 bi-gateway-fastify/.env，其次兼容根目录 .env",
+        "const candidateEnvPaths = [",
+        "  path.resolve(process.cwd(), 'bi-gateway-fastify', '.env'),",
+        "  path.resolve(process.cwd(), '.env'),",
+        "];",
+        "",
+        "for (const envPath of candidateEnvPaths) {"
+      ]
+    },
+    "bi-gateway-fastify/src/plugins/authGuard.ts": {
+      "hash": "f325bc7785b7257c82ef467b4bed7c86e26367f565ac13f70a320b66c4dd57e6",
+      "lineCount": 207,
+      "sizeBytes": 5940,
+      "previewHead": [
+        "import crypto from 'node:crypto';",
+        "import type { FastifyReply, FastifyRequest } from 'fastify';",
+        "import { env } from '../config/env';",
+        "",
+        "export type BiTabId =",
+        "  | 'how-to'",
+        "  | 'selections'",
+        "  | 'sales'",
+        "  | 'fiscal-sales'",
+        "  | 'open-orders'",
+        "  | 'invoice-search'",
+        "  | 'my-reports'"
+      ]
+    },
+    "bi-gateway-fastify/src/plugins/hanaPool.ts": {
+      "hash": "af652fb008746f46eb45ccc870d2884716370ce36c465d52e23ee835302017b1",
+      "lineCount": 192,
+      "sizeBytes": 5291,
+      "previewHead": [
+        "import { env } from '../config/env';",
+        "",
+        "export interface HanaConnectionLike {",
+        "  connect(params: Record<string, unknown>, cb: (err?: Error | null) => void): void;",
+        "  exec<T = Record<string, unknown>>(",
+        "    sql: string,",
+        "    params: unknown[],",
+        "    cb: (err?: Error | null, rows?: T[]) => void,",
+        "  ): void;",
+        "  disconnect(cb?: () => void): void;",
+        "}",
+        ""
+      ]
+    },
+    "bi-gateway-fastify/src/routes/auth.ts": {
+      "hash": "2ee717afd24c2fe6c672935bc23d7bcbeddf2e6a7648c4174868ad12013cd7ea",
+      "lineCount": 58,
+      "sizeBytes": 1577,
+      "previewHead": [
+        "import type { FastifyInstance } from 'fastify';",
+        "import { z } from 'zod';",
+        "import { env } from '../config/env';",
+        "import {",
+        "  DEMO_PERSONAS,",
+        "  resolveUserContext,",
+        "  signSessionToken,",
+        "} from '../plugins/authGuard';",
+        "",
+        "const sessionBodySchema = z.object({",
+        "  username: z.string().min(1).max(64),",
+        "});"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/bootstrap.ts": {
+      "hash": "dc195873492a6cfb9c20c7b9b628d3f0a03afd15dfa8f0c2573d88f8086c50d4",
+      "lineCount": 56,
+      "sizeBytes": 2145,
+      "previewHead": [
+        "import type { FastifyInstance } from 'fastify';",
+        "import { authGuardHook } from '../plugins/authGuard';",
+        "import { hanaPool } from '../plugins/hanaPool';",
+        "import { biDataEngine } from '../services/biDataEngine';",
+        "",
+        "export async function bootstrapRoutes(app: FastifyInstance): Promise<void> {",
+        "  app.get(",
+        "    '/api/v1/bi/bootstrap',",
+        "    { preHandler: authGuardHook },",
+        "    async (request) => {",
+        "      const user = request.biUser;",
+        "      const scopedLines = biDataEngine.getScopedSalesLines(user);"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/export.ts": {
+      "hash": "de2fb29875d1b918a95c096b7393dc0168ac27827fa62a6e65a034b5686b9ee0",
+      "lineCount": 53,
+      "sizeBytes": 1713,
+      "previewHead": [
+        "import type { FastifyInstance } from 'fastify';",
+        "import { z } from 'zod';",
+        "import { authGuardHook } from '../plugins/authGuard';",
+        "import { createSanitizedExcelStream } from '../services/streamExportService';",
+        "",
+        "const exportBodySchema = z.object({",
+        "  fileName: z.string().min(1).max(80).default('SMI_FFI_BI_Export'),",
+        "  sheetName: z.string().min(1).max(31).default('Report'),",
+        "  columns: z",
+        "    .array(",
+        "      z.object({",
+        "        header: z.string().min(1).max(60),"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/internal.ts": {
+      "hash": "b83e94127fdfe9f1e5bc19dfe941ac4c590a94ceee89e8ec1543aadb66434e90",
+      "lineCount": 37,
+      "sizeBytes": 1363,
+      "previewHead": [
+        "import crypto from 'node:crypto';",
+        "import type { FastifyInstance } from 'fastify';",
+        "import { env } from '../config/env';",
+        "import { hanaPool } from '../plugins/hanaPool';",
+        "import { lazySliceService } from '../services/lazySliceService';",
+        "import { queryLruCache } from './query';",
+        "",
+        "export async function internalRoutes(app: FastifyInstance): Promise<void> {",
+        "  app.get('/api/v1/bi/health', async () => {",
+        "    return {",
+        "      status: 'ok',",
+        "      hana: hanaPool.getStatus(),"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/invoices.ts": {
+      "hash": "cfb6c23b95b92cc8b4ac3dc315667a4e5fba40c3ce2c30ac3732301fe8514af8",
+      "lineCount": 222,
+      "sizeBytes": 7856,
+      "previewHead": [
+        "import type { FastifyInstance } from 'fastify';",
+        "import { z } from 'zod';",
+        "import { authGuardHook } from '../plugins/authGuard';",
+        "import { hanaPool } from '../plugins/hanaPool';",
+        "import { biDataEngine } from '../services/biDataEngine';",
+        "import { stripCostFieldsFromRows } from '../services/queryBuilder';",
+        "",
+        "const invoiceSearchSchema = z.object({",
+        "  company: z.enum(['ALL', 'SMI', 'FFI']).optional().default('ALL'),",
+        "  searchText: z.string().max(120).optional().default(''),",
+        "  year: z.string().max(10).optional(),",
+        "  fiscalYear: z.string().max(10).optional(),"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/masterData.ts": {
+      "hash": "fcc9d6632327396d791ba8c5b5e5cfd85679f4ff4772b488cb3801a95a4b2dfa",
+      "lineCount": 184,
+      "sizeBytes": 7140,
+      "previewHead": [
+        "import type { FastifyInstance } from 'fastify';",
+        "import { z } from 'zod';",
+        "import { authGuardHook } from '../plugins/authGuard';",
+        "import { hanaPool } from '../plugins/hanaPool';",
+        "import { biDataEngine } from '../services/biDataEngine';",
+        "import { lazySliceService } from '../services/lazySliceService';",
+        "import { queryLruCache } from './query';",
+        "",
+        "const fiscalRowSchema = z.object({",
+        "  calDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),",
+        "  fiscalYear: z.string().regex(/^\\d{4}$/),",
+        "  fiscalQuarter: z.enum(['Q1', 'Q2', 'Q3', 'Q4']),"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/query.ts": {
+      "hash": "ec39c3fbbd5aceb2666d0d9287195585208c3cadff86b0363c222fa8907bc2ca",
+      "lineCount": 106,
+      "sizeBytes": 3098,
+      "previewHead": [
+        "import crypto from 'node:crypto';",
+        "import type { FastifyInstance } from 'fastify';",
+        "import { LRUCache } from 'lru-cache';",
+        "import { z } from 'zod';",
+        "import { authGuardHook } from '../plugins/authGuard';",
+        "import { biDataEngine } from '../services/biDataEngine';",
+        "",
+        "const filterSpecSchema = z.object({",
+        "  company: z.enum(['ALL', 'SMI', 'FFI']).optional(),",
+        "  include: z.record(z.string(), z.array(z.string())).optional(),",
+        "  exclude: z.record(z.string(), z.array(z.string())).optional(),",
+        "  searchText: z.string().max(200).optional(),"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/slices.ts": {
+      "hash": "7418f5520c8bfaaf4cef5242bcd157dda55199e5871c0e932ee0beadf3b4617e",
+      "lineCount": 46,
+      "sizeBytes": 1595,
+      "previewHead": [
+        "import type { FastifyInstance } from 'fastify';",
+        "import { env } from '../config/env';",
+        "import { authGuardHook } from '../plugins/authGuard';",
+        "import { lazySliceService } from '../services/lazySliceService';",
+        "",
+        "export async function slicesRoutes(app: FastifyInstance): Promise<void> {",
+        "  app.get(",
+        "    '/api/v1/bi/slices/manifest',",
+        "    { preHandler: authGuardHook },",
+        "    async (request) => {",
+        "      return lazySliceService.getManifest(request.biUser);",
+        "    },"
+      ]
+    },
+    "bi-gateway-fastify/src/routes/workspace.ts": {
+      "hash": "b39e81da49f171849939c7d1f34060c9e9ce83422fde53eec69a0191c17a9080",
+      "lineCount": 125,
+      "sizeBytes": 4355,
+      "previewHead": [
+        "import crypto from 'node:crypto';",
+        "import type { FastifyInstance } from 'fastify';",
+        "import { z } from 'zod';",
+        "import { authGuardHook } from '../plugins/authGuard';",
+        "import { hanaPool } from '../plugins/hanaPool';",
+        "import { biDataEngine } from '../services/biDataEngine';",
+        "",
+        "const createBookmarkSchema = z.object({",
+        "  name: z.string().trim().min(1).max(120),",
+        "  isShared: z.boolean().optional().default(false),",
+        "  stateJson: z.record(z.string(), z.unknown()),",
+        "});"
+      ]
+    },
+    "bi-gateway-fastify/src/server.ts": {
+      "hash": "dcc36ca459f5175d3878d0ed65b0b1123d94664f767b394464b57a6ca7dabf87",
+      "lineCount": 23,
+      "sizeBytes": 609,
+      "previewHead": [
+        "import { env } from './config/env';",
+        "import { createBiGatewayApp } from './app';",
+        "import { hanaPool } from './plugins/hanaPool';",
+        "",
+        "async function start(): Promise<void> {",
+        "  const app = await createBiGatewayApp();",
+        "",
+        "  const shutdown = async () => {",
+        "    await app.close();",
+        "    process.exit(0);",
+        "  };",
+        "  process.on('SIGINT', shutdown);"
+      ]
+    },
+    "bi-gateway-fastify/src/services/biDataEngine.ts": {
+      "hash": "eeccc05a304f8ca335094104050c68baf5b42b09e8590b2a4460c263f5ee0598",
+      "lineCount": 956,
+      "sizeBytes": 43161,
+      "previewHead": [
+        "import type { BiUserContext } from '../plugins/authGuard';",
+        "import { hanaPool } from '../plugins/hanaPool';",
+        "import {",
+        "  buildParameterizedAggregateSql,",
+        "  stripCostFieldsFromRows,",
+        "  type FilterSpec,",
+        "} from './queryBuilder';",
+        "",
+        "export interface SalesLineRecord {",
+        "  company: 'SMI' | 'FFI';",
+        "  companyName: string;",
+        "  invoiceNo: string;"
+      ]
+    },
+    "bi-gateway-fastify/src/services/etlWatcher.ts": {
+      "hash": "bf3b076efa7100dd1d6355c5388cd51a035eeda3f9eb85599b17dd7e6b47e3f9",
+      "lineCount": 51,
+      "sizeBytes": 1705,
+      "previewHead": [
+        "import { env } from '../config/env';",
+        "import { hanaPool } from '../plugins/hanaPool';",
+        "import { biDataEngine } from './biDataEngine';",
+        "import { lazySliceService } from './lazySliceService';",
+        "",
+        "class EtlWatermarkWatcher {",
+        "  private timer: ReturnType<typeof setInterval> | null = null;",
+        "  private lastKnownLogId: string | null = null;",
+        "",
+        "  start(): void {",
+        "    if (this.timer || !hanaPool.isLiveHanaReady()) return;",
+        ""
+      ]
+    },
+    "bi-gateway-fastify/src/services/lazySliceService.ts": {
+      "hash": "70da282322f6d63d4beb4a2ec31cb79b312890466e91eea3eac0f1558909a652",
+      "lineCount": 130,
+      "sizeBytes": 4336,
+      "previewHead": [
+        "import crypto from 'node:crypto';",
+        "import fs from 'node:fs/promises';",
+        "import path from 'node:path';",
+        "import { env } from '../config/env';",
+        "import type { BiUserContext } from '../plugins/authGuard';",
+        "import { biDataEngine } from './biDataEngine';",
+        "",
+        "export const ALLOWED_DATASETS = new Set(['sales_line_3y', 'sales_hdr_3y', 'open_orders'] as const);",
+        "export type SliceDatasetName = 'sales_line_3y' | 'sales_hdr_3y' | 'open_orders';",
+        "",
+        "export interface SliceManifestItem {",
+        "  dataset: SliceDatasetName;"
+      ]
+    },
+    "bi-gateway-fastify/src/services/queryBuilder.test.ts": {
+      "hash": "98d0f5d7f179c7f5cfc090fd0409c7ea6aeea5619a3a9857db9a1daa68036f51",
+      "lineCount": 87,
+      "sizeBytes": 2979,
+      "previewHead": [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import {",
+        "  buildParameterizedAggregateSql,",
+        "  stripCostFieldsFromRows,",
+        "} from './queryBuilder';",
+        "import { resolveUserContext } from '../plugins/authGuard';",
+        "",
+        "test('queryBuilder rejects unknown/injected dimension names via strict allowlist', () => {",
+        "  const execUser = resolveUserContext('exec.finance')!;",
+        "  assert.throws(() => {",
+        "    buildParameterizedAggregateSql("
+      ]
+    },
+    "bi-gateway-fastify/src/services/queryBuilder.ts": {
+      "hash": "ddd175016014c06e011f5a98313d8617e6218794fbeaa2029570048951910575",
+      "lineCount": 324,
+      "sizeBytes": 13235,
+      "previewHead": [
+        "import type { BiUserContext } from '../plugins/authGuard';",
+        "",
+        "export interface FilterSpec {",
+        "  company?: 'ALL' | 'SMI' | 'FFI';",
+        "  include?: Record<string, string[]>;",
+        "  exclude?: Record<string, string[]>;",
+        "  searchText?: string;",
+        "}",
+        "",
+        "export interface AggregateQueryInput {",
+        "  dimensions: string[];",
+        "  metrics: string[];"
+      ]
+    },
+    "bi-gateway-fastify/src/services/streamExportService.ts": {
+      "hash": "e833f01caa1da9d8e23bbc961dfd6fc3be8d3a1b2f288cc74b96eff4dad99489",
+      "lineCount": 55,
+      "sizeBytes": 1683,
+      "previewHead": [
+        "import { PassThrough } from 'node:stream';",
+        "import ExcelJS from 'exceljs';",
+        "import type { BiUserContext } from '../plugins/authGuard';",
+        "import { COST_SENSITIVE_COLUMNS, stripCostFieldsFromRows } from './queryBuilder';",
+        "",
+        "export interface StreamExportOptions {",
+        "  sheetName: string;",
+        "  columns: Array<{ header: string; key: string; width?: number }>;",
+        "  rows: Record<string, unknown>[];",
+        "  user: BiUserContext;",
+        "}",
+        ""
+      ]
+    },
+    "bi-gateway-fastify/tsconfig.json": {
+      "hash": "6f21fae3f0c0851afcbf21591e8d652c7c0b704e2efdde8f57572e512ce957e1",
+      "lineCount": 19,
+      "sizeBytes": 416,
+      "previewHead": [
+        "{",
+        "  \"compilerOptions\": {",
+        "    \"target\": \"ES2022\",",
+        "    \"module\": \"ESNext\",",
+        "    \"moduleResolution\": \"bundler\",",
+        "    \"lib\": [\"ES2022\"],",
+        "    \"outDir\": \"dist\",",
+        "    \"rootDir\": \"src\",",
+        "    \"strict\": true,",
+        "    \"esModuleInterop\": true,",
+        "    \"skipLibCheck\": true,",
+        "    \"noUnusedLocals\": true,"
+      ]
+    },
+    "bi-web/README.md": {
+      "hash": "70cf20215f75db4db40de66947292b51012634583891cd1c5f9916b5ad61ee56",
+      "lineCount": 20,
+      "sizeBytes": 1030,
+      "previewHead": [
+        "# bi-web — SMI & FFI Web BI 前端工程",
+        "",
+        "基于 `React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + ECharts + Fuse.js` 实现的 QlikView 原生级 Web BI 前端应用。",
+        "",
+        "## 核心能力",
+        "",
+        "- **7 大主表 + Admin 主数据页签**：`How To`、`Selections`、`Sales`（8 个子视图切换）、`Fiscal Sales`、`Open Orders`（分级汇总 + 无小计平铺双视图，含 `OrderLineTag1/2` 与异常高亮）、`Invoice Search`（Mode B 实时穿透 + 主子表零扇出）、`My Reports`（20 维度自主拖拽排序透视构建器）、`Master Data`（管理员双轨维护）。",
+        "- **QlikView 绿-白-灰关联交互引擎**：`Clear / Back / Forward / Lock / Unlock / Bookmarks`，点击灰色冲突项自动检测并清除未锁定冲突维度。",
+        "- **双皮肤即时切换**：`经典红白`（100% 复刻 QlikView 视觉记忆）与 `现代商务浅色`。",
+        "",
+        "## 独立运行",
+        ""
+      ]
+    },
+    "bi-web/index.html": {
+      "hash": "b2dfdb42f6e45efe43682dffef352372f8cb41f79c818ce35fe760a8a6c942f1",
+      "lineCount": 23,
+      "sizeBytes": 1025,
+      "previewHead": [
+        "<!doctype html>",
+        "<html lang=\"zh-CN\">",
+        "  <head>",
+        "    <meta charset=\"UTF-8\" />",
+        "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />",
+        "    <title>SMI &amp; FFI Sales &amp; Open Orders BI Workbench</title>",
+        "    <meta",
+        "      name=\"description\"",
+        "      content=\"Southern Motion (SMI) & Fusion Furniture (FFI) Web BI Dashboard — Associative Green-White-Gray Analytics, Sales Analysis, Fiscal Sales, Open Orders, Invoice Search & My Reports.\"",
+        "    />",
+        "    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />",
+        "    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />"
+      ]
+    },
+    "bi-web/package.json": {
+      "hash": "0008d42ebecc9de093f93afd13147628d25e28e4dafae18603ed4d2e0746a580",
+      "lineCount": 32,
+      "sizeBytes": 863,
+      "previewHead": [
+        "{",
+        "  \"name\": \"bi-web\",",
+        "  \"version\": \"3.0.0\",",
+        "  \"private\": true,",
+        "  \"type\": \"module\",",
+        "  \"description\": \"SMI & FFI Web 端销售与在手订单看板前端应用 (Vite + React 19 + TS + Tailwind + ECharts + Fuse.js)\",",
+        "  \"scripts\": {",
+        "    \"dev\": \"vite --port=5173 --host=0.0.0.0\",",
+        "    \"build\": \"vite build\",",
+        "    \"preview\": \"vite preview --port=5173 --host=0.0.0.0\",",
+        "    \"lint\": \"tsc --noEmit\",",
+        "    \"test\": \"tsx --test src/**/*.test.ts\""
+      ]
+    },
+    "bi-web/src/BiApp.tsx": {
+      "hash": "ce1b49b2fb3340c201f8853c56a3568f3373b324e2d7c1d19ca759a8da3a676f",
+      "lineCount": 555,
+      "sizeBytes": 18875,
+      "previewHead": [
+        "import { useCallback, useEffect, useMemo, useState } from 'react';",
+        "import { Info, Loader2, X } from 'lucide-react';",
+        "import type {",
+        "  BiSkin,",
+        "  BiTabId,",
+        "  BookmarkDto,",
+        "  BootstrapPayload,",
+        "  DimensionKey,",
+        "  OpenOrderSliceRow,",
+        "  PersonaOption,",
+        "  SalesLineSliceRow,",
+        "  SalesSubView,"
+      ]
+    },
+    "bi-web/src/bi-core/apiClient.ts": {
+      "hash": "6572dc4216e91aee2920b020276133c379235ea978dab65460707eec21cd8a9c",
+      "lineCount": 218,
+      "sizeBytes": 5962,
+      "previewHead": [
+        "import type {",
+        "  BookmarkDto,",
+        "  BootstrapPayload,",
+        "  FilterSnapshot,",
+        "  InvoiceHeaderRow,",
+        "  OpenOrderSliceRow,",
+        "  PersonaOption,",
+        "  SalesLineSliceRow,",
+        "} from './types';",
+        "",
+        "// Bearer Token 严格保存在 JS 内存态（绝不落盘至 localStorage / sessionStorage）",
+        "let inMemoryBearerToken: string | null = null;"
+      ]
+    },
+    "bi-web/src/bi-core/associativeEngine.ts": {
+      "hash": "46d7cbd9080e9b088700b2d7504e88515942eeb5e3a4f75d3bca5d33f0c4ae43",
+      "lineCount": 631,
+      "sizeBytes": 21777,
+      "previewHead": [
+        "import type {",
+        "  AssociativeItem,",
+        "  DimensionKey,",
+        "  FilterSnapshot,",
+        "  OpenOrderSliceRow,",
+        "  SalesLineSliceRow,",
+        "} from './types';",
+        "",
+        "export type QueryRoutingMode = 'MODE_A_SLICE' | 'MODE_B_LIVE_HANA';",
+        "",
+        "// 判断当前筛选条件走 Mode A (近3年本地切片) 还是 Mode B (Fastify 实时直连 HANA)",
+        "export function determineQueryRoute("
+      ]
+    },
+    "bi-web/src/bi-core/canvasLayoutEngine.test.ts": {
+      "hash": "b03f7348e294b82ca4e67945112ab1334d1ed39a5ced789edee2100d41e65ccb",
+      "lineCount": 96,
+      "sizeBytes": 3385,
+      "previewHead": [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import {",
+        "  bringPanelToFront,",
+        "  buildScaledDefaultLayout,",
+        "  cascadePanels,",
+        "  computeCanvasHeight,",
+        "  mergePersistedLayout,",
+        "  movePanel,",
+        "  resizePanel,",
+        "  sendPanelToBack,",
+        "  togglePanelMaximized,"
+      ]
+    },
+    "bi-web/src/bi-core/canvasLayoutEngine.ts": {
+      "hash": "08b0017a1f49103e415bb6d5a28d5c424110bead35230474087e0450ecf4f93f",
+      "lineCount": 302,
+      "sizeBytes": 8465,
+      "previewHead": [
+        "export interface CanvasPanelRect {",
+        "  id: string;",
+        "  x: number;",
+        "  y: number;",
+        "  w: number;",
+        "  h: number;",
+        "  zIndex: number;",
+        "  minW?: number;",
+        "  minH?: number;",
+        "  minimized?: boolean;",
+        "  maximized?: boolean;",
+        "}"
+      ]
+    },
+    "bi-web/src/bi-core/selectionStore.test.ts": {
+      "hash": "25004f2927c40e55bcf5e7477d70763b0aade9444da0d381bab2014249490b93",
+      "lineCount": 308,
+      "sizeBytes": 11243,
+      "previewHead": [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import {",
+        "  clearAllUnlocked,",
+        "  createInitialSelectionState,",
+        "  goBackSelection,",
+        "  goForwardSelection,",
+        "  lockAllActiveSelections,",
+        "  setCompanySelection,",
+        "  toggleDimensionValue,",
+        "  toggleLockDimension,",
+        "  unlockAllSelections,"
+      ]
+    },
+    "bi-web/src/bi-core/selectionStore.ts": {
+      "hash": "2958cda96986f33686fea44aa50f9d755423381c84eedfd56af5c44dc462134a",
+      "lineCount": 484,
+      "sizeBytes": 14888,
+      "previewHead": [
+        "import type {",
+        "  BiTabId,",
+        "  DimensionKey,",
+        "  FilterSnapshot,",
+        "  SalesSubView,",
+        "  SelectionState,",
+        "} from './types';",
+        "",
+        "export const DIMENSION_LABELS: Record<DimensionKey, string> = {",
+        "  company: 'Company',",
+        "  year: 'Year',",
+        "  quarter: 'Quarter',"
+      ]
+    },
+    "bi-web/src/bi-core/types.ts": {
+      "hash": "5b78223590983f43045af4fdc9adfece663bc29024cd57b5ae9c859d7b13f0d0",
+      "lineCount": 316,
+      "sizeBytes": 6735,
+      "previewHead": [
+        "export type BiTabId =",
+        "  | 'how-to'",
+        "  | 'selections'",
+        "  | 'sales'",
+        "  | 'fiscal-sales'",
+        "  | 'open-orders'",
+        "  | 'invoice-search'",
+        "  | 'my-reports'",
+        "  | 'master-data';",
+        "",
+        "export type SalesSubView =",
+        "  | 'sales-analysis'"
+      ]
+    },
+    "bi-web/src/components/EChartPanel.tsx": {
+      "hash": "beaf2482a4343a68db28df1f1131e0a90abed1bc5fb93a10fbbfd9837525dd23",
+      "lineCount": 64,
+      "sizeBytes": 1669,
+      "previewHead": [
+        "import { useEffect, useRef } from 'react';",
+        "import * as echarts from 'echarts';",
+        "import type { EChartsOption } from 'echarts';",
+        "",
+        "interface EChartPanelProps {",
+        "  option: EChartsOption;",
+        "  height?: number | string;",
+        "  className?: string;",
+        "  onItemClick?: (params: { name?: string; seriesName?: string; value?: unknown }) => void;",
+        "}",
+        "",
+        "export function EChartPanel({"
+      ]
+    },
+    "bi-web/src/components/ExcelColumnFilterHeader.tsx": {
+      "hash": "c9ce48ef8b643f8245b2938ec8b964f0df8eedbe87ac6c963bc59c9de04ee274",
+      "lineCount": 387,
+      "sizeBytes": 14294,
+      "previewHead": [
+        "import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';",
+        "import { createPortal } from 'react-dom';",
+        "import { ArrowDownAZ, ArrowUpZA, Check, Filter, Search, X } from 'lucide-react';",
+        "import type { AssociativeColor, BiSkin } from '../bi-core/types';",
+        "import { getAssociativeCellClass } from './skinStyles';",
+        "",
+        "export interface ColumnFilterOption {",
+        "  value: string;",
+        "  count: number;",
+        "  state: AssociativeColor;",
+        "}",
+        ""
+      ]
+    },
+    "bi-web/src/components/FreeformCanvas.tsx": {
+      "hash": "493650e70d670f81b5aeb9cd61478203c8f69f74ff3b414be1ed526a4be1e950",
+      "lineCount": 522,
+      "sizeBytes": 18436,
+      "previewHead": [
+        "import {",
+        "  useCallback,",
+        "  useEffect,",
+        "  useRef,",
+        "  useState,",
+        "  type PointerEvent as ReactPointerEvent,",
+        "  type ReactNode,",
+        "} from 'react';",
+        "import {",
+        "  ArrowDownToLine,",
+        "  GripHorizontal,",
+        "  Layers,"
+      ]
+    },
+    "bi-web/src/components/LeftFilterRail.tsx": {
+      "hash": "e703e6487c546194e98d38a4a2966585da3387f0cda43aada07d01cb06923a6b",
+      "lineCount": 363,
+      "sizeBytes": 13906,
+      "previewHead": [
+        "import { useMemo, useState } from 'react';",
+        "import Fuse from 'fuse.js';",
+        "import {",
+        "  ChevronDown,",
+        "  ChevronRight,",
+        "  Lock,",
+        "  Search,",
+        "  Unlock,",
+        "  X,",
+        "} from 'lucide-react';",
+        "import type {",
+        "  AssociativeItem,"
+      ]
+    },
+    "bi-web/src/components/SheetTabBar.tsx": {
+      "hash": "6babaf090495515e97a534a74540352f072ce472a41bd5d322deee9fc98258ca",
+      "lineCount": 65,
+      "sizeBytes": 2174,
+      "previewHead": [
+        "import type { BiSkin, BiTabId } from '../bi-core/types';",
+        "import { getSkinPalette } from './skinStyles';",
+        "",
+        "interface SheetTabBarProps {",
+        "  activeSheet: BiTabId;",
+        "  allowedTabs: BiTabId[];",
+        "  skin: BiSkin;",
+        "  hasActiveFilters: boolean;",
+        "  onSelectSheet: (tab: BiTabId) => void;",
+        "}",
+        "",
+        "const TAB_CATALOG: Array<{ id: BiTabId; label: string; showFilterIndicator?: boolean }> = ["
+      ]
+    },
+    "bi-web/src/components/TopToolbar.tsx": {
+      "hash": "18e7618f9565d07bf00c601a6d6474c284ec635915d17e8e10e6b5bbff1c1db6",
+      "lineCount": 285,
+      "sizeBytes": 11078,
+      "previewHead": [
+        "import { useState } from 'react';",
+        "import {",
+        "  ArrowLeft,",
+        "  ArrowRight,",
+        "  Bookmark,",
+        "  BookOpen,",
+        "  Eraser,",
+        "  Lock,",
+        "  Palette,",
+        "  Plus,",
+        "  ShieldCheck,",
+        "  Trash2,"
+      ]
+    },
+    "bi-web/src/components/skinStyles.ts": {
+      "hash": "02f09e7f68e9329e1bb5a059dbba00b388b54d120fae91080ff40c4d85720d5e",
+      "lineCount": 58,
+      "sizeBytes": 2576,
+      "previewHead": [
+        "import type { AssociativeColor, BiSkin } from '../bi-core/types';",
+        "",
+        "export interface SkinPalette {",
+        "  panelHeader: string;",
+        "  panelBorder: string;",
+        "  subViewBtnActive: string;",
+        "  subViewBtnIdle: string;",
+        "  headingText: string;",
+        "  tabActive: string;",
+        "  tabIdle: string;",
+        "  selectedCell: string;",
+        "  possibleCell: string;"
+      ]
+    },
+    "bi-web/src/index.css": {
+      "hash": "ba63e8664ff32a8de8ca95329b54c253f8f645ec25d05918cd4d053deabf190d",
+      "lineCount": 23,
+      "sizeBytes": 578,
+      "previewHead": [
+        "@import \"tailwindcss\";",
+        "",
+        "@layer base {",
+        "  :root {",
+        "    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;",
+        "    --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;",
+        "    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;",
+        "  }",
+        "",
+        "  html {",
+        "    font-family: var(--font-body);",
+        "  }"
+      ]
+    },
+    "bi-web/src/main.tsx": {
+      "hash": "be90f72a6b10b7f561b934c379bb2d7fcbf4cc957156d6a3a41fb837b1d97e1c",
+      "lineCount": 11,
+      "sizeBytes": 241,
+      "previewHead": [
+        "import { StrictMode } from 'react';",
+        "import { createRoot } from 'react-dom/client';",
+        "import './index.css';",
+        "import { BiApp } from './BiApp';",
+        "",
+        "createRoot(document.getElementById('root')!).render(",
+        "  <StrictMode>",
+        "    <BiApp />",
+        "  </StrictMode>,",
+        ");",
+        ""
+      ]
+    },
+    "bi-web/src/views/HowToView.tsx": {
+      "hash": "d831f148ceee03a61819272d60246001a9163ebbe8096af06bc98ff2e2219f75",
+      "lineCount": 166,
+      "sizeBytes": 8380,
+      "previewHead": [
+        "import type { BiSkin, BiUserProfile, HanaStatusInfo } from '../bi-core/types';",
+        "import { getSkinPalette } from '../components/skinStyles';",
+        "",
+        "interface HowToViewProps {",
+        "  skin: BiSkin;",
+        "  user: BiUserProfile;",
+        "  hanaStatus: HanaStatusInfo;",
+        "  batchId: string;",
+        "  etlDate: string;",
+        "  sliceWindowYears: string[];",
+        "}",
+        ""
+      ]
+    },
+    "bi-web/src/views/InvoiceSearchView.tsx": {
+      "hash": "4839ed876d08aa8e8b183b21415aa469a12933a11569f17de60a37a531750265",
+      "lineCount": 452,
+      "sizeBytes": 18843,
+      "previewHead": [
+        "import { useEffect, useState } from 'react';",
+        "import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';",
+        "import type {",
+        "  BiSkin,",
+        "  InvoiceHeaderRow,",
+        "  SalesLineSliceRow,",
+        "  SelectionState,",
+        "} from '../bi-core/types';",
+        "import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';",
+        "import { formatCurrency, formatNumber } from '../bi-core/associativeEngine';",
+        "import { biApi } from '../bi-core/apiClient';",
+        "import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';"
+      ]
+    },
+    "bi-web/src/views/MasterDataView.tsx": {
+      "hash": "36c2d7d1a4f17441f2dd40578e45f8ccd98b286de1466e94f46be2d332c8d7b7",
+      "lineCount": 551,
+      "sizeBytes": 22571,
+      "previewHead": [
+        "import { useEffect, useState } from 'react';",
+        "import { CheckCircle2, Database, Plus, RefreshCw } from 'lucide-react';",
+        "import type { BiSkin } from '../bi-core/types';",
+        "import { biApi } from '../bi-core/apiClient';",
+        "import { getSkinPalette } from '../components/skinStyles';",
+        "",
+        "interface MasterDataViewProps {",
+        "  skin: BiSkin;",
+        "  onMasterDataUpdated?: () => void;",
+        "}",
+        "",
+        "type MasterType = 'fiscal-calendar' | 'sales-managers' | 'rep-mappings';"
+      ]
+    },
+    "bi-web/src/views/MyReportsView.tsx": {
+      "hash": "c85cc8aca87d8c482deea8b5fa64a733dc3982a58f0d396a60d4b64dc98cfdc2",
+      "lineCount": 450,
+      "sizeBytes": 16114,
+      "previewHead": [
+        "import { useEffect, useMemo, useState } from 'react';",
+        "import {",
+        "  ArrowDown,",
+        "  ArrowUp,",
+        "  Download,",
+        "  RotateCcw,",
+        "  SlidersHorizontal,",
+        "} from 'lucide-react';",
+        "import type {",
+        "  BiSkin,",
+        "  DimensionKey,",
+        "  MetricKey,"
+      ]
+    },
+    "bi-web/src/views/OpenOrdersView.tsx": {
+      "hash": "aab9fe9d254a7c155d5fa7ff173622a4bd034e320cb16e1288f6525741ce92b2",
+      "lineCount": 1354,
+      "sizeBytes": 51360,
+      "previewHead": [
+        "import { useMemo, useState } from 'react';",
+        "import {",
+        "  AlertTriangle,",
+        "  ChevronDown,",
+        "  ChevronRight,",
+        "  Download,",
+        "  FilterX,",
+        "  Layers,",
+        "  Search,",
+        "  Table2,",
+        "  X,",
+        "} from 'lucide-react';"
+      ]
+    },
+    "bi-web/src/views/SalesAnalysisView.tsx": {
+      "hash": "fff5a7b4c6571fd9e66bd5e4b5a9054b23ecf99b402b563274345c68f028231a",
+      "lineCount": 644,
+      "sizeBytes": 23920,
+      "previewHead": [
+        "import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';",
+        "import {",
+        "  BarChart3,",
+        "  Download,",
+        "  GitCompare,",
+        "  Grid2x2,",
+        "  Layers,",
+        "  PieChart,",
+        "  Search,",
+        "  Table2,",
+        "  TrendingUp,",
+        "  Trophy,"
+      ]
+    },
+    "bi-web/src/views/SalesSubViews.tsx": {
+      "hash": "d3797f689fd2f7ed37306bd601697d526d5af3568e96f0bb9c64aae4433bdc7f",
+      "lineCount": 1272,
+      "sizeBytes": 55855,
+      "previewHead": [
+        "import { useMemo, useState } from 'react';",
+        "import type { EChartsOption } from 'echarts';",
+        "import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';",
+        "import type {",
+        "  BiSkin,",
+        "  DimensionKey,",
+        "  OpenOrderSliceRow,",
+        "  SalesLineSliceRow,",
+        "  SalesSubView,",
+        "} from '../bi-core/types';",
+        "import {",
+        "  formatCurrency,"
+      ]
+    },
+    "bi-web/src/views/SelectionsView.tsx": {
+      "hash": "db9370833093a04b546746b02c38953f3586f902e634395886169e2e2dec1845",
+      "lineCount": 279,
+      "sizeBytes": 9930,
+      "previewHead": [
+        "import { useState } from 'react';",
+        "import { Search } from 'lucide-react';",
+        "import type {",
+        "  AssociativeItem,",
+        "  BiSkin,",
+        "  DimensionKey,",
+        "  SelectValueOptions,",
+        "  SelectionState,",
+        "} from '../bi-core/types';",
+        "import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';",
+        "import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';",
+        "import { getAssociativeCellClass, getSkinPalette } from '../components/skinStyles';"
+      ]
+    },
+    "bi-web/tsconfig.json": {
+      "hash": "71d455248acf56869e34b71469a1333f77d5af3648a3aa430bdaf0ce27afc244",
+      "lineCount": 22,
+      "sizeBytes": 544,
+      "previewHead": [
+        "{",
+        "  \"compilerOptions\": {",
+        "    \"target\": \"ES2022\",",
+        "    \"useDefineForClassFields\": true,",
+        "    \"lib\": [\"ES2022\", \"DOM\", \"DOM.Iterable\"],",
+        "    \"module\": \"ESNext\",",
+        "    \"skipLibCheck\": true,",
+        "    \"moduleResolution\": \"bundler\",",
+        "    \"allowImportingTsExtensions\": true,",
+        "    \"isolatedModules\": true,",
+        "    \"moduleDetection\": \"force\",",
+        "    \"noEmit\": true,"
+      ]
+    },
+    "bi-web/vite.config.ts": {
+      "hash": "215af4703b4e6a32468002715298aa3721dc5be5cf7f50c67a04f4dac22d10d3",
+      "lineCount": 18,
+      "sizeBytes": 370,
+      "previewHead": [
+        "import { defineConfig } from 'vite';",
+        "import react from '@vitejs/plugin-react';",
+        "import tailwindcss from '@tailwindcss/vite';",
+        "",
+        "export default defineConfig({",
+        "  plugins: [react(), tailwindcss()],",
+        "  server: {",
+        "    port: 5173,",
+        "    host: '0.0.0.0',",
+        "    proxy: {",
+        "      '/api/v1/bi': {",
+        "        target: 'http://127.0.0.1:3001',"
       ]
     },
     "dimCalendar/AllProperties.xml": {
@@ -1454,9 +2479,9 @@
       ]
     },
     "package.json": {
-      "hash": "9548e397c988ecad44bcc829074ac397aa4d0aa9fb545b736cd381b25ebaf240",
-      "lineCount": 34,
-      "sizeBytes": 1015,
+      "hash": "57102b9318b42abd0042c38e0b6864202c8b6bc40126794d6d75b036b95cd258",
+      "lineCount": 47,
+      "sizeBytes": 1357,
       "previewHead": [
         "{",
         "  \"name\": \"sm-ffi-qlikview-to-finereport-portal\",",
@@ -1464,12 +2489,12 @@
         "  \"version\": \"1.0.0\",",
         "  \"type\": \"module\",",
         "  \"scripts\": {",
-        "    \"dev\": \"vite --port=3000 --host=0.0.0.0\",",
+        "    \"dev\": \"tsx server.ts\",",
         "    \"build\": \"vite build\",",
+        "    \"start\": \"tsx server.ts\",",
         "    \"preview\": \"vite preview --port=3000 --host=0.0.0.0\",",
         "    \"lint\": \"tsc --noEmit\",",
-        "    \"code-view:record\": \"node skills/code-view/scripts/record-review-diff.mjs\",",
-        "    \"code-view:install-hooks\": \"node skills/code-view/scripts/install-git-hooks.mjs\","
+        "    \"code-view:record\": \"node skills/code-view/scripts/record-review-diff.mjs\","
       ]
     },
     "review.md": {
@@ -1489,6 +2514,25 @@
         "| # | 设计师原稿（`/设计师/`） | 落地 `.cpt` 模板与 Sheet | 核心 UI 与业务还原要点 |",
         "| :-: | :--- | :--- | :--- |",
         "| 1 | `selections.png` | 统一融入 `01`–`05` 的 `<ParameterUI>` 参数面板 + 顶部红框 `Current Selections` 实时回显条 | 完整还原 `Company / Year / Quarter / Month / RSM(Director) / Sales Rep / Customer Grp / Prod Type / Group / Cover Type / State / Power Options (9项电动功能)` |"
+      ]
+    },
+    "server.ts": {
+      "hash": "eb1fbd5182dd8fcee6d666b6beb2e19aede093b99c6ce2ef2f00fe9c5dbba5c3",
+      "lineCount": 89,
+      "sizeBytes": 2845,
+      "previewHead": [
+        "import express from 'express';",
+        "import path from 'node:path';",
+        "import { fileURLToPath } from 'node:url';",
+        "import { createServer as createViteServer } from 'vite';",
+        "import { createBiGatewayApp } from './bi-gateway-fastify/src/app';",
+        "",
+        "const __filename = fileURLToPath(import.meta.url);",
+        "const __dirname = path.dirname(__filename);",
+        "",
+        "async function startServer() {",
+        "  const expressApp = express();",
+        "  const isProd = process.env.NODE_ENV === 'production';"
       ]
     },
     "skills/code-view/SKILL.md": {
@@ -1549,9 +2593,9 @@
       ]
     },
     "src/App.tsx": {
-      "hash": "6e61c29463549ea6f685cf3e04090f3f01394c860dbb95615b55af0182b11d11",
-      "lineCount": 447,
-      "sizeBytes": 17379,
+      "hash": "9757b249d9f19041e2d58925313623aa8e178362bd0c345a4fcf57a1adadac14",
+      "lineCount": 462,
+      "sizeBytes": 17958,
       "previewHead": [
         "import { useMemo, useState } from 'react';",
         "import {",
@@ -1663,11 +2707,12 @@
       ]
     },
     "src/index.css": {
-      "hash": "0eb375600756707bd23ecb286e1d9302be8ab9330ffcea068bbacd611f9ae279",
-      "lineCount": 189,
-      "sizeBytes": 3670,
+      "hash": "c3ae8ad046825c67d01cf77668314aace6034a4fd808747487e4a03d478f2b67",
+      "lineCount": 190,
+      "sizeBytes": 3695,
       "previewHead": [
         "@import \"tailwindcss\";",
+        "@source \"../bi-web/src\";",
         "",
         "@layer base {",
         "  :root {",
@@ -1677,8 +2722,7 @@
         "  }",
         "",
         "  html {",
-        "    font-family: var(--font-body);",
-        "    scroll-behavior: smooth;"
+        "    font-family: var(--font-body);"
       ]
     },
     "src/main.tsx": {
@@ -1916,9 +2960,9 @@
       ]
     },
     "tsconfig.json": {
-      "hash": "71d455248acf56869e34b71469a1333f77d5af3648a3aa430bdaf0ce27afc244",
+      "hash": "c09235f79bbeebefb1ec2e4093ac7156d6eb0b13b3ed560c4331555500b5a840",
       "lineCount": 22,
-      "sizeBytes": 544,
+      "sizeBytes": 593,
       "previewHead": [
         "{",
         "  \"compilerOptions\": {",

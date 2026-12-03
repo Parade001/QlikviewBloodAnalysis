@@ -110,9 +110,22 @@ export function extractSnapshot(state: SelectionState): FilterSnapshot {
   });
 }
 
+export interface HierarchyReconcileOutcome {
+  snapshot: FilterSnapshot;
+  prunedDims: DimensionKey[];
+  blockedByLockedDims: DimensionKey[];
+}
+
+export type HierarchyReconciler = (
+  candidate: FilterSnapshot,
+  changedDim: DimensionKey,
+  lockedDims: DimensionKey[],
+) => HierarchyReconcileOutcome;
+
 export function setCompanySelection(
   state: SelectionState,
   company: 'ALL' | 'SMI' | 'FFI',
+  reconcile?: HierarchyReconciler,
 ): SelectionState {
   if (state.locked.includes('company') && state.company !== company) {
     return {
@@ -121,16 +134,39 @@ export function setCompanySelection(
       flashingLockedDims: ['company'],
     };
   }
-  return pushHistory(state, {
+  const candidate: FilterSnapshot = {
     ...extractSnapshot(state),
     company,
-  });
+  };
+
+  if (reconcile && company !== 'ALL') {
+    const result = reconcile(candidate, 'company', state.locked);
+    if (result.blockedByLockedDims.length > 0) {
+      const names = result.blockedByLockedDims.map((d) => DIMENSION_LABELS[d]).join('、');
+      return {
+        ...state,
+        notice: `无法切换 Company 为「${company === 'FFI' ? 'Fusion' : 'Southern Motion'}」：与已锁定子级维度（${names}）冲突，请先解锁`,
+        flashingLockedDims: result.blockedByLockedDims,
+      };
+    }
+    const prunedNotice =
+      result.prunedDims.length > 0
+        ? `切换 Company 为 ${company === 'FFI' ? 'Fusion' : 'Southern Motion'}，已联动清除不兼容子级筛选（${result.prunedDims
+            .map((d) => DIMENSION_LABELS[d])
+            .join('、')}）`
+        : null;
+    return pushHistory(state, result.snapshot, prunedNotice);
+  }
+
+  return pushHistory(state, candidate);
 }
 
 export interface ToggleValueOptions {
+  singleSelect?: boolean;
   multi?: boolean;
   isExcludedGray?: boolean;
   conflictingDims?: DimensionKey[];
+  reconcile?: HierarchyReconciler;
 }
 
 export function toggleDimensionValue(
@@ -146,7 +182,7 @@ export function toggleDimensionValue(
           ? 'ALL'
           : value
         : 'ALL';
-    return setCompanySelection(state, nextCompany);
+    return setCompanySelection(state, nextCompany, options.reconcile);
   }
 
   // 若维度本身被锁定，阻止修改并闪烁锁定图标
@@ -204,7 +240,15 @@ export function toggleDimensionValue(
     else delete next.exclude[dim];
   }
 
-  if (options.multi) {
+  if (options.singleSelect && !options.multi) {
+    // QlikView 单选模式（Sales / Fiscal 年月季度等）：点同一唯一选中项则取消，点第二项则替换为单选
+    if (exists && current.length === 1) {
+      delete next.include[dim];
+    } else {
+      delete next.exclude[dim];
+      next.include[dim] = [value];
+    }
+  } else if (options.multi) {
     const updated = exists ? current.filter((v) => v !== value) : [...current, value];
     if (updated.length > 0) next.include[dim] = updated;
     else delete next.include[dim];
@@ -218,6 +262,26 @@ export function toggleDimensionValue(
     }
   }
 
+  // 父子集合联动校验（切换父级或单选替换时自动裁剪不兼容子级/冲突维度）
+  if (options.reconcile && (next.include[dim]?.length ?? 0) > 0) {
+    const reconciled = options.reconcile(next, dim, state.locked);
+    if (reconciled.blockedByLockedDims.length > 0) {
+      const names = reconciled.blockedByLockedDims.map((d) => DIMENSION_LABELS[d]).join('、');
+      return {
+        ...state,
+        notice: `无法选择「${value}」：与已锁定维度（${names}）冲突，请先解锁`,
+        flashingLockedDims: reconciled.blockedByLockedDims,
+      };
+    }
+    const notice =
+      reconciled.prunedDims.length > 0
+        ? `已联动清除不兼容关联筛选（${reconciled.prunedDims
+            .map((d) => DIMENSION_LABELS[d])
+            .join('、')}）`
+        : null;
+    return pushHistory(state, reconciled.snapshot, notice);
+  }
+
   return pushHistory(state, next);
 }
 
@@ -225,6 +289,7 @@ export function setDimensionExclusion(
   state: SelectionState,
   dim: DimensionKey,
   excludedValues: string[],
+  reconcile?: HierarchyReconciler,
 ): SelectionState {
   if (state.locked.includes(dim)) {
     return {
@@ -239,6 +304,18 @@ export function setDimensionExclusion(
     next.exclude[dim] = [...excludedValues];
   } else {
     delete next.exclude[dim];
+  }
+  if (reconcile && excludedValues.length > 0) {
+    const reconciled = reconcile(next, dim, state.locked);
+    if (reconciled.blockedByLockedDims.length > 0) {
+      const names = reconciled.blockedByLockedDims.map((d) => DIMENSION_LABELS[d]).join('、');
+      return {
+        ...state,
+        notice: `无法设置 NOT 反选：与已锁定维度（${names}）冲突，请先解锁`,
+        flashingLockedDims: reconciled.blockedByLockedDims,
+      };
+    }
+    return pushHistory(state, reconciled.snapshot);
   }
   return pushHistory(state, next);
 }

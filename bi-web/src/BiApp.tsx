@@ -10,6 +10,7 @@ import type {
   PersonaOption,
   SalesLineSliceRow,
   SalesSubView,
+  SelectValueOptions,
   SelectionState,
 } from './bi-core/types';
 import type { CanvasLayoutMap } from './bi-core/canvasLayoutEngine';
@@ -31,12 +32,14 @@ import {
   toggleDimensionValue,
   toggleLockDimension,
   unlockAllSelections,
+  type HierarchyReconciler,
 } from './bi-core/selectionStore';
 import {
   computeLocalAssociativeMap,
   detectConflictingDimensions,
   filterOpenOrdersSlice,
   filterSalesSlice,
+  reconcileSelectionHierarchy,
 } from './bi-core/associativeEngine';
 import { biApi } from './bi-core/apiClient';
 import { TopToolbar } from './components/TopToolbar';
@@ -201,8 +204,9 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         snapshot,
         ALL_ASSOCIATIVE_DIMS,
         dictionaryFallback,
+        bootstrap?.sliceWindowYears,
       ),
-    [salesSlice, snapshot, dictionaryFallback],
+    [salesSlice, snapshot, dictionaryFallback, bootstrap?.sliceWindowYears],
   );
 
   const filteredSales = useMemo(
@@ -217,25 +221,48 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
 
   const activeEntries = useMemo(() => getActiveSelectionEntries(state), [state]);
 
+  const reconcileHierarchy = useCallback<HierarchyReconciler>(
+    (candidate, changedDim, lockedDims) =>
+      reconcileSelectionHierarchy(
+        salesSlice,
+        candidate,
+        changedDim,
+        lockedDims,
+        bootstrap?.sliceWindowYears,
+      ),
+    [salesSlice, bootstrap?.sliceWindowYears],
+  );
+
   const handleSelectValue = useCallback(
-    (dim: DimensionKey, value: string, isExcludedGray: boolean) => {
+    (
+      dim: DimensionKey,
+      value: string,
+      isExcludedGray: boolean,
+      options?: SelectValueOptions,
+    ) => {
       setState((prev) => {
         const snap = extractSnapshot(prev);
         const conflicts = isExcludedGray
           ? detectConflictingDimensions(salesSlice, snap, dim, value)
           : [];
         return toggleDimensionValue(prev, dim, value, {
+          singleSelect: options?.singleSelect,
+          multi: options?.multi,
           isExcludedGray,
           conflictingDims: conflicts,
+          reconcile: reconcileHierarchy,
         });
       });
     },
-    [salesSlice],
+    [salesSlice, reconcileHierarchy],
   );
 
-  const handleSelectCompany = useCallback((company: 'ALL' | 'SMI' | 'FFI') => {
-    setState((prev) => setCompanySelection(prev, company));
-  }, []);
+  const handleSelectCompany = useCallback(
+    (company: 'ALL' | 'SMI' | 'FFI') => {
+      setState((prev) => setCompanySelection(prev, company, reconcileHierarchy));
+    },
+    [reconcileHierarchy],
+  );
 
   const handleCreateBookmark = useCallback(
     async (name: string, isShared: boolean) => {
@@ -441,9 +468,15 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               onSelectCompany={handleSelectCompany}
               onSelectValue={handleSelectValue}
               onExcludeFiscalPeriods9to12={() =>
-                setState((prev) =>
-                  setDimensionExclusion(prev, 'fiscalPeriod', ['09', '10', '11', '12']),
-                )
+                setState((prev) => {
+                  const alreadyActive = (prev.exclude.fiscalPeriod?.length ?? 0) > 0;
+                  return setDimensionExclusion(
+                    prev,
+                    'fiscalPeriod',
+                    alreadyActive ? [] : ['09', '10', '11', '12'],
+                    reconcileHierarchy,
+                  );
+                })
               }
               onSelectSubView={(subView: SalesSubView) =>
                 setState((prev) => setActiveSubView(prev, subView))
@@ -457,12 +490,16 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
           {state.activeSheet === 'open-orders' && (
             <OpenOrdersView
               skin={skin}
+              state={state}
               rows={filteredOpen}
+              allScopedOpen={openOrdersSlice}
               canExportRaw={user.canExportRaw}
               company={state.company}
               persistedLayout={bootstrap.layouts['open-orders']}
               onPersistLayout={handlePersistLayout}
               onSelectCompany={handleSelectCompany}
+              onSelectValue={handleSelectValue}
+              onClearDim={(dim) => setState((prev) => clearDimension(prev, dim))}
             />
           )}
 
