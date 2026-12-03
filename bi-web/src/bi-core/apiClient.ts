@@ -169,6 +169,12 @@ export const biApi = {
       method: 'DELETE',
     }),
 
+  saveLayout: (sheetId: string, layoutJson: Record<string, unknown>) =>
+    fetchJson<{ saved: boolean; sheetId: string }>('/api/v1/bi/layouts', {
+      method: 'POST',
+      body: JSON.stringify({ sheetId, layoutJson }),
+    }),
+
   getMasterData: <T,>(type: 'fiscal-calendar' | 'sales-managers' | 'rep-mappings') =>
     fetchJson<{ type: string; rows: T[] }>(`/api/v1/bi/master-data/${type}`),
 

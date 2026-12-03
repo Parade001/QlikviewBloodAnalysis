@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, FileSearch, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import type {
   BiSkin,
   InvoiceHeaderRow,
   SalesLineSliceRow,
   SelectionState,
 } from '../bi-core/types';
+import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import { formatCurrency, formatNumber } from '../bi-core/associativeEngine';
 import { biApi } from '../bi-core/apiClient';
+import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import { getSkinPalette } from '../components/skinStyles';
 
 interface InvoiceSearchViewProps {
@@ -15,14 +17,23 @@ interface InvoiceSearchViewProps {
   state: SelectionState;
   canViewCost: boolean;
   canExportRaw: boolean;
+  persistedLayout?: unknown;
+  onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
   onSelectCompany: (company: 'ALL' | 'SMI' | 'FFI') => void;
 }
+
+const INVOICE_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
+  { id: 'invoice-master', x: 0, y: 0, w: 1380, h: 356, minW: 480, minH: 200, zIndex: 1 },
+  { id: 'invoice-detail', x: 0, y: 368, w: 1380, h: 256, minW: 480, minH: 170, zIndex: 2 },
+];
 
 export function InvoiceSearchView({
   skin,
   state,
   canViewCost,
   canExportRaw,
+  persistedLayout,
+  onPersistLayout,
   onSelectCompany,
 }: InvoiceSearchViewProps) {
   const palette = getSkinPalette(skin);
@@ -40,7 +51,6 @@ export function InvoiceSearchView({
   const [loadingLines, setLoadingLines] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  // Debounce search text
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchText);
@@ -54,7 +64,6 @@ export function InvoiceSearchView({
   const activeSalesRep = state.include.salesRep?.[0];
   const activeCustomer = state.include.customer?.[0];
 
-  // Mode B real-time invoice header search
   useEffect(() => {
     const controller = new AbortController();
     setLoadingHeaders(true);
@@ -108,7 +117,6 @@ export function InvoiceSearchView({
     page,
   ]);
 
-  // Master-Detail fetch lines when selectedHeader changes (strictly isolated from header to prevent fan-out)
   useEffect(() => {
     if (!selectedHeader) {
       setLines([]);
@@ -170,16 +178,216 @@ export function InvoiceSearchView({
     }
   };
 
+  const canvasPanels: FreeformPanelDef[] = [
+    {
+      id: 'invoice-master',
+      title: 'Master: Invoice Header (V_FR_INVOICE_SEARCH)',
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+          {loadingHeaders ? '查询中...' : `共 ${formatNumber(total)} 张发票 · 第 ${page}/${totalPages} 页`}
+        </span>
+      ),
+      bodyClassName: 'flex flex-col',
+      content: (
+        <>
+          <div className="flex-1 min-h-0 overflow-auto">
+            <table className="w-full text-[11px] border-collapse tabular-nums">
+              <thead className="sticky top-0 z-10">
+                <tr className={palette.tableHeaderBg}>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Co</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Invoice #</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Order #</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Inv Date</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Customer</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Sales Rep</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">PO #</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Ship To</th>
+                  <th className="px-2 py-1.5 text-left whitespace-nowrap">Load #</th>
+                  <th className="px-2 py-1.5 text-right whitespace-nowrap">Lines</th>
+                  <th className="px-2 py-1.5 text-right whitespace-nowrap">Hdr Net Sales</th>
+                  <th className="px-2 py-1.5 text-right whitespace-nowrap">Freight</th>
+                  <th className="px-2 py-1.5 text-right whitespace-nowrap">Fuel</th>
+                  {canViewCost && (
+                    <th className="px-2 py-1.5 text-right whitespace-nowrap">Detail Margin</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {headers.map((h) => {
+                  const isSelected =
+                    selectedHeader?.company === h.company &&
+                    selectedHeader?.invoiceNo === h.invoiceNo;
+                  return (
+                    <tr
+                      key={`${h.company}-${h.invoiceNo}`}
+                      onClick={() => setSelectedHeader(h)}
+                      className={`cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-100/80 font-medium text-slate-950'
+                          : 'hover:bg-slate-50 text-slate-800'
+                      }`}
+                    >
+                      <td className="px-2 py-1 font-mono font-semibold">{h.company}</td>
+                      <td className="px-2 py-1 font-mono text-blue-700 whitespace-nowrap">
+                        {h.invoiceNo}
+                      </td>
+                      <td className="px-2 py-1 font-mono whitespace-nowrap">{h.orderNo}</td>
+                      <td className="px-2 py-1 font-mono whitespace-nowrap">{h.invoiceDate}</td>
+                      <td className="px-2 py-1 max-w-[180px] truncate" title={h.customer}>
+                        {h.customer}
+                      </td>
+                      <td className="px-2 py-1 whitespace-nowrap">{h.salesRep}</td>
+                      <td className="px-2 py-1 font-mono whitespace-nowrap">{h.customerPo}</td>
+                      <td className="px-2 py-1 whitespace-nowrap">
+                        {h.shipCity}, {h.shipState}
+                      </td>
+                      <td className="px-2 py-1 font-mono whitespace-nowrap">{h.loadNo}</td>
+                      <td className="px-2 py-1 text-right font-mono">{h.detailLineCount}</td>
+                      <td className="px-2 py-1 text-right font-mono font-semibold">
+                        {formatCurrency(h.invHdrNetSales)}
+                      </td>
+                      <td className="px-2 py-1 text-right font-mono">{formatCurrency(h.freightAmt)}</td>
+                      <td className="px-2 py-1 text-right font-mono">
+                        {formatCurrency(h.fuelSurcharge)}
+                      </td>
+                      {canViewCost && (
+                        <td className="px-2 py-1 text-right font-mono text-emerald-800">
+                          {formatCurrency(h.detailGrossMarginAmt ?? 0)}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+
+                {!loadingHeaders && headers.length === 0 && (
+                  <tr>
+                    <td colSpan={canViewCost ? 14 : 13} className="px-4 py-8 text-center text-slate-400">
+                      未找到匹配的发票记录
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="shrink-0 flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+            <span>
+              点击任意抬头行加载下方行明细 · 当前权限：{canViewCost ? '含 Cost/Margin' : '已物理脱敏 Cost/Margin'}
+            </span>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                上一页
+              </button>
+              <span className="font-mono tabular-nums px-1">
+                {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-40"
+              >
+                下一页
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'invoice-detail',
+      title: `Detail: Invoice Lines${
+        selectedHeader
+          ? ` — ${selectedHeader.company} #${selectedHeader.invoiceNo} (PO: ${selectedHeader.customerPo} · Ship: ${selectedHeader.shipName})`
+          : ''
+      }`,
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+          {loadingLines ? '加载行明细...' : `${lines.length} lines`}
+        </span>
+      ),
+      content: (
+        <table className="w-full text-[11px] border-collapse tabular-nums">
+          <thead className="sticky top-0 z-10">
+            <tr className={palette.tableHeaderBg}>
+              <th className="px-2 py-1.5 text-left">Line</th>
+              <th className="px-2 py-1.5 text-left">Prod Type</th>
+              <th className="px-2 py-1.5 text-left">Style Group</th>
+              <th className="px-2 py-1.5 text-left">Style</th>
+              <th className="px-2 py-1.5 text-left">Cover Type</th>
+              <th className="px-2 py-1.5 text-left">Covers</th>
+              <th className="px-2 py-1.5 text-left">Config / Options</th>
+              <th className="px-2 py-1.5 text-right">Qty</th>
+              <th className="px-2 py-1.5 text-right">Seats</th>
+              <th className="px-2 py-1.5 text-right">Unit Price</th>
+              <th className="px-2 py-1.5 text-right">Net Sales</th>
+              {canViewCost && (
+                <>
+                  <th className="px-2 py-1.5 text-right">Total Cost</th>
+                  <th className="px-2 py-1.5 text-right">Gross Margin</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {lines.map((line) => (
+              <tr key={`${line.invoiceNo}-${line.invoiceLineNo}`} className="hover:bg-slate-50">
+                <td className="px-2 py-1 font-mono text-slate-500">{line.invoiceLineNo}</td>
+                <td className="px-2 py-1 whitespace-nowrap">{line.productType}</td>
+                <td className="px-2 py-1 whitespace-nowrap">{line.styleGroup}</td>
+                <td className="px-2 py-1 font-mono font-medium whitespace-nowrap">{line.style}</td>
+                <td className="px-2 py-1 whitespace-nowrap">{line.coverType}</td>
+                <td className="px-2 py-1 whitespace-nowrap">{line.covers}</td>
+                <td className="px-2 py-1 text-slate-600">{line.configList}</td>
+                <td className="px-2 py-1 text-right font-mono">{line.qtyShipped}</td>
+                <td className="px-2 py-1 text-right font-mono">{line.shippedSeats}</td>
+                <td className="px-2 py-1 text-right font-mono">
+                  {formatCurrency(line.unitPrice)}
+                </td>
+                <td className="px-2 py-1 text-right font-mono font-semibold">
+                  {formatCurrency(line.netSaleAmt)}
+                </td>
+                {canViewCost && (
+                  <>
+                    <td className="px-2 py-1 text-right font-mono text-slate-600">
+                      {formatCurrency(line.totalCost ?? 0)}
+                    </td>
+                    <td className="px-2 py-1 text-right font-mono text-emerald-800 font-medium">
+                      {formatCurrency(line.grossMarginAmt ?? 0)}
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+            {!loadingLines && lines.length === 0 && (
+              <tr>
+                <td colSpan={canViewCost ? 13 : 11} className="px-4 py-6 text-center text-slate-400">
+                  {selectedHeader ? '该发票无明细行' : '请在上方主表中选择一张发票'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-3">
-      {/* Header + Search Bar */}
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
             Invoice Search (Mode B 实时穿透)
           </h1>
           <div className="text-[11px] text-slate-500">
-            主表直查 ADS.V_FR_INVOICE_SEARCH，点击任意发票行实时下钻下表明细，彻底杜绝运费/燃油费扇出膨胀
+            主子表完全独立窗口，可自由拖拽并排、调整高度或叠放对比，彻底杜绝运费/燃油费扇出膨胀
           </div>
         </div>
 
@@ -228,207 +436,16 @@ export function InvoiceSearchView({
         </div>
       </div>
 
-      {/* Master Table: Invoice Headers */}
-      <section className={palette.panelBorder}>
-        <div className={`px-3 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span className="inline-flex items-center gap-1.5">
-            <FileSearch className="h-3.5 w-3.5" />
-            Master: Invoice Header (V_FR_INVOICE_SEARCH)
-          </span>
-          <span className="text-[11px] opacity-90 tabular-nums">
-            {loadingHeaders ? '查询中...' : `共 ${formatNumber(total)} 张发票 · 第 ${page}/${totalPages} 页`}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-          <table className="w-full text-[11px] border-collapse tabular-nums">
-            <thead className="sticky top-0 z-10">
-              <tr className={palette.tableHeaderBg}>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Co</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Invoice #</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Order #</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Inv Date</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Customer</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Sales Rep</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">PO #</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Ship To</th>
-                <th className="px-2 py-1.5 text-left whitespace-nowrap">Load #</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap">Lines</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap">Hdr Net Sales</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap">Freight</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap">Fuel</th>
-                {canViewCost && (
-                  <th className="px-2 py-1.5 text-right whitespace-nowrap">Detail Margin</th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {headers.map((h) => {
-                const isSelected =
-                  selectedHeader?.company === h.company &&
-                  selectedHeader?.invoiceNo === h.invoiceNo;
-                return (
-                  <tr
-                    key={`${h.company}-${h.invoiceNo}`}
-                    onClick={() => setSelectedHeader(h)}
-                    className={`cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-emerald-100/80 font-medium text-slate-950'
-                        : 'hover:bg-slate-50 text-slate-800'
-                    }`}
-                  >
-                    <td className="px-2 py-1 font-mono font-semibold">{h.company}</td>
-                    <td className="px-2 py-1 font-mono text-blue-700 whitespace-nowrap">
-                      {h.invoiceNo}
-                    </td>
-                    <td className="px-2 py-1 font-mono whitespace-nowrap">{h.orderNo}</td>
-                    <td className="px-2 py-1 font-mono whitespace-nowrap">{h.invoiceDate}</td>
-                    <td className="px-2 py-1 max-w-[180px] truncate" title={h.customer}>
-                      {h.customer}
-                    </td>
-                    <td className="px-2 py-1 whitespace-nowrap">{h.salesRep}</td>
-                    <td className="px-2 py-1 font-mono whitespace-nowrap">{h.customerPo}</td>
-                    <td className="px-2 py-1 whitespace-nowrap">
-                      {h.shipCity}, {h.shipState}
-                    </td>
-                    <td className="px-2 py-1 font-mono whitespace-nowrap">{h.loadNo}</td>
-                    <td className="px-2 py-1 text-right font-mono">{h.detailLineCount}</td>
-                    <td className="px-2 py-1 text-right font-mono font-semibold">
-                      {formatCurrency(h.invHdrNetSales)}
-                    </td>
-                    <td className="px-2 py-1 text-right font-mono">{formatCurrency(h.freightAmt)}</td>
-                    <td className="px-2 py-1 text-right font-mono">
-                      {formatCurrency(h.fuelSurcharge)}
-                    </td>
-                    {canViewCost && (
-                      <td className="px-2 py-1 text-right font-mono text-emerald-800">
-                        {formatCurrency(h.detailGrossMarginAmt ?? 0)}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-
-              {!loadingHeaders && headers.length === 0 && (
-                <tr>
-                  <td colSpan={canViewCost ? 14 : 13} className="px-4 py-8 text-center text-slate-400">
-                    未找到匹配的发票记录
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination Bar */}
-        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-          <span>
-            点击任意抬头行加载下方行明细 · 当前权限：{canViewCost ? '含 Cost/Margin' : '已物理脱敏 Cost/Margin'}
-          </span>
-          <div className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-40"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              上一页
-            </button>
-            <span className="font-mono tabular-nums px-1">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-40"
-            >
-              下一页
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Detail Table: Invoice Lines */}
-      <section className={palette.panelBorder}>
-        <div className={`px-3 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>
-            Detail: Invoice Lines{' '}
-            {selectedHeader
-              ? `— ${selectedHeader.company} #${selectedHeader.invoiceNo} (PO: ${selectedHeader.customerPo} · Ship: ${selectedHeader.shipName})`
-              : ''}
-          </span>
-          <span className="text-[11px] opacity-90 tabular-nums">
-            {loadingLines ? '加载行明细...' : `${lines.length} lines`}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto max-h-[260px] overflow-y-auto">
-          <table className="w-full text-[11px] border-collapse tabular-nums">
-            <thead className="sticky top-0 z-10">
-              <tr className={palette.tableHeaderBg}>
-                <th className="px-2 py-1.5 text-left">Line</th>
-                <th className="px-2 py-1.5 text-left">Prod Type</th>
-                <th className="px-2 py-1.5 text-left">Style Group</th>
-                <th className="px-2 py-1.5 text-left">Style</th>
-                <th className="px-2 py-1.5 text-left">Cover Type</th>
-                <th className="px-2 py-1.5 text-left">Covers</th>
-                <th className="px-2 py-1.5 text-left">Config / Options</th>
-                <th className="px-2 py-1.5 text-right">Qty</th>
-                <th className="px-2 py-1.5 text-right">Seats</th>
-                <th className="px-2 py-1.5 text-right">Unit Price</th>
-                <th className="px-2 py-1.5 text-right">Net Sales</th>
-                {canViewCost && (
-                  <>
-                    <th className="px-2 py-1.5 text-right">Total Cost</th>
-                    <th className="px-2 py-1.5 text-right">Gross Margin</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {lines.map((line) => (
-                <tr key={`${line.invoiceNo}-${line.invoiceLineNo}`} className="hover:bg-slate-50">
-                  <td className="px-2 py-1 font-mono text-slate-500">{line.invoiceLineNo}</td>
-                  <td className="px-2 py-1 whitespace-nowrap">{line.productType}</td>
-                  <td className="px-2 py-1 whitespace-nowrap">{line.styleGroup}</td>
-                  <td className="px-2 py-1 font-mono font-medium whitespace-nowrap">{line.style}</td>
-                  <td className="px-2 py-1 whitespace-nowrap">{line.coverType}</td>
-                  <td className="px-2 py-1 whitespace-nowrap">{line.covers}</td>
-                  <td className="px-2 py-1 text-slate-600">{line.configList}</td>
-                  <td className="px-2 py-1 text-right font-mono">{line.qtyShipped}</td>
-                  <td className="px-2 py-1 text-right font-mono">{line.shippedSeats}</td>
-                  <td className="px-2 py-1 text-right font-mono">
-                    {formatCurrency(line.unitPrice)}
-                  </td>
-                  <td className="px-2 py-1 text-right font-mono font-semibold">
-                    {formatCurrency(line.netSaleAmt)}
-                  </td>
-                  {canViewCost && (
-                    <>
-                      <td className="px-2 py-1 text-right font-mono text-slate-600">
-                        {formatCurrency(line.totalCost ?? 0)}
-                      </td>
-                      <td className="px-2 py-1 text-right font-mono text-emerald-800 font-medium">
-                        {formatCurrency(line.grossMarginAmt ?? 0)}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-              {!loadingLines && lines.length === 0 && (
-                <tr>
-                  <td colSpan={canViewCost ? 13 : 11} className="px-4 py-6 text-center text-slate-400">
-                    {selectedHeader ? '该发票无明细行' : '请在上方主表中选择一张发票'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <FreeformCanvas
+        sheetId="invoice-search"
+        skin={skin}
+        templates={INVOICE_CANVAS_TEMPLATES}
+        panels={canvasPanels}
+        persistedLayout={persistedLayout}
+        onPersistLayout={onPersistLayout}
+        baseWidth={1380}
+        minHeight={636}
+      />
     </div>
   );
 }

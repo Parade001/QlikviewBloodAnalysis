@@ -9,8 +9,10 @@ import {
   Table2,
 } from 'lucide-react';
 import type { BiSkin, OpenOrderSliceRow } from '../bi-core/types';
+import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import { formatCurrency, formatNumber } from '../bi-core/associativeEngine';
 import { biApi } from '../bi-core/apiClient';
+import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import { getSkinPalette } from '../components/skinStyles';
 
 interface OpenOrdersViewProps {
@@ -18,6 +20,8 @@ interface OpenOrdersViewProps {
   rows: OpenOrderSliceRow[];
   canExportRaw: boolean;
   company: 'ALL' | 'SMI' | 'FFI';
+  persistedLayout?: unknown;
+  onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
   onSelectCompany: (company: 'ALL' | 'SMI' | 'FFI') => void;
 }
 
@@ -51,11 +55,21 @@ interface RepGroup {
   }>;
 }
 
+const OPEN_ORDERS_TEMPLATES: CanvasPanelTemplate[] = [
+  { id: 'kpi-dollars', x: 0, y: 0, w: 286, h: 108, minW: 200, minH: 92, zIndex: 1 },
+  { id: 'kpi-qty', x: 298, y: 0, w: 286, h: 108, minW: 200, minH: 92, zIndex: 2 },
+  { id: 'kpi-audit', x: 596, y: 0, w: 286, h: 108, minW: 210, minH: 92, zIndex: 3 },
+  { id: 'kpi-search', x: 894, y: 0, w: 286, h: 108, minW: 200, minH: 92, zIndex: 4 },
+  { id: 'open-grid', x: 0, y: 118, w: 1180, h: 496, minW: 460, minH: 260, zIndex: 5 },
+];
+
 export function OpenOrdersView({
   skin,
   rows,
   canExportRaw,
   company,
+  persistedLayout,
+  onPersistLayout,
   onSelectCompany,
 }: OpenOrdersViewProps) {
   const palette = getSkinPalette(skin);
@@ -260,8 +274,252 @@ export function OpenOrdersView({
     }
   };
 
+  const canvasPanels: FreeformPanelDef[] = [
+    {
+      id: 'kpi-dollars',
+      title: 'Open Dollars (未清金额)',
+      bodyClassName: 'p-2.5 flex flex-col justify-center',
+      content: (
+        <div>
+          <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+            {formatCurrency(summary.openDollars)}
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+            {filtered.length} open lines
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'kpi-qty',
+      title: 'Open Qty / Compl / Sched',
+      bodyClassName: 'p-2.5 flex flex-col justify-center',
+      content: (
+        <div>
+          <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+            {formatNumber(summary.openQty)}
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+            Compl {formatNumber(summary.complQty)} · Sched {formatNumber(summary.schedQty)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'kpi-audit',
+      title: '异常预警审计 (Audit Flags)',
+      headerRight: (
+        <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer whitespace-nowrap">
+          <input
+            type="checkbox"
+            checked={onlyAnomalies}
+            onChange={(e) => setOnlyAnomalies(e.target.checked)}
+          />
+          仅看异常
+        </label>
+      ),
+      bodyClassName: 'p-2.5 flex flex-col justify-center',
+      content: (
+        <div className="text-[11px] text-slate-700 tabular-nums space-y-1">
+          <div className="flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>
+              逾期 Late: <strong className="font-mono text-amber-800">{summary.lateCount}</strong> · 负排产:{' '}
+              <strong className="font-mono text-amber-800">{summary.negSchedCount}</strong>
+            </span>
+          </div>
+          <div>
+            异常日期 (2066+):{' '}
+            <strong className="font-mono text-red-700">{summary.abnormalDateCount}</strong>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'kpi-search',
+      title: '实时订单 / PO / Tag 检索',
+      bodyClassName: 'p-2.5 flex items-center',
+      content: (
+        <div className="relative w-full">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            id="open-order-search"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Order# / PO# / Customer / Tag..."
+            aria-label="实时订单、PO或Tag检索"
+            className="w-full rounded border border-slate-300 bg-white py-1.5 pl-7 pr-2 text-xs focus:border-blue-600 focus:outline-none"
+          />
+        </div>
+      ),
+    },
+    {
+      id: 'open-grid',
+      title:
+        viewMode === 'hierarchical'
+          ? 'Open Orders — 分级汇总表 (Sales Rep → Customer → Order#)'
+          : 'Open Orders (No Totals) — 无小计全字段平铺宽表',
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+          {viewMode === 'hierarchical'
+            ? `${groupedHierarchy.length} Reps · ${filtered.length} Lines`
+            : `${filtered.length} rows`}
+        </span>
+      ),
+      content:
+        viewMode === 'hierarchical' ? (
+          <table className="w-full text-xs border-collapse tabular-nums">
+            <thead className="sticky top-0 z-10">
+              <tr className={palette.tableHeaderBg}>
+                <th className="px-2.5 py-1.5 text-left min-w-[240px]">Sales Rep / Customer / Order#</th>
+                <th className="px-2.5 py-1.5 text-left">PO #</th>
+                <th className="px-2.5 py-1.5 text-left">Order Date</th>
+                <th className="px-2.5 py-1.5 text-left">Ship Date</th>
+                <th className="px-2.5 py-1.5 text-left">Sched Status</th>
+                <th className="px-2.5 py-1.5 text-right">Open Dollars</th>
+                <th className="px-2.5 py-1.5 text-right">Open Qty</th>
+                <th className="px-2.5 py-1.5 text-right">Compl Qty</th>
+                <th className="px-2.5 py-1.5 text-right">Sched Qty</th>
+                <th className="px-2.5 py-1.5 text-left">Flags</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <tr className="bg-slate-100 font-bold text-slate-900">
+                <td className="px-2.5 py-1.5" colSpan={5}>
+                  Grand Total
+                </td>
+                <td className="px-2.5 py-1.5 text-right font-mono">{formatCurrency(summary.openDollars)}</td>
+                <td className="px-2.5 py-1.5 text-right font-mono">{formatNumber(summary.openQty)}</td>
+                <td className="px-2.5 py-1.5 text-right font-mono">{formatNumber(summary.complQty)}</td>
+                <td className="px-2.5 py-1.5 text-right font-mono">{formatNumber(summary.schedQty)}</td>
+                <td className="px-2.5 py-1.5 text-[11px] text-slate-600">{summary.totalAnomalies} 预警</td>
+              </tr>
+
+              {groupedHierarchy.map((rep) => {
+                const repCollapsed = Boolean(collapsedReps[rep.salesRep]);
+                return (
+                  <RepGroupRows
+                    key={rep.salesRep}
+                    rep={rep}
+                    collapsed={repCollapsed}
+                    expandedOrders={expandedOrders}
+                    subtotalClass={palette.subtotalRowBg}
+                    onToggleRep={() =>
+                      setCollapsedReps((prev) => ({
+                        ...prev,
+                        [rep.salesRep]: !prev[rep.salesRep],
+                      }))
+                    }
+                    onToggleOrder={(ordKey) =>
+                      setExpandedOrders((prev) => ({
+                        ...prev,
+                        [ordKey]: !prev[ordKey],
+                      }))
+                    }
+                  />
+                );
+              })}
+
+              {groupedHierarchy.length === 0 && (
+                <tr>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                    当前筛选条件下无未清订单记录
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        ) : (
+          <table className="w-full text-[11px] border-collapse tabular-nums">
+            <thead className="sticky top-0 z-10">
+              <tr className={palette.tableHeaderBg}>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Co</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Order# / L</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Sales Rep</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Customer</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Order Date</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Style / Cover</th>
+                <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Open $</th>
+                <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Open</th>
+                <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Compl</th>
+                <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Sched</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">OrderLineTag1</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">OrderLineTag2</th>
+                <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Audit Note</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((r) => {
+                const hasWarn = r.lateFlag || r.isNegativeScheduled || r.isAbnormalOrderDate;
+                const notes: string[] = [];
+                if (r.lateFlag) notes.push('LATE');
+                if (r.isNegativeScheduled) notes.push('NEG_SCHED');
+                if (r.isAbnormalOrderDate) notes.push('DATE_2066+');
+                return (
+                  <tr
+                    key={r.openOrderRowId}
+                    className={hasWarn ? 'bg-amber-50/75 hover:bg-amber-50' : 'hover:bg-slate-50'}
+                  >
+                    <td className="px-1.5 py-1 font-mono font-semibold">{r.company}</td>
+                    <td className="px-1.5 py-1 font-mono whitespace-nowrap">
+                      {r.orderNo}-{r.orderLineNo}
+                    </td>
+                    <td className="px-1.5 py-1 whitespace-nowrap max-w-[104px] truncate" title={r.salesRep}>
+                      {r.salesRep}
+                    </td>
+                    <td className="px-1.5 py-1 max-w-[140px] truncate" title={`${r.customer} (PO: ${r.customerPo})`}>
+                      {r.customer}
+                    </td>
+                    <td
+                      className={`px-1.5 py-1 font-mono whitespace-nowrap ${
+                        r.isAbnormalOrderDate ? 'font-bold text-red-700' : ''
+                      }`}
+                    >
+                      {r.orderDate}
+                    </td>
+                    <td className="px-1.5 py-1 max-w-[136px] truncate" title={`${r.style} · ${r.covers}`}>
+                      {r.style} · <span className="text-slate-500">{r.covers}</span>
+                    </td>
+                    <td className="px-1.5 py-1 text-right font-mono font-medium">
+                      {formatCurrency(r.openDollars)}
+                    </td>
+                    <td className="px-1.5 py-1 text-right font-mono">{r.openQty}</td>
+                    <td className="px-1.5 py-1 text-right font-mono">{r.complQty}</td>
+                    <td
+                      className={`px-1.5 py-1 text-right font-mono ${
+                        r.isNegativeScheduled ? 'font-bold text-red-700' : ''
+                      }`}
+                    >
+                      {r.schedQty}
+                    </td>
+                    <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
+                      {r.orderLineTag1 || '-'}
+                    </td>
+                    <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
+                      {r.orderLineTag2 || '-'}
+                    </td>
+                    <td className="px-1.5 py-1 font-medium text-amber-800 whitespace-nowrap">
+                      {notes.length > 0 ? notes.join(' · ') : 'OK'}
+                    </td>
+                  </tr>
+                );
+              })}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={13} className="px-4 py-8 text-center text-slate-400">
+                    无匹配未清订单明细
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        ),
+    },
+  ];
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -269,12 +527,11 @@ export function OpenOrdersView({
             Open Orders Backlog
           </h1>
           <div className="text-[11px] text-slate-500">
-            ADS.V_FR_OPEN_ORDERS · 支持分级汇总（Rep → Customer → Order）与无小计平铺宽表（含 OrderLineTag1/2 与异常审计）
+            ADS.V_FR_OPEN_ORDERS · 支持分级汇总与无小计平铺宽表，卡片与明细表均可自由拖拽、缩放与层叠
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Dual View Toggle */}
           <div className="inline-flex rounded border border-slate-300 bg-slate-100 p-0.5 text-xs">
             <button
               type="button"
@@ -302,7 +559,6 @@ export function OpenOrdersView({
             </button>
           </div>
 
-          {/* Company quick switch */}
           <div className="inline-flex rounded border border-slate-300 bg-white text-xs overflow-hidden">
             {(['ALL', 'SMI', 'FFI'] as const).map((co) => (
               <button
@@ -332,240 +588,17 @@ export function OpenOrdersView({
         </div>
       </div>
 
-      {/* KPI Strip + Search Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
-        <div className={`${palette.panelBorder} md:col-span-3 p-2.5`}>
-          <div className="text-[11px] font-medium text-slate-500">Open Dollars (未清金额)</div>
-          <div className="mt-0.5 font-mono text-lg font-bold text-slate-900 tabular-nums">
-            {formatCurrency(summary.openDollars)}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-            {filtered.length} open lines
-          </div>
-        </div>
-
-        <div className={`${palette.panelBorder} md:col-span-3 p-2.5`}>
-          <div className="text-[11px] font-medium text-slate-500">Open Qty / Compl / Sched</div>
-          <div className="mt-0.5 font-mono text-lg font-bold text-slate-900 tabular-nums">
-            {formatNumber(summary.openQty)}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-            Compl {formatNumber(summary.complQty)} · Sched {formatNumber(summary.schedQty)}
-          </div>
-        </div>
-
-        <div className={`${palette.panelBorder} md:col-span-3 p-2.5`}>
-          <div className="flex items-center justify-between text-[11px] font-medium text-amber-800">
-            <span className="inline-flex items-center gap-1">
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-              异常预警审计 (Audit Flags)
-            </span>
-            <label className="inline-flex items-center gap-1 text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={onlyAnomalies}
-                onChange={(e) => setOnlyAnomalies(e.target.checked)}
-              />
-              仅看异常
-            </label>
-          </div>
-          <div className="mt-1 text-[11px] text-slate-700 tabular-nums space-y-0.5">
-            <div>
-              逾期 Late: <strong className="font-mono text-amber-800">{summary.lateCount}</strong> · 负排产 NegSched:{' '}
-              <strong className="font-mono text-amber-800">{summary.negSchedCount}</strong>
-            </div>
-            <div>
-              异常日期 (2066+): <strong className="font-mono text-red-700">{summary.abnormalDateCount}</strong>
-            </div>
-          </div>
-        </div>
-
-        <div className={`${palette.panelBorder} md:col-span-3 p-2.5 flex flex-col justify-between`}>
-          <label htmlFor="open-order-search" className="text-[11px] font-medium text-slate-600">
-            实时订单/PO/Tag 检索
-          </label>
-          <div className="relative mt-1">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              id="open-order-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Order# / PO# / Customer / Tag..."
-              className="w-full rounded border border-slate-300 bg-white py-1.5 pl-7 pr-2 text-xs focus:border-blue-600 focus:outline-none"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Main Open Orders Grid */}
-      {viewMode === 'hierarchical' ? (
-        <section className={palette.panelBorder}>
-          <div className={`px-3 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>Open Orders — 分级汇总表 (Sales Rep → Customer → Order#)</span>
-            <span className="text-[11px] opacity-90 tabular-nums">
-              {groupedHierarchy.length} Reps · {filtered.length} Lines
-            </span>
-          </div>
-          <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
-            <table className="w-full text-xs border-collapse tabular-nums">
-              <thead className="sticky top-0 z-10">
-                <tr className={palette.tableHeaderBg}>
-                  <th className="px-2.5 py-1.5 text-left min-w-[240px]">Sales Rep / Customer / Order#</th>
-                  <th className="px-2.5 py-1.5 text-left">PO #</th>
-                  <th className="px-2.5 py-1.5 text-left">Order Date</th>
-                  <th className="px-2.5 py-1.5 text-left">Ship Date</th>
-                  <th className="px-2.5 py-1.5 text-left">Sched Status</th>
-                  <th className="px-2.5 py-1.5 text-right">Open Dollars</th>
-                  <th className="px-2.5 py-1.5 text-right">Open Qty</th>
-                  <th className="px-2.5 py-1.5 text-right">Compl Qty</th>
-                  <th className="px-2.5 py-1.5 text-right">Sched Qty</th>
-                  <th className="px-2.5 py-1.5 text-left">Flags</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {/* Grand Total */}
-                <tr className="bg-slate-100 font-bold text-slate-900">
-                  <td className="px-2.5 py-1.5" colSpan={5}>
-                    Grand Total
-                  </td>
-                  <td className="px-2.5 py-1.5 text-right font-mono">{formatCurrency(summary.openDollars)}</td>
-                  <td className="px-2.5 py-1.5 text-right font-mono">{formatNumber(summary.openQty)}</td>
-                  <td className="px-2.5 py-1.5 text-right font-mono">{formatNumber(summary.complQty)}</td>
-                  <td className="px-2.5 py-1.5 text-right font-mono">{formatNumber(summary.schedQty)}</td>
-                  <td className="px-2.5 py-1.5 text-[11px] text-slate-600">{summary.totalAnomalies} 预警</td>
-                </tr>
-
-                {groupedHierarchy.map((rep) => {
-                  const repCollapsed = Boolean(collapsedReps[rep.salesRep]);
-                  return (
-                    <RepGroupRows
-                      key={rep.salesRep}
-                      rep={rep}
-                      collapsed={repCollapsed}
-                      expandedOrders={expandedOrders}
-                      subtotalClass={palette.subtotalRowBg}
-                      onToggleRep={() =>
-                        setCollapsedReps((prev) => ({
-                          ...prev,
-                          [rep.salesRep]: !prev[rep.salesRep],
-                        }))
-                      }
-                      onToggleOrder={(ordKey) =>
-                        setExpandedOrders((prev) => ({
-                          ...prev,
-                          [ordKey]: !prev[ordKey],
-                        }))
-                      }
-                    />
-                  );
-                })}
-
-                {groupedHierarchy.length === 0 && (
-                  <tr>
-                    <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
-                      当前筛选条件下无未清订单记录
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : (
-        /* Flat View: Open Orders (No Totals) */
-        <section className={palette.panelBorder}>
-          <div className={`px-3 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>Open Orders (No Totals) — 无小计全字段平铺宽表</span>
-            <span className="text-[11px] opacity-90 tabular-nums">{filtered.length} rows</span>
-          </div>
-          <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
-            <table className="w-full text-[11px] border-collapse tabular-nums">
-              <thead className="sticky top-0 z-10">
-                <tr className={palette.tableHeaderBg}>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Co</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Order# / L</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Sales Rep</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Customer</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Order Date</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Style / Cover</th>
-                  <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Open $</th>
-                  <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Open</th>
-                  <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Compl</th>
-                  <th className="px-1.5 py-1.5 text-right whitespace-nowrap">Sched</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">OrderLineTag1</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">OrderLineTag2</th>
-                  <th className="px-1.5 py-1.5 text-left whitespace-nowrap">Audit Note</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((r) => {
-                  const hasWarn = r.lateFlag || r.isNegativeScheduled || r.isAbnormalOrderDate;
-                  const notes: string[] = [];
-                  if (r.lateFlag) notes.push('LATE');
-                  if (r.isNegativeScheduled) notes.push('NEG_SCHED');
-                  if (r.isAbnormalOrderDate) notes.push('DATE_2066+');
-                  return (
-                    <tr
-                      key={r.openOrderRowId}
-                      className={hasWarn ? 'bg-amber-50/75 hover:bg-amber-50' : 'hover:bg-slate-50'}
-                    >
-                      <td className="px-1.5 py-1 font-mono font-semibold">{r.company}</td>
-                      <td className="px-1.5 py-1 font-mono whitespace-nowrap">
-                        {r.orderNo}-{r.orderLineNo}
-                      </td>
-                      <td className="px-1.5 py-1 whitespace-nowrap max-w-[104px] truncate" title={r.salesRep}>
-                        {r.salesRep}
-                      </td>
-                      <td className="px-1.5 py-1 max-w-[140px] truncate" title={`${r.customer} (PO: ${r.customerPo})`}>
-                        {r.customer}
-                      </td>
-                      <td
-                        className={`px-1.5 py-1 font-mono whitespace-nowrap ${
-                          r.isAbnormalOrderDate ? 'font-bold text-red-700' : ''
-                        }`}
-                      >
-                        {r.orderDate}
-                      </td>
-                      <td className="px-1.5 py-1 max-w-[136px] truncate" title={`${r.style} · ${r.covers}`}>
-                        {r.style} · <span className="text-slate-500">{r.covers}</span>
-                      </td>
-                      <td className="px-1.5 py-1 text-right font-mono font-medium">
-                        {formatCurrency(r.openDollars)}
-                      </td>
-                      <td className="px-1.5 py-1 text-right font-mono">{r.openQty}</td>
-                      <td className="px-1.5 py-1 text-right font-mono">{r.complQty}</td>
-                      <td
-                        className={`px-1.5 py-1 text-right font-mono ${
-                          r.isNegativeScheduled ? 'font-bold text-red-700' : ''
-                        }`}
-                      >
-                        {r.schedQty}
-                      </td>
-                      <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
-                        {r.orderLineTag1 || '-'}
-                      </td>
-                      <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
-                        {r.orderLineTag2 || '-'}
-                      </td>
-                      <td className="px-1.5 py-1 font-medium text-amber-800 whitespace-nowrap">
-                        {notes.length > 0 ? notes.join(' · ') : 'OK'}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={13} className="px-4 py-8 text-center text-slate-400">
-                      无匹配未清订单明细
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      {/* Free-Form Canvas */}
+      <FreeformCanvas
+        sheetId="open-orders"
+        skin={skin}
+        templates={OPEN_ORDERS_TEMPLATES}
+        panels={canvasPanels}
+        persistedLayout={persistedLayout}
+        onPersistLayout={onPersistLayout}
+        baseWidth={1180}
+        minHeight={620}
+      />
     </div>
   );
 }

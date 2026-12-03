@@ -12,9 +12,11 @@ import type {
   MetricKey,
   SelectionState,
 } from '../bi-core/types';
+import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import { DIMENSION_LABELS, extractSnapshot } from '../bi-core/selectionStore';
 import { formatCurrency, formatNumber, formatPercent } from '../bi-core/associativeEngine';
 import { biApi } from '../bi-core/apiClient';
+import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import { getSkinPalette } from '../components/skinStyles';
 
 interface MyReportsViewProps {
@@ -22,6 +24,8 @@ interface MyReportsViewProps {
   state: SelectionState;
   canViewCost: boolean;
   canExportRaw: boolean;
+  persistedLayout?: unknown;
+  onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
 }
 
 const AD_HOC_DIMENSIONS: DimensionKey[] = [
@@ -63,11 +67,19 @@ const CORE_METRICS: Array<{ key: MetricKey; label: string; format: 'currency' | 
 const DEFAULT_DIMS: DimensionKey[] = ['salesRep', 'styleGroup'];
 const DEFAULT_METRICS: MetricKey[] = ['shipQty', 'shipDollars', 'openQty', 'openDollars', 'aup'];
 
+const MY_REPORTS_TEMPLATES: CanvasPanelTemplate[] = [
+  { id: 'adhoc-dims', x: 0, y: 0, w: 280, h: 560, minW: 220, minH: 240, zIndex: 1 },
+  { id: 'adhoc-metrics', x: 292, y: 0, w: 196, h: 560, minW: 170, minH: 220, zIndex: 2 },
+  { id: 'adhoc-result', x: 500, y: 0, w: 680, h: 560, minW: 380, minH: 260, zIndex: 3 },
+];
+
 export function MyReportsView({
   skin,
   state,
   canViewCost,
   canExportRaw,
+  persistedLayout,
+  onPersistLayout,
 }: MyReportsViewProps) {
   const palette = getSkinPalette(skin);
   const [selectedDims, setSelectedDims] = useState<DimensionKey[]>(DEFAULT_DIMS);
@@ -84,7 +96,6 @@ export function MyReportsView({
     [canViewCost],
   );
 
-  // If user switches to a persona without canViewCost, prune any cost metrics from active selection
   useEffect(() => {
     if (!canViewCost) {
       setSelectedMetrics((prev) =>
@@ -201,63 +212,17 @@ export function MyReportsView({
     return formatNumber(val);
   };
 
-  return (
-    <div className="space-y-3">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
-            My Reports — 自助式透视报表构建器 (Ad-hoc Builder)
-          </h1>
-          <div className="text-[11px] text-slate-500">
-            勾选左侧 20 个维度（最多选 6 个，支持上下调序）与中间核心指标，实时触发 Fastify 动态白名单聚合（自动启用 Ship + Open FULL OUTER JOIN CTE）
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowSql((s) => !s)}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            {showSql ? '隐藏 HANA SQL' : '查看生成 SQL'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset
-          </button>
-
-          {canExportRaw && (
-            <button
-              type="button"
-              disabled={exporting || rows.length === 0}
-              onClick={() => void handleExport()}
-              className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {exporting ? '导出中...' : '导出 Excel'}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 3-Column QlikView My Reports Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        {/* Col 1: Select Dimensions (20 dims + Up/Down order) */}
-        <section className={`${palette.panelBorder} lg:col-span-3`}>
-          <div className={`px-2.5 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>1. Select Dimensions (20)</span>
-            <span className="text-[11px] opacity-90 tabular-nums">{selectedDims.length}/6</span>
-          </div>
-
-          {/* Active ordered dimensions */}
-          <div className="border-b border-slate-200 bg-slate-50 p-2">
+  const canvasPanels: FreeformPanelDef[] = [
+    {
+      id: 'adhoc-dims',
+      title: '1. Select Dimensions (20)',
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums">{selectedDims.length}/6</span>
+      ),
+      bodyClassName: 'flex flex-col',
+      content: (
+        <>
+          <div className="border-b border-slate-200 bg-slate-50 p-2 shrink-0">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
               已选列顺序（支持上下调序）
             </div>
@@ -295,8 +260,7 @@ export function MyReportsView({
             </div>
           </div>
 
-          {/* All 20 dimensions checklist */}
-          <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-100">
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
             {AD_HOC_DIMENSIONS.map((dim) => {
               const checked = selectedDims.includes(dim);
               return (
@@ -316,14 +280,17 @@ export function MyReportsView({
               );
             })}
           </div>
-        </section>
-
-        {/* Col 2: Select Metrics */}
-        <section className={`${palette.panelBorder} lg:col-span-2`}>
-          <div className={`px-2.5 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>2. Metrics</span>
-            <span className="text-[11px] opacity-90 tabular-nums">{selectedMetrics.length}</span>
-          </div>
+        </>
+      ),
+    },
+    {
+      id: 'adhoc-metrics',
+      title: '2. Metrics',
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums">{selectedMetrics.length}</span>
+      ),
+      content: (
+        <div>
           <div className="divide-y divide-slate-100">
             {availableMetrics.map((m) => {
               const checked = selectedMetrics.includes(m.key);
@@ -349,19 +316,22 @@ export function MyReportsView({
               当前角色 `CAN_VIEW_COST=0`，Total Cost 与 Gross Margin 指标已在服务端与前端双端剔除。
             </div>
           )}
-        </section>
-
-        {/* Col 3: Dynamic Pivot Result Table */}
-        <section className={`${palette.panelBorder} lg:col-span-7`}>
-          <div className={`px-3 py-1.5 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>3. Dynamic Ad-hoc Result ({includesOpenMetric ? 'Ship + Open FULL OUTER JOIN' : 'Shipped Sales'})</span>
-            <span className="text-[11px] opacity-90 tabular-nums">
-              {loading ? '聚合计算中...' : `${rows.length} rows · ${engineUsed === 'hana' ? 'SAP HANA Live' : 'HANA Mirror'}`}
-            </span>
-          </div>
-
+        </div>
+      ),
+    },
+    {
+      id: 'adhoc-result',
+      title: `3. Dynamic Ad-hoc Result (${includesOpenMetric ? 'Ship + Open FULL OUTER JOIN' : 'Shipped Sales'})`,
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+          {loading ? '聚合计算中...' : `${rows.length} rows · ${engineUsed === 'hana' ? 'SAP HANA Live' : 'HANA Mirror'}`}
+        </span>
+      ),
+      bodyClassName: 'flex flex-col',
+      content: (
+        <>
           {showSql && sqlPreview && (
-            <div className="border-b border-slate-200 bg-slate-900 p-3 text-[11px] text-slate-100 font-mono overflow-x-auto">
+            <div className="shrink-0 border-b border-slate-200 bg-slate-900 p-3 text-[11px] text-slate-100 font-mono overflow-x-auto max-h-56">
               <div className="text-slate-400 mb-1">
                 -- Fastify 参数化白名单查询引擎自动生成（绝无 SQL 拼接注入风险）
               </div>
@@ -369,7 +339,7 @@ export function MyReportsView({
             </div>
           )}
 
-          <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-xs border-collapse tabular-nums">
               <thead className="sticky top-0 z-10">
                 <tr className={palette.tableHeaderBg}>
@@ -414,8 +384,66 @@ export function MyReportsView({
               </tbody>
             </table>
           </div>
-        </section>
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
+            My Reports — 自助式透视报表构建器 (Ad-hoc Builder)
+          </h1>
+          <div className="text-[11px] text-slate-500">
+            三个配置与结果窗口均可自由拖拽、缩放、最小化或层叠放大，实时触发 Fastify 动态白名单聚合
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSql((s) => !s)}
+            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            {showSql ? '隐藏 HANA SQL' : '查看生成 SQL'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+
+          {canExportRaw && (
+            <button
+              type="button"
+              disabled={exporting || rows.length === 0}
+              onClick={() => void handleExport()}
+              className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {exporting ? '导出中...' : '导出 Excel'}
+            </button>
+          )}
+        </div>
       </div>
+
+      <FreeformCanvas
+        sheetId="my-reports"
+        skin={skin}
+        templates={MY_REPORTS_TEMPLATES}
+        panels={canvasPanels}
+        persistedLayout={persistedLayout}
+        onPersistLayout={onPersistLayout}
+        baseWidth={1180}
+        minHeight={580}
+      />
     </div>
   );
 }

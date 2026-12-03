@@ -12,6 +12,7 @@ import type {
   SalesSubView,
   SelectionState,
 } from './bi-core/types';
+import type { CanvasLayoutMap } from './bi-core/canvasLayoutEngine';
 import {
   applyBookmarkSnapshot,
   clearAllUnlocked,
@@ -263,6 +264,23 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     void biApi.bootstrap().then((boot) => setBootstrap(boot));
   }, [bootstrap]);
 
+  const handlePersistLayout = useCallback((sheetId: string, nextLayout: CanvasLayoutMap) => {
+    setBootstrap((prev) =>
+      prev
+        ? {
+            ...prev,
+            layouts: {
+              ...prev.layouts,
+              [sheetId]: nextLayout,
+            },
+          }
+        : prev,
+    );
+    void biApi.saveLayout(sheetId, nextLayout as unknown as Record<string, unknown>).catch(() => {
+      // Ignore transient network save errors in background
+    });
+  }, []);
+
   const showLeftFilterRail =
     state.activeSheet === 'sales' ||
     state.activeSheet === 'fiscal-sales' ||
@@ -393,6 +411,8 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               state={state}
               skin={skin}
               associativeMap={associativeMap}
+              persistedLayout={bootstrap.layouts.selections}
+              onPersistLayout={handlePersistLayout}
               onSelectValue={handleSelectValue}
               onSelectCompany={handleSelectCompany}
             />
@@ -413,6 +433,10 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               filteredOpen={filteredOpen}
               allScopedSales={salesSlice}
               globalSearch={globalSearch}
+              persistedLayout={
+                bootstrap.layouts[state.activeSheet === 'fiscal-sales' ? 'fiscal-sales' : 'sales']
+              }
+              onPersistLayout={handlePersistLayout}
               onGlobalSearchChange={setGlobalSearch}
               onSelectCompany={handleSelectCompany}
               onSelectValue={handleSelectValue}
@@ -436,6 +460,8 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               rows={filteredOpen}
               canExportRaw={user.canExportRaw}
               company={state.company}
+              persistedLayout={bootstrap.layouts['open-orders']}
+              onPersistLayout={handlePersistLayout}
               onSelectCompany={handleSelectCompany}
             />
           )}
@@ -446,6 +472,8 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               state={state}
               canViewCost={user.canViewCost}
               canExportRaw={user.canExportRaw}
+              persistedLayout={bootstrap.layouts['invoice-search']}
+              onPersistLayout={handlePersistLayout}
               onSelectCompany={handleSelectCompany}
             />
           )}
@@ -456,6 +484,8 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               state={state}
               canViewCost={user.canViewCost}
               canExportRaw={user.canExportRaw}
+              persistedLayout={bootstrap.layouts['my-reports']}
+              onPersistLayout={handlePersistLayout}
             />
           )}
 

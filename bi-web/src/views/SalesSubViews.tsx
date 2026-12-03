@@ -27,6 +27,7 @@ interface SalesSubViewsProps {
   modeBSeriesRows: Record<string, unknown>[] | null;
   onCycleDim: (total: number) => void;
   onQuickFilter: (dim: DimensionKey, value: string) => void;
+  embedded?: boolean;
 }
 
 const PIE_COLORS = [
@@ -55,6 +56,7 @@ export function SalesSubViews({
   modeBSeriesRows,
   onCycleDim,
   onQuickFilter,
+  embedded = false,
 }: SalesSubViewsProps) {
   const palette = getSkinPalette(skin);
   const [innerSalesTab, setInnerSalesTab] = useState<'pie' | 'best-table' | 'best-graph' | 'year-qtr'>('pie');
@@ -507,13 +509,15 @@ export function SalesSubViews({
 
   if (subView === 'sales-analysis') {
     return (
-      <div className={palette.panelBorder}>
-        <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Sales Analysis</span>
-          <span className="text-[11px] opacity-90 tabular-nums">
-            {formatNumber(filteredSales.length)} lines
-          </span>
-        </div>
+      <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+        {!embedded && (
+          <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>Sales Analysis</span>
+            <span className="text-[11px] opacity-90 tabular-nums">
+              {formatNumber(filteredSales.length)} lines
+            </span>
+          </div>
+        )}
 
         {/* 4 Inner QlikView Container Tabs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-300 bg-slate-100 text-xs">
@@ -686,12 +690,14 @@ export function SalesSubViews({
 
   if (subView === 'customer-style-cover') {
     return (
-      <div className={palette.panelBorder}>
-        <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Customer / Style / Cover（三层小计 · Ship + Open 零扇出 CTE）</span>
-          <span className="text-[11px] opacity-90">Top 12 Customers</span>
-        </div>
-        <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+      <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+        {!embedded && (
+          <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>Customer / Style / Cover（三层小计 · Ship + Open 零扇出 CTE）</span>
+            <span className="text-[11px] opacity-90">Top 12 Customers</span>
+          </div>
+        )}
+        <div className={embedded ? 'overflow-auto flex-1' : 'overflow-x-auto max-h-[420px] overflow-y-auto'}>
           <table className="w-full text-xs border-collapse tabular-nums">
             <thead className="sticky top-0 z-10">
               <tr className={palette.tableHeaderBg}>
@@ -824,17 +830,19 @@ export function SalesSubViews({
 
   if (subView === 'sales-over-time') {
     return (
-      <div className={palette.panelBorder}>
-        <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Sales Over Time（多年度月度销售趋势）</span>
-          <span className="text-[11px] opacity-90">
-            {modeBSeriesRows ? 'Mode B 全历史实时穿透' : 'Mode A 近 3 年切片'}
-          </span>
-        </div>
-        <div className="p-3">
+      <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+        {!embedded && (
+          <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>Sales Over Time（多年度月度销售趋势）</span>
+            <span className="text-[11px] opacity-90">
+              {modeBSeriesRows ? 'Mode B 全历史实时穿透' : 'Mode A 近 3 年切片'}
+            </span>
+          </div>
+        )}
+        <div className="p-3 flex-1 min-h-[280px]">
           <EChartPanel
             option={salesOverTimeOption}
-            height={360}
+            height={embedded ? '100%' : 360}
             onItemClick={(p) => {
               if (p.name && MONTHS_ORDER.includes(p.name)) {
                 onQuickFilter('month', p.name);
@@ -848,14 +856,16 @@ export function SalesSubViews({
 
   if (subView === 'rep-product-mix') {
     return (
-      <div className={palette.panelBorder}>
-        <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Rep Product Mix（业务员品类结构 &amp; Overall AUP 对标）</span>
-          <span className="text-[11px] tabular-nums opacity-90">
-            Overall AUP: {formatCurrency(repProductMix.overallAup)}
-          </span>
-        </div>
-        <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+      <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+        {!embedded && (
+          <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>Rep Product Mix（业务员品类结构 &amp; Overall AUP 对标）</span>
+            <span className="text-[11px] tabular-nums opacity-90">
+              Overall AUP: {formatCurrency(repProductMix.overallAup)}
+            </span>
+          </div>
+        )}
+        <div className={embedded ? 'overflow-auto flex-1' : 'overflow-x-auto max-h-[420px] overflow-y-auto'}>
           <table className="w-full text-xs border-collapse tabular-nums">
             <thead className="sticky top-0 z-10">
               <tr className={palette.tableHeaderBg}>
@@ -925,10 +935,12 @@ export function SalesSubViews({
 
   if (subView === 'cover-type-share') {
     return (
-      <div className={palette.panelBorder}>
-        <div className={`px-2.5 py-1 text-xs ${palette.panelHeader}`}>
-          Sales % by Cover Type
-        </div>
+      <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+        {!embedded && (
+          <div className={`px-2.5 py-1 text-xs ${palette.panelHeader}`}>
+            Sales % by Cover Type
+          </div>
+        )}
         <div className="p-4 max-w-xl">
           <table className="w-full text-xs border-collapse tabular-nums border border-slate-200">
             <thead>
@@ -975,12 +987,14 @@ export function SalesSubViews({
 
   if (subView === 'top-10-groups') {
     return (
-      <div className={palette.panelBorder}>
-        <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Top 10 Groups (Ship + Open Qty)</span>
-          <span className="tabular-nums opacity-90">Total Qty: {formatNumber(top10Groups.totalQty)}</span>
-        </div>
-        <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+      <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+        {!embedded && (
+          <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>Top 10 Groups (Ship + Open Qty)</span>
+            <span className="tabular-nums opacity-90">Total Qty: {formatNumber(top10Groups.totalQty)}</span>
+          </div>
+        )}
+        <div className={embedded ? 'overflow-auto flex-1' : 'overflow-x-auto max-h-[420px] overflow-y-auto'}>
           <table className="w-full text-xs border-collapse tabular-nums">
             <thead className="sticky top-0 z-10">
               <tr className={palette.tableHeaderBg}>
@@ -1012,12 +1026,14 @@ export function SalesSubViews({
 
   if (subView === 'placements') {
     return (
-      <div className={palette.panelBorder}>
-        <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Placements（二维交叉矩阵 · 点击列头 + 展开 GroupCollection）</span>
-          <span className="text-[11px] opacity-90">{placementsMatrix.groups.length} Groups</span>
-        </div>
-        <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+      <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+        {!embedded && (
+          <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+            <span>Placements（二维交叉矩阵 · 点击列头 + 展开 GroupCollection）</span>
+            <span className="text-[11px] opacity-90">{placementsMatrix.groups.length} Groups</span>
+          </div>
+        )}
+        <div className={embedded ? 'overflow-auto flex-1' : 'overflow-x-auto max-h-[420px] overflow-y-auto'}>
           <table className="w-full text-[11px] border-collapse tabular-nums">
             <thead className="sticky top-0 z-10">
               <tr className={palette.tableHeaderBg}>
@@ -1121,18 +1137,32 @@ export function SalesSubViews({
   };
 
   return (
-    <div className={palette.panelBorder}>
-      <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-        <span>Period Comparison（同比对比 &amp; 循环维度切换器）</span>
-        <button
-          type="button"
-          onClick={() => onCycleDim(PERIOD_CYCLIC_DIMS.length)}
-          className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] hover:bg-white/25 transition-colors"
-        >
-          <RefreshCw className="h-3 w-3" />
-          维度：{periodComparison.dimDef.label}
-        </button>
-      </div>
+    <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
+      {!embedded ? (
+        <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
+          <span>Period Comparison（同比对比 &amp; 循环维度切换器）</span>
+          <button
+            type="button"
+            onClick={() => onCycleDim(PERIOD_CYCLIC_DIMS.length)}
+            className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] hover:bg-white/25 transition-colors"
+          >
+            <RefreshCw className="h-3 w-3" />
+            维度：{periodComparison.dimDef.label}
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
+          <span className="text-slate-600">当前循环维度：{periodComparison.dimDef.label}</span>
+          <button
+            type="button"
+            onClick={() => onCycleDim(PERIOD_CYCLIC_DIMS.length)}
+            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 hover:bg-slate-100 transition-colors"
+          >
+            <RefreshCw className="h-3 w-3" />
+            切换维度
+          </button>
+        </div>
+      )}
 
       {/* 3 Period Comparison Sub-Tabs */}
       <div className="grid grid-cols-3 border-b border-slate-300 bg-slate-100 text-xs">

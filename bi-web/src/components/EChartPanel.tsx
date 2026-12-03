@@ -4,7 +4,7 @@ import type { EChartsOption } from 'echarts';
 
 interface EChartPanelProps {
   option: EChartsOption;
-  height?: number;
+  height?: number | string;
   className?: string;
   onItemClick?: (params: { name?: string; seriesName?: string; value?: unknown }) => void;
 }
@@ -55,7 +55,7 @@ export function EChartPanel({
   return (
     <div
       ref={containerRef}
-      style={{ height: `${height}px` }}
+      style={{ height: typeof height === 'number' ? `${height}px` : height }}
       className={`w-full ${className}`}
       data-testid="echart-canvas-container"
     />
