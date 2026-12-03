@@ -31,6 +31,12 @@ import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayo
 import { extractSnapshot } from '../bi-core/selectionStore';
 import { biApi } from '../bi-core/apiClient';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
+import {
+  BrandWordmark,
+  LEFT_RAIL_OFFSET_X,
+  LEFT_RAIL_PANEL_TEMPLATES,
+  UNIFIED_CANVAS_BASE_WIDTH,
+} from '../components/LeftFilterRail';
 import { getAssociativeCellClass, getSkinPalette } from '../components/skinStyles';
 import { SalesSubViews } from './SalesSubViews';
 
@@ -48,6 +54,7 @@ interface SalesAnalysisViewProps {
   filteredOpen: OpenOrderSliceRow[];
   allScopedSales: SalesLineSliceRow[];
   globalSearch: string;
+  leftFilterPanels: FreeformPanelDef[];
   persistedLayout?: unknown;
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
   onGlobalSearchChange: (q: string) => void;
@@ -93,15 +100,16 @@ const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_PERIODS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
-// Reference 1180px layout matching QlikView Sales Analysis 1:1 with zero initial overlap
+// Unified 1436px layout combining Left Filter Cards (x=0..244) + QlikView Sales Analysis (x=256..1436)
 const SALES_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
-  { id: 'year-slicer', x: 0, y: 0, w: 300, h: 86, minW: 200, minH: 76, zIndex: 1 },
-  { id: 'quarter-slicer', x: 310, y: 0, w: 160, h: 86, minW: 150, minH: 72, zIndex: 2 },
-  { id: 'month-slicer', x: 480, y: 0, w: 400, h: 86, minW: 240, minH: 76, zIndex: 3 },
-  { id: 'main-visual', x: 0, y: 94, w: 880, h: 508, minW: 420, minH: 260, zIndex: 4 },
-  { id: 'sales-kpi', x: 892, y: 0, w: 288, h: 190, minW: 210, minH: 150, zIndex: 5 },
-  { id: 'sales-by-year', x: 892, y: 198, w: 288, h: 148, minW: 210, minH: 110, zIndex: 6 },
-  { id: 'year-month-grid', x: 892, y: 354, w: 288, h: 248, minW: 210, minH: 130, zIndex: 7 },
+  ...LEFT_RAIL_PANEL_TEMPLATES,
+  { id: 'year-slicer', x: LEFT_RAIL_OFFSET_X, y: 0, w: 288, h: 86, minW: 190, minH: 76, zIndex: 5 },
+  { id: 'quarter-slicer', x: LEFT_RAIL_OFFSET_X + 296, y: 0, w: 184, h: 86, minW: 136, minH: 72, zIndex: 6 },
+  { id: 'month-slicer', x: LEFT_RAIL_OFFSET_X + 488, y: 0, w: 392, h: 86, minW: 220, minH: 76, zIndex: 7 },
+  { id: 'main-visual', x: LEFT_RAIL_OFFSET_X, y: 94, w: 880, h: 600, minW: 360, minH: 260, zIndex: 8 },
+  { id: 'sales-kpi', x: LEFT_RAIL_OFFSET_X + 892, y: 0, w: 288, h: 190, minW: 185, minH: 150, zIndex: 9 },
+  { id: 'sales-by-year', x: LEFT_RAIL_OFFSET_X + 892, y: 198, w: 288, h: 156, minW: 185, minH: 110, zIndex: 10 },
+  { id: 'year-month-grid', x: LEFT_RAIL_OFFSET_X + 892, y: 362, w: 288, h: 332, minW: 185, minH: 130, zIndex: 11 },
 ];
 
 export function SalesAnalysisView({
@@ -118,6 +126,7 @@ export function SalesAnalysisView({
   filteredOpen,
   allScopedSales,
   globalSearch,
+  leftFilterPanels,
   persistedLayout,
   onPersistLayout,
   onGlobalSearchChange,
@@ -300,6 +309,7 @@ export function SalesAnalysisView({
   const sheetId = calendarMode === 'fiscal' ? 'fiscal-sales' : 'sales';
 
   const canvasPanels: FreeformPanelDef[] = [
+    ...leftFilterPanels,
     {
       id: 'year-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year',
@@ -534,14 +544,17 @@ export function SalesAnalysisView({
 
   return (
     <div className="space-y-2.5">
-      {/* Header Row: Title + Company Selector + Global Search */}
+      {/* Header Row: Brand + Title + Company Selector + Global Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
-            {calendarMode === 'fiscal' ? 'Fiscal Calendar - Sales Analysis' : 'Sales Analysis'}
-          </h1>
-          <div className="text-[11px] text-slate-500">
-            {routeInfo.mode === 'MODE_B_LIVE_HANA' ? 'Mode B (Fastify 实时聚合)' : 'Mode A (近 3 年切片关联)'} · {routeInfo.reason}
+        <div className="flex items-center gap-3 min-w-0">
+          <BrandWordmark company={state.company} compact />
+          <div className="min-w-0">
+            <h1 className={`text-xl font-bold tracking-tight truncate ${palette.headingText}`}>
+              {calendarMode === 'fiscal' ? 'Fiscal Calendar - Sales Analysis' : 'Sales Analysis'}
+            </h1>
+            <div className="text-[11px] text-slate-500 truncate">
+              {routeInfo.mode === 'MODE_B_LIVE_HANA' ? 'Mode B (Fastify 实时聚合)' : 'Mode A (近 3 年切片关联)'} · {routeInfo.reason}
+            </div>
           </div>
         </div>
 
@@ -614,8 +627,8 @@ export function SalesAnalysisView({
         panels={canvasPanels}
         persistedLayout={persistedLayout}
         onPersistLayout={onPersistLayout}
-        baseWidth={1180}
-        minHeight={612}
+        baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
+        minHeight={704}
       />
 
       {/* Bottom 8 Sub-View Switcher Buttons anchored cleanly below canvas */}

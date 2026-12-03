@@ -68,6 +68,30 @@ export function buildScaledDefaultLayout(
 }
 
 /**
+ * Verify that a persisted layout matches the current sheet layout schema.
+ * In particular, if the current templates include left-rail filter panels (`rail-*`)
+ * but the saved layout predates unified left-rail canvases, discard the stale coordinates
+ * so newly introduced rail panels never collide with old x=0 main panels.
+ */
+export function isLayoutCompatible(
+  templates: CanvasPanelTemplate[],
+  persisted: unknown,
+): boolean {
+  if (!persisted || typeof persisted !== 'object') return false;
+  const raw = persisted as Record<string, unknown>;
+  const rawKeys = Object.keys(raw);
+  if (rawKeys.length === 0) return false;
+
+  const templateHasRail = templates.some((t) => t.id.startsWith('rail-'));
+  const persistedHasRail = rawKeys.some((k) => k.startsWith('rail-'));
+  if (templateHasRail && !persistedHasRail) {
+    return false;
+  }
+
+  return templates.some((t) => Boolean(raw[t.id] && typeof raw[t.id] === 'object'));
+}
+
+/**
  * Merge a persisted layout from WEB_BI.USER_LAYOUT with current templates
  * so newly added panels always get valid defaults and removed panels are ignored.
  */
@@ -78,7 +102,7 @@ export function mergePersistedLayout(
   baseWidth = 1180,
 ): CanvasLayoutMap {
   const defaults = buildScaledDefaultLayout(templates, actualWidth, baseWidth);
-  if (!persisted || typeof persisted !== 'object') return defaults;
+  if (!isLayoutCompatible(templates, persisted)) return defaults;
 
   const raw = persisted as Record<string, Partial<CanvasPanelRect>>;
   const merged: CanvasLayoutMap = { ...defaults };
@@ -207,6 +231,50 @@ export function resizePanel(
       ...promoted[id],
       w: snapToGrid(clampedW, snap),
       h: snapToGrid(clampedH, snap),
+      minimized: false,
+    },
+  };
+}
+
+/**
+ * Resize a panel from any edge/corner (including left `w` and bottom-left `sw` edges)
+ * while preserving the anchored right edge when shrinking/expanding from the left.
+ */
+export function resizePanelBounds(
+  layout: CanvasLayoutMap,
+  id: string,
+  bounds: { x: number; w: number; h: number; anchorRight?: number },
+  options: { maxWidth?: number; snap?: boolean } = {},
+): CanvasLayoutMap {
+  const target = layout[id];
+  if (!target) return layout;
+
+  const snap = options.snap ?? true;
+  const minW = target.minW ?? 168;
+  const minH = target.minH ?? 80;
+
+  let finalX = target.x;
+  let finalW = bounds.w;
+
+  if (typeof bounds.anchorRight === 'number') {
+    const clampedX = Math.max(0, Math.min(bounds.x, bounds.anchorRight - minW));
+    finalX = snapToGrid(clampedX, snap);
+    finalW = Math.max(minW, bounds.anchorRight - finalX);
+  } else {
+    const maxAllowedW = options.maxWidth ? Math.max(minW, options.maxWidth - finalX) : 4000;
+    finalW = snapToGrid(Math.min(maxAllowedW, Math.max(minW, bounds.w)), snap);
+  }
+
+  const finalH = snapToGrid(Math.max(minH, bounds.h), snap);
+  const promoted = bringPanelToFront(layout, id);
+
+  return {
+    ...promoted,
+    [id]: {
+      ...promoted[id],
+      x: finalX,
+      w: finalW,
+      h: finalH,
       minimized: false,
     },
   };

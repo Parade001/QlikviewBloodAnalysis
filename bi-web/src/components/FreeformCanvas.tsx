@@ -22,9 +22,11 @@ import {
   buildScaledDefaultLayout,
   cascadePanels,
   computeCanvasHeight,
+  isLayoutCompatible,
   mergePersistedLayout,
   movePanel,
   resizePanel,
+  resizePanelBounds,
   sendPanelToBack,
   togglePanelMaximized,
   togglePanelMinimized,
@@ -75,7 +77,7 @@ export function FreeformCanvas({
     mergePersistedLayout(templates, persistedLayout, baseWidth, baseWidth),
   );
 
-  const hasCustomizedRef = useRef(Boolean(persistedLayout));
+  const hasCustomizedRef = useRef(isLayoutCompatible(templates, persistedLayout));
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevSheetIdRef = useRef(sheetId);
 
@@ -115,7 +117,7 @@ export function FreeformCanvas({
   useEffect(() => {
     if (prevSheetIdRef.current !== sheetId) {
       prevSheetIdRef.current = sheetId;
-      hasCustomizedRef.current = Boolean(persistedLayout);
+      hasCustomizedRef.current = isLayoutCompatible(templates, persistedLayout);
       setLayout(mergePersistedLayout(templates, persistedLayout, canvasWidth, baseWidth));
     }
   }, [sheetId, persistedLayout, templates, canvasWidth, baseWidth]);
@@ -151,7 +153,7 @@ export function FreeformCanvas({
 
   // Drag state stored in ref to avoid re-renders on pointermove setup
   const interactionRef = useRef<{
-    mode: 'drag' | 'resize-se' | 'resize-e' | 'resize-s';
+    mode: 'drag' | 'resize-se' | 'resize-sw' | 'resize-e' | 'resize-w' | 'resize-s';
     id: string;
     startClientX: number;
     startClientY: number;
@@ -187,7 +189,7 @@ export function FreeformCanvas({
 
   const startResize = (
     id: string,
-    mode: 'resize-se' | 'resize-e' | 'resize-s',
+    mode: 'resize-se' | 'resize-sw' | 'resize-e' | 'resize-w' | 'resize-s',
     e: ReactPointerEvent<HTMLElement>,
   ) => {
     if (locked || !isDesktop) return;
@@ -226,6 +228,20 @@ export function FreeformCanvas({
           maxWidth: canvasWidth,
           snap,
         }),
+      );
+    } else if (active.mode === 'resize-w' || active.mode === 'resize-sw') {
+      const anchorRight = active.startX + active.startW;
+      const nextX = active.startX + dx;
+      const nextW = anchorRight - nextX;
+      const nextH = active.mode === 'resize-sw' ? active.startH + dy : active.startH;
+      hasCustomizedRef.current = true;
+      setLayout((prev) =>
+        resizePanelBounds(
+          prev,
+          active.id,
+          { x: nextX, w: nextW, h: nextH, anchorRight },
+          { maxWidth: canvasWidth, snap },
+        ),
       );
     } else {
       const nextW = active.mode === 'resize-s' ? active.startW : active.startW + dx;
@@ -290,7 +306,7 @@ export function FreeformCanvas({
         <div className="flex items-center gap-1.5 min-w-0">
           <GripHorizontal className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           <span className="truncate">
-            自由画布：拖动标题栏移动卡片/表格，拖动右下角缩放尺寸，点击任意卡片自动置顶层叠
+            自由画布：所有筛选卡片、图表与表格均可拖动标题栏移动、边缘/四角拉伸、点击自动置顶层叠
           </span>
         </div>
 
@@ -463,9 +479,19 @@ export function FreeformCanvas({
                 </div>
               )}
 
-              {/* Resize Handles (Right edge, Bottom edge, Bottom-Right corner) */}
+              {/* Resize Handles (Left edge, Right edge, Bottom edge, Bottom-Left & Bottom-Right corners) */}
               {!locked && !isMax && !isMin && (
                 <>
+                  <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={`从左侧调整 ${panel.title} 宽度`}
+                    onPointerDown={(e) => startResize(panel.id, 'resize-w', e)}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
+                    className="absolute left-0 top-7 bottom-3 w-1.5 cursor-ew-resize hover:bg-blue-500/30"
+                  />
                   <div
                     role="separator"
                     aria-orientation="vertical"
@@ -484,7 +510,17 @@ export function FreeformCanvas({
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerUp}
-                    className="absolute left-0 right-3 bottom-0 h-1.5 cursor-ns-resize hover:bg-blue-500/30"
+                    className="absolute left-3 right-3 bottom-0 h-1.5 cursor-ns-resize hover:bg-blue-500/30"
+                  />
+                  <div
+                    role="separator"
+                    aria-label={`从左下角自由缩放 ${panel.title}`}
+                    onPointerDown={(e) => startResize(panel.id, 'resize-sw', e)}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
+                    className="absolute left-0 bottom-0 h-3 w-3 cursor-nesw-resize hover:bg-blue-500/30"
+                    title="从左下角拖拽缩放"
                   />
                   <div
                     data-resize-handle={panel.id}

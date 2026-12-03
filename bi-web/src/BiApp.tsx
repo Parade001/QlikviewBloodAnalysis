@@ -44,7 +44,7 @@ import {
 import { biApi } from './bi-core/apiClient';
 import { TopToolbar } from './components/TopToolbar';
 import { SheetTabBar } from './components/SheetTabBar';
-import { LeftFilterRail } from './components/LeftFilterRail';
+import { useLeftFilterPanels } from './components/LeftFilterRail';
 import { HowToView } from './views/HowToView';
 import { SelectionsView } from './views/SelectionsView';
 import { SalesAnalysisView } from './views/SalesAnalysisView';
@@ -308,11 +308,14 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     });
   }, []);
 
-  const showLeftFilterRail =
-    state.activeSheet === 'sales' ||
-    state.activeSheet === 'fiscal-sales' ||
-    state.activeSheet === 'open-orders' ||
-    state.activeSheet === 'my-reports';
+  const leftFilterPanels = useLeftFilterPanels({
+    state,
+    skin,
+    associativeMap,
+    onSelectValue: handleSelectValue,
+    onClearDim: (dim) => setState((prev) => clearDimension(prev, dim)),
+    onToggleLockDim: (dim) => setState((prev) => toggleLockDimension(prev, dim)),
+  });
 
   if (loading) {
     return (
@@ -402,18 +405,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 flex flex-col lg:flex-row gap-3 p-3 max-w-[1680px] w-full mx-auto">
-        {showLeftFilterRail && (
-          <LeftFilterRail
-            state={state}
-            skin={skin}
-            associativeMap={associativeMap}
-            onSelectValue={handleSelectValue}
-            onClearDim={(dim) => setState((prev) => clearDimension(prev, dim))}
-            onToggleLockDim={(dim) => setState((prev) => toggleLockDimension(prev, dim))}
-          />
-        )}
-
+      <div className="flex-1 flex flex-col p-3 max-w-[1680px] w-full mx-auto">
         <main className="flex-1 min-w-0 relative">
           {switchingPersona && (
             <div className="mb-2 flex items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
@@ -460,6 +452,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               filteredOpen={filteredOpen}
               allScopedSales={salesSlice}
               globalSearch={globalSearch}
+              leftFilterPanels={leftFilterPanels}
               persistedLayout={
                 bootstrap.layouts[state.activeSheet === 'fiscal-sales' ? 'fiscal-sales' : 'sales']
               }
@@ -495,6 +488,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               allScopedOpen={openOrdersSlice}
               canExportRaw={user.canExportRaw}
               company={state.company}
+              leftFilterPanels={leftFilterPanels}
               persistedLayout={bootstrap.layouts['open-orders']}
               onPersistLayout={handlePersistLayout}
               onSelectCompany={handleSelectCompany}
@@ -521,6 +515,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               state={state}
               canViewCost={user.canViewCost}
               canExportRaw={user.canExportRaw}
+              leftFilterPanels={leftFilterPanels}
               persistedLayout={bootstrap.layouts['my-reports']}
               onPersistLayout={handlePersistLayout}
             />

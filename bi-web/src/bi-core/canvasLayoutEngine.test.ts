@@ -5,9 +5,11 @@ import {
   buildScaledDefaultLayout,
   cascadePanels,
   computeCanvasHeight,
+  isLayoutCompatible,
   mergePersistedLayout,
   movePanel,
   resizePanel,
+  resizePanelBounds,
   sendPanelToBack,
   togglePanelMaximized,
   togglePanelMinimized,
@@ -55,6 +57,31 @@ test('movePanel and resizePanel snap to 8px grid, clamp bounds, and promote to t
   assert.equal(layout.kpi.h, 120);
 });
 
+test('resizePanelBounds supports left-edge resizing with anchored right edge and minW guard', () => {
+  const initial = buildScaledDefaultLayout(SAMPLE_TEMPLATES, 1180, 1180);
+  const rightEdge = initial.kpi.x + initial.kpi.w;
+
+  // Stretch left edge 80px to the left -> x decreases, w increases, right edge stays anchored
+  const expanded = resizePanelBounds(
+    initial,
+    'kpi',
+    { x: initial.kpi.x - 80, w: initial.kpi.w + 80, h: 240, anchorRight: rightEdge },
+    { maxWidth: 1180, snap: true },
+  );
+  assert.equal(expanded.kpi.x, 712);
+  assert.equal(expanded.kpi.x + expanded.kpi.w, rightEdge);
+  assert.equal(expanded.kpi.h, 240);
+
+  // Attempting to collapse past minW stops at anchorRight - minW
+  const clamped = resizePanelBounds(
+    initial,
+    'kpi',
+    { x: rightEdge - 20, w: 20, h: 180, anchorRight: rightEdge },
+    { maxWidth: 1180, snap: true },
+  );
+  assert.ok(clamped.kpi.w >= 200);
+});
+
 test('cascadePanels creates diagonal overlapping stack with ascending z-index', () => {
   const initial = buildScaledDefaultLayout(SAMPLE_TEMPLATES, 1180, 1180);
   const cascaded = cascadePanels(initial, 1180, ['chart', 'kpi', 'table']);
@@ -92,4 +119,31 @@ test('minimize, maximize, canvas height, and persisted layout merge work predict
   assert.equal(merged.kpi.y, 120);
   assert.equal(merged.kpi.zIndex, 3); // normalized 1..3
   assert.equal(merged.chart.w, 780); // untouched panel keeps scaled default
+});
+
+test('mergePersistedLayout discards stale pre-rail layouts to avoid overlap when rail cards join canvas', () => {
+  const unifiedTemplates: CanvasPanelTemplate[] = [
+    { id: 'rail-current-selections', x: 0, y: 0, w: 244, h: 126, minW: 168, minH: 96 },
+    { id: 'rail-customer-name', x: 0, y: 134, w: 244, h: 186, minW: 168, minH: 130 },
+    { id: 'main-visual', x: 256, y: 0, w: 880, h: 500, minW: 400, minH: 240 },
+  ];
+
+  const staleOldLayout = {
+    'main-visual': { x: 0, y: 94, w: 880, h: 508, zIndex: 4 },
+  };
+  assert.equal(isLayoutCompatible(unifiedTemplates, staleOldLayout), false);
+
+  const upgraded = mergePersistedLayout(unifiedTemplates, staleOldLayout, 1436, 1436);
+  assert.equal(upgraded['rail-current-selections'].x, 0);
+  assert.equal(upgraded['main-visual'].x, 256);
+
+  const compatibleSaved = {
+    'rail-current-selections': { x: 40, y: 24, w: 300, h: 160, zIndex: 9 },
+    'main-visual': { x: 256, y: 0, w: 880, h: 500, zIndex: 2 },
+  };
+  assert.equal(isLayoutCompatible(unifiedTemplates, compatibleSaved), true);
+  const restored = mergePersistedLayout(unifiedTemplates, compatibleSaved, 1436, 1436);
+  assert.equal(restored['rail-current-selections'].x, 40);
+  assert.equal(restored['rail-current-selections'].w, 300);
+  assert.ok(restored['rail-current-selections'].zIndex > restored['main-visual'].zIndex);
 });

@@ -15,13 +15,15 @@ import type {
   SelectValueOptions,
   SelectionState,
 } from '../bi-core/types';
+import type { CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import {
   DIMENSION_LABELS,
   getActiveSelectionEntries,
 } from '../bi-core/selectionStore';
+import type { FreeformPanelDef } from './FreeformCanvas';
 import { getAssociativeCellClass, getSkinPalette } from './skinStyles';
 
-interface LeftFilterRailProps {
+export interface LeftFilterRailProps {
   state: SelectionState;
   skin: BiSkin;
   associativeMap: Record<DimensionKey, AssociativeItem[]>;
@@ -73,7 +75,58 @@ const LOCATION_DIMS: HierarchyDimItem[] = [
   { dim: 'shipCity', depth: 1, parentHint: 'State' },
 ];
 
-function BrandWordmark({ company }: { company: 'ALL' | 'SMI' | 'FFI' }) {
+/** Unified FreeformCanvas constants for Sales, Fiscal Sales, Open Orders & My Reports */
+export const LEFT_RAIL_OFFSET_X = 256;
+export const UNIFIED_CANVAS_BASE_WIDTH = 1436;
+
+/**
+ * Default freeform positions for the left filter cards inside the unified canvas (x=0..244, y=0..694).
+ * All 4 left cards (Current Selections, Customer Name, Make Selections, Locations) share the same
+ * drag/resize/z-index canvas with right-side KPIs, charts, and tables.
+ */
+export const LEFT_RAIL_PANEL_TEMPLATES: CanvasPanelTemplate[] = [
+  { id: 'rail-current-selections', x: 0, y: 0, w: 244, h: 126, minW: 168, minH: 92, zIndex: 1 },
+  { id: 'rail-customer-name', x: 0, y: 134, w: 244, h: 186, minW: 168, minH: 124, zIndex: 2 },
+  { id: 'rail-make-selections', x: 0, y: 328, w: 244, h: 266, minW: 168, minH: 136, zIndex: 3 },
+  { id: 'rail-locations', x: 0, y: 602, w: 244, h: 92, minW: 168, minH: 80, zIndex: 4 },
+];
+
+export function BrandWordmark({
+  company,
+  compact = false,
+}: {
+  company: 'ALL' | 'SMI' | 'FFI';
+  compact?: boolean;
+}) {
+  if (compact) {
+    if (company === 'FFI') {
+      return (
+        <div className="rounded border border-slate-200 bg-white px-2.5 py-1 leading-tight shrink-0">
+          <div className="text-sm font-bold tracking-tight text-slate-900">Fusion</div>
+          <div className="text-[9px] tracking-[0.12em] text-slate-500">FURNITURE INC.</div>
+        </div>
+      );
+    }
+    if (company === 'SMI') {
+      return (
+        <div className="rounded border border-slate-200 bg-white px-2.5 py-1 leading-tight shrink-0">
+          <div className="text-sm font-bold tracking-tight text-[#B91C1C]">Southern Motion</div>
+          <div className="text-[9px] tracking-[0.1em] text-slate-500">RECLINING FURNITURE</div>
+        </div>
+      );
+    }
+    return (
+      <div className="rounded border border-slate-200 bg-white px-2.5 py-1 leading-tight shrink-0">
+        <div className="flex items-center gap-1.5 text-xs font-bold tracking-tight">
+          <span className="text-[#B91C1C]">Southern Motion</span>
+          <span className="text-slate-300">/</span>
+          <span className="text-slate-900">Fusion</span>
+        </div>
+        <div className="text-[9px] text-slate-500">Dual-Company BI</div>
+      </div>
+    );
+  }
+
   if (company === 'FFI') {
     return (
       <div className="py-2 px-3 bg-white border border-slate-200 text-center">
@@ -112,15 +165,19 @@ function BrandWordmark({ company }: { company: 'ALL' | 'SMI' | 'FFI' }) {
   );
 }
 
-export function LeftFilterRail({
+/**
+ * Builds the 4 interactive left-rail filter cards as FreeformPanelDef[] so they can be
+ * dragged, layered (z-index stacked), stretched from any edge, minimized, maximized,
+ * cascaded, and persisted alongside right-side charts and tables.
+ */
+export function useLeftFilterPanels({
   state,
   skin,
   associativeMap,
   onSelectValue,
   onClearDim,
   onToggleLockDim,
-}: LeftFilterRailProps) {
-  const palette = getSkinPalette(skin);
+}: LeftFilterRailProps): FreeformPanelDef[] {
   const [customerSearch, setCustomerSearch] = useState('');
   const [expandedDim, setExpandedDim] = useState<DimensionKey | null>(null);
   const [dimSearch, setDimSearch] = useState('');
@@ -152,14 +209,23 @@ export function LeftFilterRail({
           ? selectedVals[0]
           : `${selectedVals[0]} (+${selectedVals.length - 1})`;
 
-    const filteredItems = isExpanded && dimSearch.trim()
-      ? items.filter((item) =>
-          item.value.toLowerCase().includes(dimSearch.trim().toLowerCase()),
-        )
-      : items;
+    const filteredItems =
+      isExpanded && dimSearch.trim()
+        ? items.filter((item) =>
+            item.value.toLowerCase().includes(dimSearch.trim().toLowerCase()),
+          )
+        : items;
 
     const indentPadding =
-      depth === 0 ? 'pl-2' : depth === 1 ? 'pl-3.5' : depth === 2 ? 'pl-5' : depth === 3 ? 'pl-6' : 'pl-7';
+      depth === 0
+        ? 'pl-2'
+        : depth === 1
+          ? 'pl-3.5'
+          : depth === 2
+            ? 'pl-5'
+            : depth === 3
+              ? 'pl-6'
+              : 'pl-7';
 
     return (
       <div key={dim} className="border-b border-slate-200 last:border-b-0">
@@ -170,7 +236,11 @@ export function LeftFilterRail({
             setDimSearch('');
           }}
           aria-expanded={isExpanded}
-          title={parentHint ? `${DIMENSION_LABELS[dim]}（子级，隶属 ${parentHint}）` : DIMENSION_LABELS[dim]}
+          title={
+            parentHint
+              ? `${DIMENSION_LABELS[dim]}（子级，隶属 ${parentHint}）`
+              : DIMENSION_LABELS[dim]
+          }
           className={`flex w-full items-center justify-between gap-1 ${indentPadding} pr-2 py-1 text-left text-[11px] hover:bg-slate-50 transition-colors`}
         >
           <span className="inline-flex items-center gap-1 font-medium text-slate-800 truncate">
@@ -183,16 +253,22 @@ export function LeftFilterRail({
             <span className="truncate">{DIMENSION_LABELS[dim]}</span>
           </span>
           <span
-            className={`max-w-[104px] truncate text-[11px] ${
+            className={`max-w-[46%] truncate text-[11px] shrink-0 ${
               selectedVals.length > 0
                 ? 'font-semibold text-emerald-700'
                 : inferredSingleVal
                   ? 'text-slate-600 italic'
                   : 'text-slate-400'
             }`}
-            title={inferredSingleVal ? `唯一关联值: ${inferredSingleVal}` : summaryText || undefined}
+            title={
+              inferredSingleVal
+                ? `唯一关联值: ${inferredSingleVal}`
+                : summaryText || undefined
+            }
           >
-            {summaryText || inferredSingleVal || `${items.filter((i) => i.state !== 'excluded').length}`}
+            {summaryText ||
+              inferredSingleVal ||
+              `${items.filter((i) => i.state !== 'excluded').length}`}
           </span>
         </button>
 
@@ -208,7 +284,7 @@ export function LeftFilterRail({
                 className="mb-1 w-full rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] focus:border-blue-600 focus:outline-none"
               />
             )}
-            <div className="max-h-36 overflow-y-auto border border-slate-200 bg-white divide-y divide-slate-100">
+            <div className="max-h-40 overflow-y-auto border border-slate-200 bg-white divide-y divide-slate-100">
               {filteredItems.map((item) => (
                 <button
                   key={item.value}
@@ -236,21 +312,16 @@ export function LeftFilterRail({
     );
   };
 
-  return (
-    <aside
-      aria-label="左侧全局筛选栏"
-      className="w-full lg:w-[244px] shrink-0 space-y-2.5 select-none"
-    >
-      {/* Dynamic SMI / Fusion Brand Logo */}
-      <BrandWordmark company={state.company} />
-
-      {/* Current Selections Box */}
-      <section className={palette.panelBorder}>
-        <div className={`px-2 py-1 text-[11px] flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Current Selections</span>
-          <span className="tabular-nums opacity-90">{activeEntries.length}</span>
-        </div>
-        <div className="min-h-[82px] max-h-36 overflow-y-auto divide-y divide-slate-100 text-[11px]">
+  return [
+    {
+      id: 'rail-current-selections',
+      title: 'Current Selections',
+      headerRight: (
+        <span className="text-[10px] tabular-nums opacity-90">{activeEntries.length}</span>
+      ),
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 text-[11px]">
           {activeEntries.length === 0 ? (
             <div className="px-2 py-5 text-center text-slate-400">
               未应用任何筛选（全量范围）
@@ -265,12 +336,13 @@ export function LeftFilterRail({
                     isFlashing ? 'bg-amber-100' : 'bg-white'
                   }`}
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 truncate">
                     <span className="font-semibold text-slate-800">{entry.label}: </span>
                     <span
                       className={
                         entry.isExcluded ? 'text-amber-700 font-medium' : 'text-slate-700'
                       }
+                      title={entry.displayValue}
                     >
                       {entry.displayValue}
                     </span>
@@ -304,59 +376,104 @@ export function LeftFilterRail({
             })
           )}
         </div>
-      </section>
-
-      {/* Customer Name Fuse.js Instant Search Listbox */}
-      <section className={palette.panelBorder}>
-        <div className={`px-2 py-1 text-[11px] flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Customer Name</span>
-          <span className="tabular-nums opacity-90">{filteredCustomers.length}</span>
-        </div>
-        <div className="relative border-b border-slate-200 bg-slate-50">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={customerSearch}
-            onChange={(e) => setCustomerSearch(e.target.value)}
-            placeholder="Fuse.js 模糊检索客户..."
-            aria-label="模糊检索客户名称"
-            className="w-full bg-transparent py-1 pl-6 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none"
-          />
-        </div>
-        <div className="h-36 overflow-y-auto divide-y divide-slate-100">
-          {filteredCustomers.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => onSelectValue('customer', item.value, item.state === 'excluded')}
-              className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
-                item.state,
-                skin,
-              )}`}
-              title={item.value}
-            >
-              {item.value}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Make Selections (22 parent-child hierarchical selectors) */}
-      <section className={palette.panelBorder}>
-        <div className={`px-2 py-1 text-[11px] flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Make Selections</span>
-          <span className="text-[10px] opacity-90">{MAKE_SELECTION_DIMS.length} 维度</span>
-        </div>
-        <div className="max-h-[360px] overflow-y-auto">
+      ),
+    },
+    {
+      id: 'rail-customer-name',
+      title: 'Customer Name',
+      headerRight: (
+        <span className="text-[10px] tabular-nums opacity-90">{filteredCustomers.length}</span>
+      ),
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <>
+          <div className="relative border-b border-slate-200 bg-slate-50 shrink-0">
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={customerSearch}
+              onChange={(e) => setCustomerSearch(e.target.value)}
+              placeholder="Fuse.js 模糊检索客户..."
+              aria-label="模糊检索客户名称"
+              className="w-full bg-transparent py-1 pl-6 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+            {filteredCustomers.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={(e) =>
+                  onSelectValue('customer', item.value, item.state === 'excluded', {
+                    multi: e.ctrlKey || e.metaKey,
+                  })
+                }
+                className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
+                  item.state,
+                  skin,
+                )}`}
+                title={item.value}
+              >
+                {item.value}
+              </button>
+            ))}
+            {filteredCustomers.length === 0 && (
+              <div className="px-2 py-4 text-center text-[11px] text-slate-400">
+                无匹配客户
+              </div>
+            )}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'rail-make-selections',
+      title: 'Make Selections',
+      headerRight: (
+        <span className="text-[10px] opacity-90 whitespace-nowrap">
+          {MAKE_SELECTION_DIMS.length} 维度
+        </span>
+      ),
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <div className="flex-1 min-h-0 overflow-y-auto">
           {MAKE_SELECTION_DIMS.map(renderCollapsibleDimRow)}
         </div>
-      </section>
+      ),
+    },
+    {
+      id: 'rail-locations',
+      title: 'Locations',
+      headerRight: <span className="text-[10px] opacity-90">State / City</span>,
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {LOCATION_DIMS.map(renderCollapsibleDimRow)}
+        </div>
+      ),
+    },
+  ];
+}
 
-      {/* Locations */}
-      <section className={palette.panelBorder}>
-        <div className={`px-2 py-1 text-[11px] ${palette.panelHeader}`}>Locations</div>
-        <div>{LOCATION_DIMS.map(renderCollapsibleDimRow)}</div>
-      </section>
+export function LeftFilterRail(props: LeftFilterRailProps) {
+  const palette = getSkinPalette(props.skin);
+  const panels = useLeftFilterPanels(props);
+
+  return (
+    <aside
+      aria-label="左侧全局筛选栏"
+      className="w-full lg:w-[244px] shrink-0 space-y-2.5 select-none"
+    >
+      <BrandWordmark company={props.state.company} />
+      {panels.map((panel) => (
+        <section key={panel.id} className={palette.panelBorder}>
+          <div className={`px-2 py-1 text-[11px] flex items-center justify-between ${palette.panelHeader}`}>
+            <span>{panel.title}</span>
+            {panel.headerRight}
+          </div>
+          <div className="max-h-56 flex flex-col">{panel.content}</div>
+        </section>
+      ))}
     </aside>
   );
 }

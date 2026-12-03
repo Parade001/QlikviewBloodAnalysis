@@ -17,6 +17,12 @@ import { DIMENSION_LABELS, extractSnapshot } from '../bi-core/selectionStore';
 import { formatCurrency, formatNumber, formatPercent } from '../bi-core/associativeEngine';
 import { biApi } from '../bi-core/apiClient';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
+import {
+  BrandWordmark,
+  LEFT_RAIL_OFFSET_X,
+  LEFT_RAIL_PANEL_TEMPLATES,
+  UNIFIED_CANVAS_BASE_WIDTH,
+} from '../components/LeftFilterRail';
 import { getSkinPalette } from '../components/skinStyles';
 
 interface MyReportsViewProps {
@@ -24,6 +30,7 @@ interface MyReportsViewProps {
   state: SelectionState;
   canViewCost: boolean;
   canExportRaw: boolean;
+  leftFilterPanels: FreeformPanelDef[];
   persistedLayout?: unknown;
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
 }
@@ -68,9 +75,10 @@ const DEFAULT_DIMS: DimensionKey[] = ['salesRep', 'styleGroup'];
 const DEFAULT_METRICS: MetricKey[] = ['shipQty', 'shipDollars', 'openQty', 'openDollars', 'aup'];
 
 const MY_REPORTS_TEMPLATES: CanvasPanelTemplate[] = [
-  { id: 'adhoc-dims', x: 0, y: 0, w: 280, h: 560, minW: 220, minH: 240, zIndex: 1 },
-  { id: 'adhoc-metrics', x: 292, y: 0, w: 196, h: 560, minW: 170, minH: 220, zIndex: 2 },
-  { id: 'adhoc-result', x: 500, y: 0, w: 680, h: 560, minW: 380, minH: 260, zIndex: 3 },
+  ...LEFT_RAIL_PANEL_TEMPLATES,
+  { id: 'adhoc-dims', x: LEFT_RAIL_OFFSET_X, y: 0, w: 280, h: 694, minW: 185, minH: 240, zIndex: 5 },
+  { id: 'adhoc-metrics', x: LEFT_RAIL_OFFSET_X + 292, y: 0, w: 196, h: 694, minW: 150, minH: 220, zIndex: 6 },
+  { id: 'adhoc-result', x: LEFT_RAIL_OFFSET_X + 500, y: 0, w: 680, h: 694, minW: 340, minH: 260, zIndex: 7 },
 ];
 
 export function MyReportsView({
@@ -78,6 +86,7 @@ export function MyReportsView({
   state,
   canViewCost,
   canExportRaw,
+  leftFilterPanels,
   persistedLayout,
   onPersistLayout,
 }: MyReportsViewProps) {
@@ -213,6 +222,7 @@ export function MyReportsView({
   };
 
   const canvasPanels: FreeformPanelDef[] = [
+    ...leftFilterPanels,
     {
       id: 'adhoc-dims',
       title: '1. Select Dimensions (20)',
@@ -392,12 +402,15 @@ export function MyReportsView({
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
-            My Reports — 自助式透视报表构建器 (Ad-hoc Builder)
-          </h1>
-          <div className="text-[11px] text-slate-500">
-            三个配置与结果窗口均可自由拖拽、缩放、最小化或层叠放大，实时触发 Fastify 动态白名单聚合
+        <div className="flex items-center gap-3 min-w-0">
+          <BrandWordmark company={state.company} compact />
+          <div className="min-w-0">
+            <h1 className={`text-xl font-bold tracking-tight truncate ${palette.headingText}`}>
+              My Reports — 自助式透视报表构建器 (Ad-hoc Builder)
+            </h1>
+            <div className="text-[11px] text-slate-500 truncate">
+              左侧筛选卡片与右侧三个透视配置/结果窗口全部支持自由拖拽、边缘拉伸、最小化与层叠放大
+            </div>
           </div>
         </div>
 
@@ -441,8 +454,8 @@ export function MyReportsView({
         panels={canvasPanels}
         persistedLayout={persistedLayout}
         onPersistLayout={onPersistLayout}
-        baseWidth={1180}
-        minHeight={580}
+        baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
+        minHeight={704}
       />
     </div>
   );

@@ -27,6 +27,12 @@ import { extractSnapshot } from '../bi-core/selectionStore';
 import { biApi } from '../bi-core/apiClient';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import {
+  BrandWordmark,
+  LEFT_RAIL_OFFSET_X,
+  LEFT_RAIL_PANEL_TEMPLATES,
+  UNIFIED_CANVAS_BASE_WIDTH,
+} from '../components/LeftFilterRail';
+import {
   ExcelColumnFilterHeader,
   type ColumnFilterOption,
   type ColumnSortDirection,
@@ -40,6 +46,7 @@ interface OpenOrdersViewProps {
   allScopedOpen: OpenOrderSliceRow[];
   canExportRaw: boolean;
   company: 'ALL' | 'SMI' | 'FFI';
+  leftFilterPanels: FreeformPanelDef[];
   persistedLayout?: unknown;
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
   onSelectCompany: (company: 'ALL' | 'SMI' | 'FFI') => void;
@@ -179,11 +186,12 @@ interface RepGroup {
 }
 
 const OPEN_ORDERS_TEMPLATES: CanvasPanelTemplate[] = [
-  { id: 'kpi-dollars', x: 0, y: 0, w: 286, h: 108, minW: 200, minH: 92, zIndex: 1 },
-  { id: 'kpi-qty', x: 298, y: 0, w: 286, h: 108, minW: 200, minH: 92, zIndex: 2 },
-  { id: 'kpi-audit', x: 596, y: 0, w: 286, h: 108, minW: 210, minH: 92, zIndex: 3 },
-  { id: 'kpi-search', x: 894, y: 0, w: 286, h: 108, minW: 200, minH: 92, zIndex: 4 },
-  { id: 'open-grid', x: 0, y: 118, w: 1180, h: 520, minW: 460, minH: 260, zIndex: 5 },
+  ...LEFT_RAIL_PANEL_TEMPLATES,
+  { id: 'kpi-dollars', x: LEFT_RAIL_OFFSET_X, y: 0, w: 286, h: 108, minW: 170, minH: 92, zIndex: 5 },
+  { id: 'kpi-qty', x: LEFT_RAIL_OFFSET_X + 298, y: 0, w: 286, h: 108, minW: 170, minH: 92, zIndex: 6 },
+  { id: 'kpi-audit', x: LEFT_RAIL_OFFSET_X + 596, y: 0, w: 286, h: 108, minW: 180, minH: 92, zIndex: 7 },
+  { id: 'kpi-search', x: LEFT_RAIL_OFFSET_X + 894, y: 0, w: 286, h: 108, minW: 170, minH: 92, zIndex: 8 },
+  { id: 'open-grid', x: LEFT_RAIL_OFFSET_X, y: 118, w: 1180, h: 576, minW: 400, minH: 260, zIndex: 9 },
 ];
 
 export function OpenOrdersView({
@@ -193,6 +201,7 @@ export function OpenOrdersView({
   allScopedOpen,
   canExportRaw,
   company,
+  leftFilterPanels,
   persistedLayout,
   onPersistLayout,
   onSelectCompany,
@@ -636,6 +645,7 @@ export function OpenOrdersView({
   };
 
   const canvasPanels: FreeformPanelDef[] = [
+    ...leftFilterPanels,
     {
       id: 'kpi-dollars',
       title: 'Open Dollars',
@@ -1035,12 +1045,15 @@ export function OpenOrdersView({
     <div className="space-y-2.5">
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
-            Open Orders
-          </h1>
-          <div className="text-[11px] text-slate-500">
-            ADS.V_FR_OPEN_ORDERS · 所有带 ▼ 箭头的维度表头均支持类 Excel 下拉搜索筛选与排序（Rep/Customer/City/St/Style 与全局 Selections 双向同步）
+        <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+          <BrandWordmark company={company} compact />
+          <div className="min-w-0">
+            <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
+              Open Orders
+            </h1>
+            <div className="text-[11px] text-slate-500 truncate">
+              ADS.V_FR_OPEN_ORDERS · 表头 ▼ 支持类 Excel 搜索筛选排序，并与左侧可拖拽筛选卡片双向联动
+            </div>
           </div>
         </div>
 
@@ -1109,8 +1122,8 @@ export function OpenOrdersView({
         panels={canvasPanels}
         persistedLayout={persistedLayout}
         onPersistLayout={onPersistLayout}
-        baseWidth={1180}
-        minHeight={644}
+        baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
+        minHeight={704}
       />
     </div>
   );
