@@ -75,6 +75,11 @@ test('verifyConnection executes DUMMY timestamp handshake and marks status verif
   assert.match(executedSql, /SELECT 1 AS "OK", CURRENT_TIMESTAMP AS "HANA_NOW" FROM DUMMY/i);
   assert.equal(ping.status.verified, true);
   assert.equal(ping.status.circuitState, 'CLOSED');
+  assert.equal(ping.status.totalQueries, 1);
+  assert.equal(ping.status.peakConcurrentQueries, 1);
+  assert.equal(ping.status.recentSamples.length, 1);
+  assert.equal(ping.status.recentSamples[0]?.sqlLabel, 'SELECT 1 FROM DUMMY');
+  assert.equal(ping.status.recentSamples[0]?.kind, 'probe');
 });
 
 test('concurrency semaphore caps in-flight SQL to HANA_MAX_CONCURRENT_QUERIES', async () => {

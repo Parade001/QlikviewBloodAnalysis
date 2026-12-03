@@ -14,6 +14,7 @@ import {
   formatInteger,
   formatPercent,
 } from '../utils/docSearch';
+import { HanaHealthPanel } from './HanaHealthPanel';
 
 const STORAGE_KEY = 'sm_ffi_missing_assets_checked_v1';
 
@@ -117,6 +118,9 @@ export function AuditWorkbench({ onOpenDeliverable }: AuditWorkbenchProps) {
           </div>
         </div>
       </section>
+
+      {/* Live SAP HANA Operations Health Panel */}
+      <HanaHealthPanel />
 
       {/* Section 1: FFI 2022-2026 Golden Benchmarks + Interactive Fan-Out Simulator */}
       <section className="rounded-lg border border-slate-200 bg-white p-6">

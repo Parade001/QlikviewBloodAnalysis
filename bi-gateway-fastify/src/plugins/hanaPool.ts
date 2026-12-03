@@ -24,6 +24,17 @@ interface HanaClientModule {
   ): HanaPoolLike;
 }
 
+export interface HanaQueryTelemetrySample {
+  id: number;
+  timestamp: string;
+  kind: 'probe' | 'query' | 'write';
+  sqlLabel: string;
+  durationMs: number;
+  ok: boolean;
+  isSlow: boolean;
+  error?: string;
+}
+
 export interface HanaPoolStatus {
   mode: 'hana' | 'preview-mirror';
   readPoolReady: boolean;
@@ -35,10 +46,17 @@ export interface HanaPoolStatus {
   serverTimestamp: string | null;
   circuitState: 'CLOSED' | 'OPEN';
   consecutiveFailures: number;
+  circuitThreshold: number;
+  circuitRetryAfterSec: number;
   readPoolMax: number;
   maxConcurrentQueries: number;
   activeQueries: number;
   queuedQueries: number;
+  peakConcurrentQueries: number;
+  slowQueryThresholdMs: number;
+  totalQueries: number;
+  slowQueryCount: number;
+  recentSamples: HanaQueryTelemetrySample[];
   lastError: string | null;
   message: string;
 }
@@ -78,11 +96,17 @@ export class HanaDualPoolManager {
   private lastLatencyMs: number | null = null;
   private serverTimestamp: string | null = null;
 
-  // 低压防崩溃保护：并发排队信号量 + 连续失败熔断器
+  // 低压防崩溃保护：并发排队信号量 + 连续失败熔断器 + 慢查询遥测环形缓冲
   private activeQueries = 0;
+  private peakConcurrentQueries = 0;
   private waitQueue: Array<() => void> = [];
   private consecutiveFailures = 0;
   private circuitOpenUntil = 0;
+  private readonly slowQueryThresholdMs = 1000;
+  private sampleSeq = 0;
+  private totalQueries = 0;
+  private slowQueryCount = 0;
+  private recentSamples: HanaQueryTelemetrySample[] = [];
 
   async initialize(): Promise<HanaPoolStatus> {
     if (this.initAttempted) {
@@ -169,7 +193,41 @@ export class HanaDualPoolManager {
     this.consecutiveFailures = 0;
     this.circuitOpenUntil = 0;
     this.activeQueries = 0;
+    this.peakConcurrentQueries = 0;
     this.waitQueue = [];
+    this.totalQueries = 0;
+    this.slowQueryCount = 0;
+    this.recentSamples = [];
+  }
+
+  private summarizeSqlLabel(sql: string): string {
+    if (/FROM\s+DUMMY\b/i.test(sql)) {
+      return 'SELECT 1 FROM DUMMY';
+    }
+    const tableMatch = sql.match(
+      /(?:FROM|INTO|UPDATE)\s+"?([A-Za-z0-9_]+)"?\."?([A-Za-z0-9_]+)"?/i,
+    );
+    if (tableMatch) {
+      return `${tableMatch[1].toUpperCase()}.${tableMatch[2].toUpperCase()}`;
+    }
+    return 'SAP HANA SQL';
+  }
+
+  private pushTelemetrySample(sample: Omit<HanaQueryTelemetrySample, 'id' | 'isSlow'>): void {
+    this.sampleSeq += 1;
+    this.totalQueries += 1;
+    const isSlow = sample.durationMs >= this.slowQueryThresholdMs;
+    if (isSlow) {
+      this.slowQueryCount += 1;
+    }
+    this.recentSamples.push({
+      ...sample,
+      id: this.sampleSeq,
+      isSlow,
+    });
+    if (this.recentSamples.length > 24) {
+      this.recentSamples.splice(0, this.recentSamples.length - 24);
+    }
   }
 
   private getCircuitState(): 'CLOSED' | 'OPEN' {
@@ -181,6 +239,10 @@ export class HanaDualPoolManager {
 
   getStatus(): HanaPoolStatus {
     const circuitState = this.getCircuitState();
+    const circuitRetryAfterSec =
+      circuitState === 'OPEN'
+        ? Math.max(1, Math.ceil((this.circuitOpenUntil - Date.now()) / 1000))
+        : 0;
     const baseMetrics = {
       verified: this.verified,
       lastVerifiedAt: this.lastVerifiedAt,
@@ -188,10 +250,17 @@ export class HanaDualPoolManager {
       serverTimestamp: this.serverTimestamp,
       circuitState,
       consecutiveFailures: this.consecutiveFailures,
+      circuitThreshold: env.HANA_CIRCUIT_BREAKER_THRESHOLD,
+      circuitRetryAfterSec,
       readPoolMax: env.HANA_READ_POOL_MAX,
       maxConcurrentQueries: env.HANA_MAX_CONCURRENT_QUERIES,
       activeQueries: this.activeQueries,
       queuedQueries: this.waitQueue.length,
+      peakConcurrentQueries: this.peakConcurrentQueries,
+      slowQueryThresholdMs: this.slowQueryThresholdMs,
+      totalQueries: this.totalQueries,
+      slowQueryCount: this.slowQueryCount,
+      recentSamples: [...this.recentSamples],
       lastError: this.lastError,
     };
 
@@ -261,7 +330,7 @@ export class HanaDualPoolManager {
         this.readPool,
         'SELECT 1 AS "OK", CURRENT_TIMESTAMP AS "HANA_NOW" FROM DUMMY',
         [],
-        { bypassCircuitBreaker: true },
+        { bypassCircuitBreaker: true, kind: 'probe' },
       );
       const latencyMs = Date.now() - started;
       const rawTs = rows[0]?.HANA_NOW;
@@ -313,17 +382,19 @@ export class HanaDualPoolManager {
     if (!this.writePool) {
       throw new Error('SAP HANA writePool is not connected');
     }
-    return this.executeOnPool<T>(this.writePool, sql, params);
+    return this.executeOnPool<T>(this.writePool, sql, params, { kind: 'write' });
   }
 
   private acquireSlot(): Promise<void> {
     if (this.activeQueries < env.HANA_MAX_CONCURRENT_QUERIES) {
       this.activeQueries += 1;
+      this.peakConcurrentQueries = Math.max(this.peakConcurrentQueries, this.activeQueries);
       return Promise.resolve();
     }
     return new Promise<void>((resolve) => {
       this.waitQueue.push(() => {
         this.activeQueries += 1;
+        this.peakConcurrentQueries = Math.max(this.peakConcurrentQueries, this.activeQueries);
         resolve();
       });
     });
@@ -356,7 +427,11 @@ export class HanaDualPoolManager {
     pool: HanaPoolLike,
     sql: string,
     params: unknown[],
-    options?: { bypassCircuitBreaker?: boolean; timeoutMs?: number },
+    options?: {
+      bypassCircuitBreaker?: boolean;
+      timeoutMs?: number;
+      kind?: 'probe' | 'query' | 'write';
+    },
   ): Promise<T[]> {
     if (!options?.bypassCircuitBreaker && this.circuitOpenUntil > Date.now()) {
       const retryAfterSec = Math.max(
@@ -434,11 +509,28 @@ export class HanaDualPoolManager {
         }
       });
 
-      this.recordSuccess(Date.now() - started);
+      const durationMs = Date.now() - started;
+      this.recordSuccess(durationMs);
+      this.pushTelemetrySample({
+        timestamp: new Date().toISOString(),
+        kind: options?.kind ?? 'query',
+        sqlLabel: this.summarizeSqlLabel(sql),
+        durationMs,
+        ok: true,
+      });
       return rows;
     } catch (error) {
+      const durationMs = Date.now() - started;
       const err = error instanceof Error ? error : new Error(String(error));
       this.recordFailure(err);
+      this.pushTelemetrySample({
+        timestamp: new Date().toISOString(),
+        kind: options?.kind ?? 'query',
+        sqlLabel: this.summarizeSqlLabel(sql),
+        durationMs,
+        ok: false,
+        error: err.message,
+      });
       throw err;
     } finally {
       this.releaseSlot();

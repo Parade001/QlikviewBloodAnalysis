@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-03 06:09:17",
-  "fileCount": 164,
+  "capturedAt": "2026-12-03 07:20:13",
+  "fileCount": 165,
   "files": {
     ".githooks/pre-commit": {
       "hash": "8c3410534c94769b24da5cc086f05e728809c7090cf875e0c71bae1262aeb19e",
@@ -649,9 +649,9 @@
       ]
     },
     "bi-gateway-fastify/src/plugins/hanaPool.test.ts": {
-      "hash": "a2d95088e7e118211500f0216542f2daeef7c1ccf0d8850dd5f3432ff393b47f",
-      "lineCount": 169,
-      "sizeBytes": 5285,
+      "hash": "184452e4f5a3379b5339127aabdc6eb3c7f7c07b3f221b7b03ad04a3d8639ac0",
+      "lineCount": 174,
+      "sizeBytes": 5577,
       "previewHead": [
         "import assert from 'node:assert/strict';",
         "import test from 'node:test';",
@@ -668,9 +668,9 @@
       ]
     },
     "bi-gateway-fastify/src/plugins/hanaPool.ts": {
-      "hash": "115f0b23de7d869fe09744cdb27462d87fde361b21d85af535b3c84692fb1a64",
-      "lineCount": 460,
-      "sizeBytes": 13996,
+      "hash": "a239237fc418a7f15c1fb21b1ec4495f82646d4975e5d75897928e4967838203",
+      "lineCount": 552,
+      "sizeBytes": 16980,
       "previewHead": [
         "import { env } from '../config/env';",
         "",
@@ -2669,9 +2669,9 @@
       ]
     },
     "src/components/AuditWorkbench.tsx": {
-      "hash": "e9948df8e6bb779970b42403625db9deb77f2e82c4e77347cb3f2ada9e7cf927",
-      "lineCount": 487,
-      "sizeBytes": 25363,
+      "hash": "4d2a6d6928c30d3a5926bf1cb954c1becad5038ce2326178235d2e87dc70f9b0",
+      "lineCount": 491,
+      "sizeBytes": 25495,
       "previewHead": [
         "import { useEffect, useMemo, useState } from 'react';",
         "import { AlertTriangle, CheckCircle2, Database, ShieldAlert, ArrowRight } from 'lucide-react';",
@@ -2704,6 +2704,25 @@
         "  ShieldCheck,",
         "} from 'lucide-react';",
         "import { CPT_ARTIFACTS, type CptArtifact } from '../utils/cptCatalog';"
+      ]
+    },
+    "src/components/HanaHealthPanel.tsx": {
+      "hash": "890afe4a9b2ecd4b29bb75eb94972168702d10fc7d67840150fec7dd5c1759bb",
+      "lineCount": 792,
+      "sizeBytes": 31041,
+      "previewHead": [
+        "import { useCallback, useEffect, useMemo, useState } from 'react';",
+        "import {",
+        "  Activity,",
+        "  AlertTriangle,",
+        "  CheckCircle2,",
+        "  RefreshCw,",
+        "  ShieldAlert,",
+        "  ShieldCheck,",
+        "} from 'lucide-react';",
+        "",
+        "export interface HanaTelemetrySample {",
+        "  id: number;"
       ]
     },
     "src/components/MarkdownViewer.tsx": {
