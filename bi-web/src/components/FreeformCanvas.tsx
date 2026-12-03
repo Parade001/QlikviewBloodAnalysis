@@ -21,6 +21,7 @@ import {
   bringPanelToFront,
   buildScaledDefaultLayout,
   cascadePanels,
+  computeAnchoredDockRect,
   computeCanvasHeight,
   isLayoutCompatible,
   mergePersistedLayout,
@@ -44,6 +45,15 @@ export interface FreeformPanelDef {
   bodyClassName?: string;
 }
 
+export interface FreeformAnchoredDock {
+  anchorPanelId: string;
+  height?: number;
+  gapY?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  content: ReactNode;
+}
+
 interface FreeformCanvasProps {
   sheetId: string;
   skin: BiSkin;
@@ -53,6 +63,7 @@ interface FreeformCanvasProps {
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
   baseWidth?: number;
   minHeight?: number;
+  anchoredDock?: FreeformAnchoredDock;
 }
 
 export function FreeformCanvas({
@@ -64,6 +75,7 @@ export function FreeformCanvas({
   onPersistLayout,
   baseWidth = 1180,
   minHeight = 560,
+  anchoredDock,
 }: FreeformCanvasProps) {
   const palette = getSkinPalette(skin);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -278,7 +290,19 @@ export function FreeformCanvas({
     schedulePersist(fresh);
   };
 
-  const canvasHeight = computeCanvasHeight(layout, minHeight);
+  const dockRect = anchoredDock
+    ? computeAnchoredDockRect(layout[anchoredDock.anchorPanelId], canvasWidth, {
+        dockHeight: anchoredDock.height,
+        gapY: anchoredDock.gapY,
+        minWidth: anchoredDock.minWidth,
+        maxWidth: anchoredDock.maxWidth,
+      })
+    : null;
+
+  const baseCanvasHeight = computeCanvasHeight(layout, minHeight);
+  const canvasHeight = dockRect
+    ? Math.max(baseCanvasHeight, dockRect.y + dockRect.h + 12)
+    : baseCanvasHeight;
 
   // Mobile / tablet fallback: clean stacked cards
   if (!isDesktop) {
@@ -295,6 +319,7 @@ export function FreeformCanvas({
             <div className={panel.bodyClassName ?? ''}>{panel.content}</div>
           </section>
         ))}
+        {anchoredDock && <div>{anchoredDock.content}</div>}
       </div>
     );
   }
@@ -551,7 +576,28 @@ export function FreeformCanvas({
             </section>
           );
         })}
+
+        {/* Anchored Dock centered directly below target panel (e.g. 8 sub-view buttons under main-visual) */}
+        {anchoredDock && dockRect && (
+          <div
+            data-testid={`canvas-dock-${anchoredDock.anchorPanelId}`}
+            style={{
+              left: `${dockRect.x}px`,
+              top: `${dockRect.y}px`,
+              width: `${dockRect.w}px`,
+              zIndex: 5,
+            }}
+            className="absolute"
+          >
+            {anchoredDock.content}
+          </div>
+        )}
       </div>
+
+      {/* Fallback when anchor panel is maximized so the dock stays reachable */}
+      {anchoredDock && !dockRect && (
+        <div className="max-w-[820px] mx-auto pt-1">{anchoredDock.content}</div>
+      )}
     </div>
   );
 }

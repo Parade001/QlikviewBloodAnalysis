@@ -4,6 +4,7 @@ import {
   bringPanelToFront,
   buildScaledDefaultLayout,
   cascadePanels,
+  computeAnchoredDockRect,
   computeCanvasHeight,
   isLayoutCompatible,
   mergePersistedLayout,
@@ -146,4 +147,28 @@ test('mergePersistedLayout discards stale pre-rail layouts to avoid overlap when
   assert.equal(restored['rail-current-selections'].x, 40);
   assert.equal(restored['rail-current-selections'].w, 300);
   assert.ok(restored['rail-current-selections'].zIndex > restored['main-visual'].zIndex);
+});
+
+test('computeAnchoredDockRect centers dock directly under main-visual and clamps to canvas bounds', () => {
+  const mainRect = {
+    id: 'main-visual',
+    x: 256,
+    y: 94,
+    w: 880,
+    h: 508,
+    zIndex: 8,
+  };
+  const dock = computeAnchoredDockRect(mainRect, 1436, {
+    dockHeight: 78,
+    gapY: 12,
+    maxWidth: 820,
+  });
+  assert.ok(dock);
+  assert.equal(dock.y, 94 + 508 + 12);
+  assert.equal(dock.w, 820);
+  // Horizontally centered under main-visual: center is 256 + 440 = 696 -> left = 696 - 410 = 286
+  assert.equal(dock.x, 286);
+
+  // When maximized, dock returns null so caller can render fallback footer cleanly
+  assert.equal(computeAnchoredDockRect({ ...mainRect, maximized: true }, 1436), null);
 });

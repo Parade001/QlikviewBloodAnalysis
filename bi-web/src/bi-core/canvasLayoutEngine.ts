@@ -367,3 +367,45 @@ export function computeCanvasHeight(layout: CanvasLayoutMap, minHeight = 620): n
   }
   return maxBottom;
 }
+
+export interface AnchoredDockRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Computes a horizontally centered dock rect directly below an anchor panel (e.g. the 8 sub-view
+ * buttons centered under `main-visual`), clamped cleanly within the canvas width.
+ */
+export function computeAnchoredDockRect(
+  anchor: CanvasPanelRect | undefined,
+  canvasWidth: number,
+  options: {
+    dockHeight?: number;
+    gapY?: number;
+    minWidth?: number;
+    maxWidth?: number;
+  } = {},
+): AnchoredDockRect | null {
+  if (!anchor || anchor.maximized) return null;
+
+  const dockHeight = options.dockHeight ?? 78;
+  const gapY = options.gapY ?? 12;
+  const minWidth = options.minWidth ?? 540;
+  const maxWidth = options.maxWidth ?? 820;
+
+  const safeCanvasW = Math.max(320, canvasWidth);
+  const desiredW = Math.min(Math.max(anchor.w, minWidth), maxWidth);
+  const w = Math.min(desiredW, Math.max(280, safeCanvasW - 16));
+
+  const anchorCenterX = anchor.x + anchor.w / 2;
+  const rawX = anchorCenterX - w / 2;
+  const x = Math.round(Math.max(8, Math.min(rawX, safeCanvasW - w - 8)));
+
+  const anchorBottom = anchor.y + (anchor.minimized ? 30 : anchor.h);
+  const y = Math.round(anchorBottom + gapY);
+
+  return { x, y, w: Math.round(w), h: dockHeight };
+}

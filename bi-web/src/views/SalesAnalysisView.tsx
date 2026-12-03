@@ -106,7 +106,7 @@ const SALES_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
   { id: 'year-slicer', x: LEFT_RAIL_OFFSET_X, y: 0, w: 288, h: 86, minW: 190, minH: 76, zIndex: 5 },
   { id: 'quarter-slicer', x: LEFT_RAIL_OFFSET_X + 296, y: 0, w: 184, h: 86, minW: 136, minH: 72, zIndex: 6 },
   { id: 'month-slicer', x: LEFT_RAIL_OFFSET_X + 488, y: 0, w: 392, h: 86, minW: 220, minH: 76, zIndex: 7 },
-  { id: 'main-visual', x: LEFT_RAIL_OFFSET_X, y: 94, w: 880, h: 600, minW: 360, minH: 260, zIndex: 8 },
+  { id: 'main-visual', x: LEFT_RAIL_OFFSET_X, y: 94, w: 880, h: 508, minW: 360, minH: 260, zIndex: 8 },
   { id: 'sales-kpi', x: LEFT_RAIL_OFFSET_X + 892, y: 0, w: 288, h: 190, minW: 185, minH: 150, zIndex: 9 },
   { id: 'sales-by-year', x: LEFT_RAIL_OFFSET_X + 892, y: 198, w: 288, h: 156, minW: 185, minH: 110, zIndex: 10 },
   { id: 'year-month-grid', x: LEFT_RAIL_OFFSET_X + 892, y: 362, w: 288, h: 332, minW: 185, minH: 130, zIndex: 11 },
@@ -629,28 +629,35 @@ export function SalesAnalysisView({
         onPersistLayout={onPersistLayout}
         baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
         minHeight={704}
+        anchoredDock={{
+          anchorPanelId: 'main-visual',
+          height: 80,
+          gapY: 12,
+          minWidth: 540,
+          maxWidth: 820,
+          content: (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {SUB_VIEW_BUTTONS.map((btn) => {
+                const Icon = btn.icon;
+                const isActive = state.activeSubView === btn.id;
+                return (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => onSelectSubView(btn.id)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xs px-2.5 py-2 text-xs transition-colors whitespace-nowrap shadow-xs ${
+                      isActive ? palette.subViewBtnActive : palette.subViewBtnIdle
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{btn.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ),
+        }}
       />
-
-      {/* Bottom 8 Sub-View Switcher Buttons anchored cleanly below canvas */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
-        {SUB_VIEW_BUTTONS.map((btn) => {
-          const Icon = btn.icon;
-          const isActive = state.activeSubView === btn.id;
-          return (
-            <button
-              key={btn.id}
-              type="button"
-              onClick={() => onSelectSubView(btn.id)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xs px-2.5 py-1.5 text-xs transition-colors whitespace-nowrap ${
-                isActive ? palette.subViewBtnActive : palette.subViewBtnIdle
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{btn.label}</span>
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
