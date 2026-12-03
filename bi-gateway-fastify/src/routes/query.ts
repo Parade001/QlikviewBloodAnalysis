@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { LRUCache } from 'lru-cache';
 import { z } from 'zod';
 import { authGuardHook } from '../plugins/authGuard';
+import { HanaCircuitOpenError } from '../plugins/hanaPool';
 import { biDataEngine } from '../services/biDataEngine';
 
 const filterSpecSchema = z.object({
@@ -71,8 +72,16 @@ export async function queryRoutes(app: FastifyInstance): Promise<void> {
         queryLruCache.set(cacheKey, payload);
         return payload;
       } catch (error) {
-        return reply.code(400).send({
-          error: error instanceof Error ? error.message : 'Query execution failed',
+        const msg = error instanceof Error ? error.message : 'Query execution failed';
+        const isValidationErr = msg.startsWith('Disallowed ');
+        const statusCode =
+          error instanceof HanaCircuitOpenError
+            ? 503
+            : isValidationErr
+              ? 400
+              : 503;
+        return reply.code(statusCode).send({
+          error: msg,
         });
       }
     },

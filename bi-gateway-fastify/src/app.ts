@@ -4,10 +4,11 @@ import helmet from '@fastify/helmet';
 import { env } from './config/env';
 import { hanaPool } from './plugins/hanaPool';
 import { etlWatcher } from './services/etlWatcher';
+import { hanaSnapshotService } from './services/hanaSnapshotService';
 import { authRoutes } from './routes/auth';
 import { bootstrapRoutes } from './routes/bootstrap';
 import { slicesRoutes } from './routes/slices';
-import { queryRoutes } from './routes/query';
+import { queryLruCache, queryRoutes } from './routes/query';
 import { invoicesRoutes } from './routes/invoices';
 import { exportRoutes } from './routes/export';
 import { workspaceRoutes } from './routes/workspace';
@@ -37,7 +38,27 @@ export async function createBiGatewayApp(): Promise<FastifyInstance> {
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   });
 
-  await hanaPool.initialize();
+  // 1) 启动优先加载本地落盘 HANA 快照（0ms 无 HANA 压力，即使 HANA 此时宕机也能立即服务）
+  await hanaSnapshotService.hydrateFromDisk();
+
+  // 2) 初始化低压双连接池 + 执行 1 次 SELECT 1 FROM DUMMY 真握手
+  const hanaStatus = await hanaPool.initialize();
+
+  // 3) 若首次部署尚无本地落盘快照且 HANA 真握手通过，后台低并发单次拉取一份初始落盘快照
+  if (
+    hanaPool.isLiveHanaReady() &&
+    hanaStatus.verified &&
+    env.HANA_SNAPSHOT_ENABLED_BOOL &&
+    env.HANA_SNAPSHOT_SYNC_ON_BOOT_BOOL &&
+    !hanaSnapshotService.hasDiskSnapshot()
+  ) {
+    void hanaSnapshotService.syncFromHana('initial-boot-sync').then((res) => {
+      if (res.ok) queryLruCache.clear();
+    });
+  }
+
+  // 4) 启动每日凌晨低峰单次拉取定时任务（默认 03:00）与低频 ETL 水位检测
+  hanaSnapshotService.startScheduler();
   etlWatcher.start();
 
   await app.register(internalRoutes);
@@ -59,6 +80,7 @@ export async function createBiGatewayApp(): Promise<FastifyInstance> {
   });
 
   app.addHook('onClose', async () => {
+    hanaSnapshotService.stopScheduler();
     etlWatcher.stop();
     await hanaPool.close();
   });

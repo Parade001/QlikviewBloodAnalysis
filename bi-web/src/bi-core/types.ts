@@ -132,7 +132,40 @@ export interface HanaStatusInfo {
   readPoolReady: boolean;
   writePoolReady: boolean;
   hostConfigured: boolean;
+  verified?: boolean;
+  lastVerifiedAt?: string | null;
+  latencyMs?: number | null;
+  serverTimestamp?: string | null;
+  circuitState?: 'CLOSED' | 'OPEN';
+  consecutiveFailures?: number;
+  readPoolMax?: number;
+  maxConcurrentQueries?: number;
+  activeQueries?: number;
+  queuedQueries?: number;
+  lastError?: string | null;
   message: string;
+}
+
+export interface HanaSnapshotStatusInfo {
+  enabled: boolean;
+  dataOrigin: 'hana-snapshot' | 'preview-mirror';
+  hasDiskSnapshot: boolean;
+  syncing: boolean;
+  snapshotDir: string;
+  scheduleLabel: string;
+  nextScheduledAt: string | null;
+  lastSyncedAt: string | null;
+  lastSyncDurationMs: number | null;
+  lastSyncReason: string | null;
+  lastSyncError: string | null;
+  windowYears: string[];
+  rowCounts: {
+    salesLines: number;
+    invoiceHeaders: number;
+    openOrders: number;
+  };
+  fallbackEnabled: boolean;
+  fallbackCount: number;
 }
 
 export interface BookmarkDto {
@@ -291,6 +324,7 @@ export interface InvoiceHeaderRow {
 export interface BootstrapPayload {
   user: BiUserProfile;
   hanaStatus: HanaStatusInfo;
+  snapshotStatus?: HanaSnapshotStatusInfo;
   batchId: string;
   etlDate: string;
   sliceWindowYears: string[];

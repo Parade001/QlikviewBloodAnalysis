@@ -1,7 +1,10 @@
+import { env } from '../config/env';
 import type { BiUserContext } from '../plugins/authGuard';
 import { hanaPool } from '../plugins/hanaPool';
 import {
   buildParameterizedAggregateSql,
+  DIMENSION_ALLOWLIST,
+  METRIC_ALLOWLIST,
   stripCostFieldsFromRows,
   type FilterSpec,
 } from './queryBuilder';
@@ -277,7 +280,7 @@ const SEED_STYLES: SeedStyle[] = [
   { company: 'SMI', style: '21-02G', group: '2102', collection: 'STUDIO RECLINER', productType: 'Recliner', productSubType: 'Swivel Glider Recliner', coverType: 'Bonded Leather', coverSubType: 'Bonded Leather - Bonded', covers: 'Accolade Pewter | Brigade Coffee', unitPrice: 345, seatsPerUnit: 1.25, power: 'Yes', powerPlus: 'No', powerHeadrest: 'No', socozi: 'No', lumbar: 'No', swivel: 'Yes', nextLevel: 'No', wirelessCharge: 'No' },
 ];
 
-function computeFiscalFromDate(year: number, monthNum: number): {
+export function computeFiscalFromDate(year: number, monthNum: number): {
   fiscalYear: string;
   fiscalQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
   fiscalPeriod: string;
@@ -317,9 +320,9 @@ function createRng(seed: number): () => number {
 }
 
 class BiDataEngine {
-  readonly salesLines: SalesLineRecord[] = [];
-  readonly invoiceHeaders: InvoiceHeaderRecord[] = [];
-  readonly openOrders: OpenOrderRecord[] = [];
+  salesLines: SalesLineRecord[] = [];
+  invoiceHeaders: InvoiceHeaderRecord[] = [];
+  openOrders: OpenOrderRecord[] = [];
   bookmarks: BookmarkItem[] = [];
   layouts: Map<string, Record<string, unknown>> = new Map();
   masterFiscalCalendar: MasterDataFiscalRow[] = [];
@@ -329,10 +332,34 @@ class BiDataEngine {
   batchId = '20261202_0200_ETL1842';
   etlDate = '2026-12-02 02:14:08 UTC';
   sliceWindowYears = ['2024', '2025', '2026'];
+  dataOrigin: 'hana-snapshot' | 'preview-mirror' = 'preview-mirror';
+  fallbackServeCount = 0;
 
   constructor() {
     this.seedDeterministicDataset();
     this.seedWorkspacesAndMasterData();
+  }
+
+  // 原子切换为凌晨/手动从 SAP HANA 拉取并落盘的真实快照数据（保留书签/布局/主数据配置）
+  loadExternalSnapshot(input: {
+    salesLines: SalesLineRecord[];
+    invoiceHeaders: InvoiceHeaderRecord[];
+    openOrders: OpenOrderRecord[];
+    batchId: string;
+    etlDate: string;
+    windowYears: string[];
+  }): void {
+    this.salesLines = input.salesLines;
+    this.invoiceHeaders = input.invoiceHeaders;
+    this.openOrders = input.openOrders;
+    this.batchId = input.batchId;
+    this.etlDate = input.etlDate;
+    this.sliceWindowYears = input.windowYears;
+    this.dataOrigin = 'hana-snapshot';
+  }
+
+  recordFallbackServe(): void {
+    this.fallbackServeCount += 1;
   }
 
   private seedDeterministicDataset(): void {
@@ -747,27 +774,69 @@ class BiDataEngine {
     },
     user: BiUserContext,
   ): Promise<{
-    engine: 'hana' | 'preview-mirror';
+    engine: 'hana' | 'hana-snapshot-fallback' | 'preview-mirror' | 'preview-mirror-fallback';
+    degraded?: boolean;
+    fallbackReason?: string;
     rows: Record<string, unknown>[];
     strippedCostColumns: string[];
     sqlPreview: string;
     totalRows: number;
   }> {
     const built = buildParameterizedAggregateSql(input, user);
+    let fallbackReason: string | undefined;
 
     if (hanaPool.isLiveHanaReady()) {
-      const liveRows = await hanaPool.queryRead<Record<string, unknown>>(built.sql, built.params);
-      const safeRows = stripCostFieldsFromRows(liveRows, user.canViewCost);
-      return {
-        engine: 'hana',
-        rows: safeRows,
-        strippedCostColumns: built.strippedCostColumns,
-        sqlPreview: built.sql,
-        totalRows: safeRows.length,
-      };
+      const hanaState = hanaPool.getStatus();
+      if (hanaState.circuitState === 'OPEN' && env.HANA_FALLBACK_TO_SNAPSHOT_BOOL) {
+        // 熔断保护期间直接走本地落盘快照兜底，不再撞击崩溃中的 HANA
+        fallbackReason = hanaState.message;
+        this.recordFallbackServe();
+      } else {
+        try {
+          const liveRows = await hanaPool.queryRead<Record<string, unknown>>(
+            built.sql,
+            built.params,
+          );
+          const safeRows = stripCostFieldsFromRows(liveRows, user.canViewCost);
+
+          // 将 HANA 返回的大写 SQL 列名统一映射回前端 camelCase 字段键（同时兼容原始列名）
+          const colToCamel = new Map<string, string>();
+          for (const [dimKey, def] of Object.entries(DIMENSION_ALLOWLIST)) {
+            colToCamel.set(def.lineCol.toUpperCase(), dimKey);
+            if (def.openCol) colToCamel.set(def.openCol.toUpperCase(), dimKey);
+          }
+          for (const [metricKey, def] of Object.entries(METRIC_ALLOWLIST)) {
+            colToCamel.set(def.alias.toUpperCase(), metricKey);
+          }
+
+          const normalizedRows = safeRows.map((row) => {
+            const mapped: Record<string, unknown> = {};
+            for (const [col, val] of Object.entries(row)) {
+              const camelKey = colToCamel.get(col.toUpperCase()) ?? col;
+              mapped[camelKey] = val;
+            }
+            return mapped;
+          });
+
+          return {
+            engine: 'hana',
+            rows: normalizedRows,
+            strippedCostColumns: built.strippedCostColumns,
+            sqlPreview: built.sql,
+            totalRows: normalizedRows.length,
+          };
+        } catch (err) {
+          if (!env.HANA_FALLBACK_TO_SNAPSHOT_BOOL) {
+            throw err;
+          }
+          // 崩库/超时兜底：自动降级为本地落盘快照聚合，确保业务看板不断服
+          fallbackReason = err instanceof Error ? err.message : String(err);
+          this.recordFallbackServe();
+        }
+      }
     }
 
-    // 镜像执行引擎（当 .env 中的 HANA 连接信息留空时提供 100% 一致的聚合口径）
+    // 本地内存 / HANA 落盘快照聚合执行引擎（100% 一致的 RBAC 与聚合口径）
     const scopedSales = this.filterSalesLines(this.getScopedSalesLines(user), input.filters);
     const scopedOpen = input.shipAndOpen
       ? this.filterOpenOrders(this.getScopedOpenOrders(user), input.filters)
@@ -876,8 +945,17 @@ class BiDataEngine {
     resultRows.sort((a, b) => Number(b.shipDollars ?? 0) - Number(a.shipDollars ?? 0));
     const limit = Math.min(Math.max(input.limit ?? 500, 1), 10000);
 
+    const resolvedEngine = fallbackReason
+      ? this.dataOrigin === 'hana-snapshot'
+        ? 'hana-snapshot-fallback'
+        : 'preview-mirror-fallback'
+      : this.dataOrigin === 'hana-snapshot'
+        ? 'hana-snapshot-fallback'
+        : 'preview-mirror';
+
     return {
-      engine: 'preview-mirror',
+      engine: resolvedEngine,
+      ...(fallbackReason ? { degraded: true, fallbackReason } : {}),
       rows: resultRows.slice(0, limit),
       strippedCostColumns: built.strippedCostColumns,
       sqlPreview: built.sql,

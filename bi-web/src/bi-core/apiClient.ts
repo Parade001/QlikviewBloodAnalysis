@@ -2,6 +2,7 @@ import type {
   BookmarkDto,
   BootstrapPayload,
   FilterSnapshot,
+  HanaSnapshotStatusInfo,
   InvoiceHeaderRow,
   OpenOrderSliceRow,
   PersonaOption,
@@ -61,6 +62,47 @@ export const biApi = {
   },
 
   bootstrap: () => fetchJson<BootstrapPayload>('/api/v1/bi/bootstrap'),
+
+  getHealthDiagnostics: () =>
+    fetchJson<{
+      status: string;
+      hana: BootstrapPayload['hanaStatus'];
+      snapshot: HanaSnapshotStatusInfo;
+      timestamp: string;
+    }>('/api/v1/bi/health'),
+
+  pingHana: () =>
+    fetchJson<{
+      ok: boolean;
+      mode: 'hana' | 'preview-mirror';
+      latencyMs: number;
+      serverTimestamp: string | null;
+      error: string | null;
+      hana: BootstrapPayload['hanaStatus'];
+      snapshot: HanaSnapshotStatusInfo;
+      timestamp: string;
+    }>('/api/v1/bi/health/ping', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  syncHanaSnapshot: () =>
+    fetchJson<{
+      ok: boolean;
+      meta: {
+        batchId: string;
+        syncedAt: string;
+        durationMs: number;
+        rowCounts: { salesLines: number; invoiceHeaders: number; openOrders: number };
+      } | null;
+      error: string | null;
+      hana: BootstrapPayload['hanaStatus'];
+      snapshot: HanaSnapshotStatusInfo;
+      timestamp: string;
+    }>('/api/v1/bi/health/sync-snapshot', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
 
   getSliceManifest: () =>
     fetchJson<{

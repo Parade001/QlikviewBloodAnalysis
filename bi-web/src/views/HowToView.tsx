@@ -1,4 +1,11 @@
-import type { BiSkin, BiUserProfile, HanaStatusInfo } from '../bi-core/types';
+import { useEffect, useState } from 'react';
+import type {
+  BiSkin,
+  BiUserProfile,
+  HanaSnapshotStatusInfo,
+  HanaStatusInfo,
+} from '../bi-core/types';
+import { biApi } from '../bi-core/apiClient';
 import { getSkinPalette } from '../components/skinStyles';
 
 interface HowToViewProps {
@@ -19,6 +26,75 @@ export function HowToView({
   sliceWindowYears,
 }: HowToViewProps) {
   const palette = getSkinPalette(skin);
+  const [liveStatus, setLiveStatus] = useState<HanaStatusInfo>(hanaStatus);
+  const [snapshotStatus, setSnapshotStatus] = useState<HanaSnapshotStatusInfo | null>(null);
+  const [pinging, setPinging] = useState(false);
+  const [syncingSnapshot, setSyncingSnapshot] = useState(false);
+  const [pingFeedback, setPingFeedback] = useState<string | null>(null);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void biApi
+      .getHealthDiagnostics()
+      .then((res) => {
+        if (!active) return;
+        setLiveStatus(res.hana);
+        setSnapshotStatus(res.snapshot);
+      })
+      .catch(() => {
+        // Keep initial bootstrap status if health endpoint is temporarily unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handlePingHana = async () => {
+    setPinging(true);
+    setPingFeedback(null);
+    try {
+      const res = await biApi.pingHana();
+      setLiveStatus(res.hana);
+      if (res.snapshot) setSnapshotStatus(res.snapshot);
+      if (res.ok) {
+        setPingFeedback(
+          `SELECT 1 FROM DUMMY 真握手通过（${res.latencyMs}ms）· HANA 时间: ${res.serverTimestamp ?? 'OK'}`,
+        );
+      } else {
+        setPingFeedback(`握手未通过：${res.error ?? res.hana.message}`);
+      }
+    } catch (err) {
+      setPingFeedback(
+        `探测请求失败：${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      setPinging(false);
+    }
+  };
+
+  const handleSyncSnapshot = async () => {
+    setSyncingSnapshot(true);
+    setSyncFeedback(null);
+    try {
+      const res = await biApi.syncHanaSnapshot();
+      setLiveStatus(res.hana);
+      setSnapshotStatus(res.snapshot);
+      if (res.ok && res.meta) {
+        setSyncFeedback(
+          `落盘快照同步完成（${res.meta.durationMs}ms）· 明细 ${res.meta.rowCounts.salesLines.toLocaleString()} 行 / 抬头 ${res.meta.rowCounts.invoiceHeaders.toLocaleString()} 行 / 在手 ${res.meta.rowCounts.openOrders.toLocaleString()} 行`,
+        );
+      } else {
+        setSyncFeedback(`未更新落盘快照：${res.error ?? '已保留上一版可用快照'}`);
+      }
+    } catch (err) {
+      setSyncFeedback(
+        `快照触发失败：${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      setSyncingSnapshot(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -31,40 +107,110 @@ export function HowToView({
         </div>
       </div>
 
-      {/* Data Source & Connection Summary */}
+      {/* Data Source, Handshake & Overnight Disk Snapshot Diagnostics */}
       <section className={palette.panelBorder}>
         <div className={`px-3 py-1.5 text-xs ${palette.panelHeader}`}>
-          数据源连接与当前账号权限摘要
+          数据源连接、低压熔断保护与凌晨落盘快照诊断面板
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200 text-xs">
-          <div className="p-3 space-y-1">
-            <div className="text-slate-500">SAP HANA 网关模式</div>
+          <div className="p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500">① 真握手探活与连接池限流</span>
+              <button
+                type="button"
+                disabled={pinging}
+                onClick={() => void handlePingHana()}
+                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                {pinging ? '探测中...' : '实时握手测试'}
+              </button>
+            </div>
             <div className="font-semibold text-slate-900">
-              {hanaStatus.mode === 'hana'
-                ? 'SAP HANA 直连模式（Live Dual Pool）'
+              {liveStatus.mode === 'hana'
+                ? liveStatus.verified
+                  ? 'SAP HANA 直连模式（已通过 DUMMY 真握手）'
+                  : 'SAP HANA 连接池已就绪（待握手/异常）'
                 : '内置镜像预览模式（HANA .env 留空待填）'}
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed">
-              {hanaStatus.message}。在 <code className="bg-slate-100 px-1 rounded">bi-gateway-fastify/.env</code> 填入 HANA 连接参数重启即可直连生产数仓。
+              {liveStatus.message}
+              <br />
+              只读池上限 {liveStatus.readPoolMax ?? 3} · 并发限流 ≤{' '}
+              {liveStatus.maxConcurrentQueries ?? 2}（当前活跃 {liveStatus.activeQueries ?? 0} / 排队{' '}
+              {liveStatus.queuedQueries ?? 0}）· 熔断器：
+              <span
+                className={
+                  liveStatus.circuitState === 'OPEN'
+                    ? 'font-semibold text-red-700'
+                    : 'font-semibold text-emerald-700'
+                }
+              >
+                {liveStatus.circuitState ?? 'CLOSED'}
+              </span>
             </p>
+            {pingFeedback && (
+              <div
+                className={`rounded px-2 py-1 text-[11px] ${
+                  liveStatus.verified
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : 'bg-amber-50 text-amber-900 border border-amber-200'
+                }`}
+              >
+                {pingFeedback}
+              </div>
+            )}
           </div>
+
+          <div className="p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500">② 凌晨单次拉取落盘与崩库兜底</span>
+              {user.canEditMasterData && (
+                <button
+                  type="button"
+                  disabled={syncingSnapshot || liveStatus.mode !== 'hana'}
+                  onClick={() => void handleSyncSnapshot()}
+                  className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {syncingSnapshot ? '拉取中...' : '手动拉取落盘快照'}
+                </button>
+              )}
+            </div>
+            <div className="font-semibold text-slate-900">
+              {snapshotStatus?.dataOrigin === 'hana-snapshot'
+                ? '当前切片数据源：HANA 落盘快照（白天零 HANA 压力）'
+                : '当前切片数据源：内置镜像（尚未拉取 HANA 落盘快照）'}
+            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              定时策略：{snapshotStatus?.scheduleLabel ?? '每日 03:00 低峰单次拉取（近 3 年）'}
+              <br />
+              上次落盘：{snapshotStatus?.lastSyncedAt ? snapshotStatus.lastSyncedAt.replace('T', ' ').slice(0, 19) + ' UTC' : '暂无本地 HANA 快照'}
+              {snapshotStatus && (
+                <>
+                  <br />
+                  快照行数：明细 {snapshotStatus.rowCounts.salesLines.toLocaleString()} / 抬头{' '}
+                  {snapshotStatus.rowCounts.invoiceHeaders.toLocaleString()} / 在手{' '}
+                  {snapshotStatus.rowCounts.openOrders.toLocaleString()} · 崩库兜底：
+                  {snapshotStatus.fallbackEnabled ? `已开启（已兜底 ${snapshotStatus.fallbackCount} 次）` : '未开启'}
+                </>
+              )}
+            </p>
+            {syncFeedback && (
+              <div className="rounded px-2 py-1 text-[11px] bg-slate-50 text-slate-800 border border-slate-200">
+                {syncFeedback}
+              </div>
+            )}
+          </div>
+
           <div className="p-3 space-y-1">
-            <div className="text-slate-500">当前登录角色与数据范围</div>
+            <div className="text-slate-500">当前登录角色与双模式路由</div>
             <div className="font-semibold text-slate-900">
               {user.displayName} · {user.roleTitle}
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed">
-              行级隔离范围：<span className="font-mono">{user.scopeType} ({user.scopeValue})</span> · 成本/毛利列：
-              {user.canViewCost ? '授权可见 (CAN_VIEW_COST=1)' : '已在服务端物理剔除 (CAN_VIEW_COST=0)'}
-            </p>
-          </div>
-          <div className="p-3 space-y-1">
-            <div className="text-slate-500">双模式查询路由引擎</div>
-            <div className="font-semibold text-slate-900">
-              Mode A 切片 ({sliceWindowYears.join('/')}) + Mode B 实时查 HANA
-            </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              近 3 年交互走用户专属脱敏切片毫秒级响应；Invoice Search 与跨历史年份自动穿透 Fastify 参数化 SQL 查询。
+              行级隔离：<span className="font-mono">{user.scopeType} ({user.scopeValue})</span> · 成本/毛利列：
+              {user.canViewCost ? '授权可见 (CAN_VIEW_COST=1)' : '服务端物理剔除 (CAN_VIEW_COST=0)'}
+              <br />
+              Mode A 切片 ({sliceWindowYears.join('/')}) 零压直出；Mode B 实时查 HANA 并在崩库/熔断时自动无缝降级到本地快照。
             </p>
           </div>
         </div>

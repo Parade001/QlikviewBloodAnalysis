@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { authGuardHook } from '../plugins/authGuard';
 import { hanaPool } from '../plugins/hanaPool';
 import { biDataEngine } from '../services/biDataEngine';
+import { hanaSnapshotService } from '../services/hanaSnapshotService';
 
 export async function bootstrapRoutes(app: FastifyInstance): Promise<void> {
   app.get(
@@ -28,6 +29,7 @@ export async function bootstrapRoutes(app: FastifyInstance): Promise<void> {
       return {
         user,
         hanaStatus: hanaPool.getStatus(),
+        snapshotStatus: hanaSnapshotService.getStatus(),
         batchId: biDataEngine.batchId,
         etlDate: biDataEngine.etlDate,
         sliceWindowYears: biDataEngine.sliceWindowYears,
