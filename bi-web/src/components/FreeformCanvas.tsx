@@ -39,6 +39,14 @@ import { getSkinPalette } from './skinStyles';
 export interface FreeformPanelDef {
   id: string;
   title: string;
+  /** 'panel' = standard titled window card; 'button-tile' = compact draggable/foldable/resizable action button */
+  variant?: 'panel' | 'button-tile';
+  /** Optional icon rendered inside button-tile (especially visible when folded into compact chip) */
+  tileIcon?: ReactNode;
+  /** Style classes applied to button-tile container (e.g. active/idle skin colors) */
+  tileClassName?: string;
+  /** Click action fired on button-tile when pointer didn't drag */
+  onTileClick?: () => void;
   headerRight?: ReactNode;
   content: ReactNode;
   /** Optional class override for content container */
@@ -165,7 +173,7 @@ export function FreeformCanvas({
 
   // Drag state stored in ref to avoid re-renders on pointermove setup
   const interactionRef = useRef<{
-    mode: 'drag' | 'resize-se' | 'resize-sw' | 'resize-e' | 'resize-w' | 'resize-s';
+    mode: 'drag' | 'tile-drag' | 'resize-se' | 'resize-sw' | 'resize-e' | 'resize-w' | 'resize-s';
     id: string;
     startClientX: number;
     startClientY: number;
@@ -173,6 +181,8 @@ export function FreeformCanvas({
     startY: number;
     startW: number;
     startH: number;
+    moved: boolean;
+    onTileClick?: () => void;
   } | null>(null);
 
   const startDrag = (id: string, e: ReactPointerEvent<HTMLElement>) => {
@@ -195,8 +205,40 @@ export function FreeformCanvas({
       startY: rect.y,
       startW: rect.w,
       startH: rect.h,
+      moved: true,
     };
     updateLayout((prev) => bringPanelToFront(prev, id), false);
+  };
+
+  const startTileInteraction = (
+    panel: FreeformPanelDef,
+    e: ReactPointerEvent<HTMLElement>,
+  ) => {
+    const targetEl = e.target as HTMLElement;
+    if (targetEl.closest('[data-tile-control="true"]')) return;
+
+    const rect = layout[panel.id];
+    if (!rect) return;
+
+    if (locked || !isDesktop) {
+      panel.onTileClick?.();
+      return;
+    }
+
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    interactionRef.current = {
+      mode: 'tile-drag',
+      id: panel.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startX: rect.x,
+      startY: rect.y,
+      startW: rect.w,
+      startH: rect.h,
+      moved: false,
+      onTileClick: panel.onTileClick,
+    };
   };
 
   const startResize = (
@@ -221,6 +263,7 @@ export function FreeformCanvas({
       startY: rect.y,
       startW: rect.w,
       startH: rect.h,
+      moved: true,
     };
     updateLayout((prev) => bringPanelToFront(prev, id), false);
   };
@@ -232,6 +275,22 @@ export function FreeformCanvas({
     const dx = e.clientX - active.startClientX;
     const dy = e.clientY - active.startClientY;
     const snap = !e.altKey;
+
+    if (active.mode === 'tile-drag') {
+      if (!active.moved && Math.hypot(dx, dy) < 4) return;
+      if (!active.moved) {
+        active.moved = true;
+        setActiveDragId(active.id);
+      }
+      hasCustomizedRef.current = true;
+      setLayout((prev) =>
+        movePanel(prev, active.id, active.startX + dx, active.startY + dy, {
+          maxWidth: canvasWidth,
+          snap,
+        }),
+      );
+      return;
+    }
 
     if (active.mode === 'drag') {
       hasCustomizedRef.current = true;
@@ -269,9 +328,17 @@ export function FreeformCanvas({
   };
 
   const handlePointerUp = () => {
-    if (!interactionRef.current) return;
+    const active = interactionRef.current;
+    if (!active) return;
     interactionRef.current = null;
     setActiveDragId(null);
+
+    if (active.mode === 'tile-drag' && !active.moved) {
+      active.onTileClick?.();
+      updateLayout((prev) => bringPanelToFront(prev, active.id), false);
+      return;
+    }
+
     setLayout((current) => {
       schedulePersist(current);
       return current;
@@ -304,11 +371,13 @@ export function FreeformCanvas({
     ? Math.max(baseCanvasHeight, dockRect.y + dockRect.h + 12)
     : baseCanvasHeight;
 
-  // Mobile / tablet fallback: clean stacked cards
+  // Mobile / tablet fallback: clean stacked cards + grouped button tiles
   if (!isDesktop) {
+    const regularPanels = panels.filter((p) => p.variant !== 'button-tile');
+    const buttonTiles = panels.filter((p) => p.variant === 'button-tile');
     return (
       <div className="space-y-3">
-        {panels.map((panel) => (
+        {regularPanels.map((panel) => (
           <section key={panel.id} className={palette.panelBorder}>
             <div
               className={`px-2.5 py-1 text-xs flex items-center justify-between gap-2 ${palette.panelHeader}`}
@@ -319,6 +388,23 @@ export function FreeformCanvas({
             <div className={panel.bodyClassName ?? ''}>{panel.content}</div>
           </section>
         ))}
+        {buttonTiles.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {buttonTiles.map((tile) => (
+              <button
+                key={tile.id}
+                type="button"
+                onClick={() => tile.onTileClick?.()}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xs px-2.5 py-2 text-xs transition-colors whitespace-nowrap ${
+                  tile.tileClassName ?? ''
+                }`}
+              >
+                {tile.tileIcon}
+                <span className="truncate">{tile.title}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {anchoredDock && <div>{anchoredDock.content}</div>}
       </div>
     );
@@ -390,6 +476,165 @@ export function FreeformCanvas({
           const isDragging = activeDragId === panel.id;
           const isMax = Boolean(rect.maximized);
           const isMin = Boolean(rect.minimized);
+
+          // Compact draggable / foldable / resizable button-tile widget (e.g. Sales 8 sub-view buttons)
+          if (panel.variant === 'button-tile') {
+            const tileBoxStyle = {
+              left: `${rect.x}px`,
+              top: `${rect.y}px`,
+              width: isMin ? '62px' : `${rect.w}px`,
+              height: isMin ? '28px' : `${rect.h}px`,
+              zIndex: rect.zIndex,
+            };
+
+            return (
+              <div
+                key={panel.id}
+                data-panel-id={panel.id}
+                data-panel-variant="button-tile"
+                data-minimized={isMin ? 'true' : 'false'}
+                data-z-index={rect.zIndex}
+                style={tileBoxStyle}
+                className={`group/tile absolute flex items-center rounded-xs overflow-hidden select-none transition-shadow ${
+                  panel.tileClassName ?? palette.subViewBtnIdle
+                } ${
+                  isDragging
+                    ? 'shadow-xl ring-2 ring-blue-500/70'
+                    : 'shadow-xs hover:shadow-md'
+                }`}
+              >
+                <div
+                  data-drag-handle={panel.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={panel.title}
+                  title={
+                    isMin
+                      ? `${panel.title}（已折叠 · 点击切换视图或拖拽移动，点击右侧按钮展开）`
+                      : `${panel.title}（点击切换视图 · 按住拖拽自由移动 · 右侧可折叠/置底）`
+                  }
+                  onPointerDown={(e) => startTileInteraction(panel, e)}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      panel.onTileClick?.();
+                    }
+                  }}
+                  className={`flex-1 min-w-0 h-full flex items-center ${
+                    isMin ? 'justify-start pl-2.5 pr-6' : 'justify-center gap-1.5 pl-5 pr-8'
+                  } text-xs ${!locked ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
+                >
+                  {!locked && !isMin && (
+                    <GripHorizontal
+                      className="absolute left-1.5 top-1/2 -translate-y-1/2 h-3 w-3 opacity-55 group-hover/tile:opacity-100 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {panel.tileIcon}
+                  {!isMin && <span className="truncate">{panel.title}</span>}
+                </div>
+
+                {/* Compact Fold & Send-to-Back Controls */}
+                {!locked && (
+                  <div
+                    data-tile-control="true"
+                    className={`absolute right-0.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity ${
+                      isMin
+                        ? 'opacity-90'
+                        : 'opacity-45 group-hover/tile:opacity-100 focus-within:opacity-100'
+                    }`}
+                  >
+                    {!isMin && (
+                      <button
+                        type="button"
+                        data-tile-control="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateLayout((prev) => sendPanelToBack(prev, panel.id), true);
+                        }}
+                        aria-label={`置底 ${panel.title}`}
+                        title="置于底层"
+                        className="p-0.5 rounded hover:bg-black/25 transition-colors"
+                      >
+                        <ArrowDownToLine className="h-2.5 w-2.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-tile-control="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateLayout((prev) => togglePanelMinimized(prev, panel.id), true);
+                      }}
+                      aria-label={isMin ? `展开 ${panel.title}` : `折叠 ${panel.title}`}
+                      title={isMin ? '展开按钮' : '折叠为小图标'}
+                      className="p-0.5 rounded hover:bg-black/25 transition-colors"
+                    >
+                      {isMin ? (
+                        <Maximize2 className="h-2.5 w-2.5" />
+                      ) : (
+                        <Minimize2 className="h-2.5 w-2.5" />
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {/* Edge & Corner Resize Handles for Button Tile */}
+                {!locked && !isMin && (
+                  <>
+                    <div
+                      data-tile-control="true"
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label={`从左侧调整 ${panel.title} 宽度`}
+                      onPointerDown={(e) => startResize(panel.id, 'resize-w', e)}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={handlePointerUp}
+                      className="absolute left-0 top-0 bottom-2 w-1 cursor-ew-resize hover:bg-white/40"
+                    />
+                    <div
+                      data-tile-control="true"
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label={`调整 ${panel.title} 宽度`}
+                      onPointerDown={(e) => startResize(panel.id, 'resize-e', e)}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={handlePointerUp}
+                      className="absolute right-0 top-0 bottom-2 w-1 cursor-ew-resize hover:bg-white/40"
+                    />
+                    <div
+                      data-tile-control="true"
+                      role="separator"
+                      aria-orientation="horizontal"
+                      aria-label={`调整 ${panel.title} 高度`}
+                      onPointerDown={(e) => startResize(panel.id, 'resize-s', e)}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={handlePointerUp}
+                      className="absolute left-2 right-2 bottom-0 h-1 cursor-ns-resize hover:bg-white/40"
+                    />
+                    <div
+                      data-tile-control="true"
+                      data-resize-handle={panel.id}
+                      role="separator"
+                      aria-label={`自由缩放 ${panel.title}`}
+                      onPointerDown={(e) => startResize(panel.id, 'resize-se', e)}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={handlePointerUp}
+                      className="absolute right-0 bottom-0 h-2.5 w-2.5 cursor-nwse-resize"
+                      title="拖拽缩放按钮宽高"
+                    />
+                  </>
+                )}
+              </div>
+            );
+          }
 
           const boxStyle = isMax
             ? {

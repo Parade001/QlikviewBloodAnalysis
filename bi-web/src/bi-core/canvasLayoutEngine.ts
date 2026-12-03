@@ -88,6 +88,12 @@ export function isLayoutCompatible(
     return false;
   }
 
+  const templateHasSubBtns = templates.some((t) => t.id.startsWith('subbtn-'));
+  const persistedHasSubBtns = rawKeys.some((k) => k.startsWith('subbtn-'));
+  if (templateHasSubBtns && !persistedHasSubBtns) {
+    return false;
+  }
+
   return templates.some((t) => Boolean(raw[t.id] && typeof raw[t.id] === 'object'));
 }
 

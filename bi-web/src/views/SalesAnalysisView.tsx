@@ -100,7 +100,7 @@ const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_PERIODS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
-// Unified 1436px layout combining Left Filter Cards (x=0..244) + QlikView Sales Analysis (x=256..1436)
+// Unified 1436px layout combining Left Filter Cards (x=0..244) + Sales Analysis + 8 individual draggable sub-view buttons centered below main-visual
 const SALES_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
   ...LEFT_RAIL_PANEL_TEMPLATES,
   { id: 'year-slicer', x: LEFT_RAIL_OFFSET_X, y: 0, w: 288, h: 86, minW: 190, minH: 76, zIndex: 5 },
@@ -110,6 +110,21 @@ const SALES_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
   { id: 'sales-kpi', x: LEFT_RAIL_OFFSET_X + 892, y: 0, w: 288, h: 190, minW: 185, minH: 150, zIndex: 9 },
   { id: 'sales-by-year', x: LEFT_RAIL_OFFSET_X + 892, y: 198, w: 288, h: 156, minW: 185, minH: 110, zIndex: 10 },
   { id: 'year-month-grid', x: LEFT_RAIL_OFFSET_X + 892, y: 362, w: 288, h: 332, minW: 185, minH: 130, zIndex: 11 },
+  // 8 individual sub-view buttons: default 2x4 grid centered directly below main-visual (x=292..1100, y=614..694)
+  ...SUB_VIEW_BUTTONS.map((btn, idx) => {
+    const col = idx % 4;
+    const row = Math.floor(idx / 4);
+    return {
+      id: `subbtn-${btn.id}`,
+      x: LEFT_RAIL_OFFSET_X + 36 + col * 204,
+      y: 614 + row * 44,
+      w: 196,
+      h: 36,
+      minW: 112,
+      minH: 30,
+      zIndex: 12 + idx,
+    };
+  }),
 ];
 
 export function SalesAnalysisView({
@@ -540,6 +555,19 @@ export function SalesAnalysisView({
         </div>
       ),
     },
+    ...SUB_VIEW_BUTTONS.map<FreeformPanelDef>((btn) => {
+      const Icon = btn.icon;
+      const isActive = state.activeSubView === btn.id;
+      return {
+        id: `subbtn-${btn.id}`,
+        title: btn.label,
+        variant: 'button-tile',
+        tileIcon: <Icon className="h-3.5 w-3.5 shrink-0" />,
+        tileClassName: isActive ? palette.subViewBtnActive : palette.subViewBtnIdle,
+        onTileClick: () => onSelectSubView(btn.id),
+        content: null,
+      };
+    }),
   ];
 
   return (
@@ -629,34 +657,6 @@ export function SalesAnalysisView({
         onPersistLayout={onPersistLayout}
         baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
         minHeight={704}
-        anchoredDock={{
-          anchorPanelId: 'main-visual',
-          height: 80,
-          gapY: 12,
-          minWidth: 540,
-          maxWidth: 820,
-          content: (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {SUB_VIEW_BUTTONS.map((btn) => {
-                const Icon = btn.icon;
-                const isActive = state.activeSubView === btn.id;
-                return (
-                  <button
-                    key={btn.id}
-                    type="button"
-                    onClick={() => onSelectSubView(btn.id)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xs px-2.5 py-2 text-xs transition-colors whitespace-nowrap shadow-xs ${
-                      isActive ? palette.subViewBtnActive : palette.subViewBtnIdle
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{btn.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ),
-        }}
       />
     </div>
   );

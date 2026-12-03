@@ -172,3 +172,39 @@ test('computeAnchoredDockRect centers dock directly under main-visual and clamps
   // When maximized, dock returns null so caller can render fallback footer cleanly
   assert.equal(computeAnchoredDockRect({ ...mainRect, maximized: true }, 1436), null);
 });
+
+test('individual subbtn-* tiles move, resize, fold independently and upgrade older layouts cleanly', () => {
+  const templates: CanvasPanelTemplate[] = [
+    { id: 'rail-current-selections', x: 0, y: 0, w: 244, h: 126, minW: 168, minH: 92 },
+    { id: 'main-visual', x: 256, y: 94, w: 880, h: 508, minW: 360, minH: 260 },
+    { id: 'subbtn-sales-analysis', x: 292, y: 614, w: 196, h: 36, minW: 112, minH: 30 },
+    { id: 'subbtn-top-10-groups', x: 904, y: 658, w: 196, h: 36, minW: 112, minH: 30 },
+  ];
+
+  // Stale layout without subbtn-* keys is discarded so buttons land neatly under main-visual
+  const preBtnLayout = {
+    'rail-current-selections': { x: 0, y: 0, w: 244, h: 126, zIndex: 1 },
+    'main-visual': { x: 256, y: 94, w: 880, h: 600, zIndex: 2 },
+  };
+  assert.equal(isLayoutCompatible(templates, preBtnLayout), false);
+
+  let layout = mergePersistedLayout(templates, preBtnLayout, 1436, 1436);
+  assert.equal(layout['main-visual'].h, 508);
+  assert.equal(layout['subbtn-sales-analysis'].x, 292);
+  assert.equal(layout['subbtn-sales-analysis'].y, 614);
+
+  // Moving main-visual does NOT force subbtn-sales-analysis to move
+  layout = movePanel(layout, 'main-visual', 320, 120, { maxWidth: 1436, snap: true });
+  assert.equal(layout['subbtn-sales-analysis'].x, 292);
+  assert.equal(layout['subbtn-sales-analysis'].y, 614);
+
+  // Moving, resizing, and folding a single button tile works independently
+  layout = movePanel(layout, 'subbtn-sales-analysis', 60, 220, { maxWidth: 1436, snap: true });
+  layout = resizePanel(layout, 'subbtn-sales-analysis', 260, 48, { maxWidth: 1436, snap: true });
+  layout = togglePanelMinimized(layout, 'subbtn-top-10-groups');
+
+  assert.equal(layout['subbtn-sales-analysis'].x, 64);
+  assert.equal(layout['subbtn-sales-analysis'].w, 264);
+  assert.equal(layout['subbtn-top-10-groups'].minimized, true);
+  assert.equal(layout['subbtn-sales-analysis'].minimized, false);
+});
