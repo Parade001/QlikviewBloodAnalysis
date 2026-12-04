@@ -251,3 +251,93 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('syncFromHana handles >150,000 rows in a single year chunk without V8 call stack overflow', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hana-snap-large-'));
+  const origSales = biDataEngine.salesLines;
+  const origHeaders = biDataEngine.invoiceHeaders;
+  const origOpen = biDataEngine.openOrders;
+  const origBatch = biDataEngine.batchId;
+  const origEtlDate = biDataEngine.etlDate;
+  const origOrigin = biDataEngine.dataOrigin;
+
+  try {
+    const LARGE_COUNT = 150_000;
+    const sampleRow = {
+      COMPANY_CODE: 'FFI',
+      COMPANY_NAME: 'Fusion Furniture',
+      INVOICE_NO: 'INV-BIG-1',
+      INVOICE_LINE_NO: 1,
+      ORDER_NO: 'ORD-BIG-1',
+      INVOICE_DATE: '2026-11-15',
+      ORDER_DATE: '2026-10-20',
+      REQUEST_DATE: '2026-11-15',
+      CALENDAR_YEAR: 2026,
+      CALENDAR_QUARTER: 'Q4',
+      CALENDAR_MONTH: 11,
+      MONTH_SHORT_NAME: 'Nov',
+      YEAR_MONTH: 'Nov-2026',
+      FISCAL_YEAR: '2027',
+      FISCAL_QUARTER: 'Q3',
+      FISCAL_PERIOD: '08',
+      CUSTOMER_KEY: 'FFI-3190',
+      CUSTOMER_CODE: '3190',
+      CUSTOMER_NAME: 'Raymour & Flanigan',
+      CUSTOMER_NAME_NUMBER: 'Raymour & Flanigan (3190)',
+      CUSTOMER_GROUP_SFI: 'Raymour & Flanigan',
+      SALES_REP_NAME: 'Brad Pyne',
+      SALES_MANAGER_NAME: 'Al Matthews',
+      STYLE: '7004-15',
+      STYLE_GROUP: '28',
+      PRODUCT_TYPE_L1: 'Stationary',
+      COVER_TYPE_NAME: 'Fabric',
+      QTY_SHIPPED: 1,
+      GROSS_SALES: 100,
+      ORDER_DISCOUNT_AMT: 0,
+      NET_SALE_AMT: 100,
+      SHIPPED_ITEM_VOLUME: 1,
+      TOTAL_COST: 60,
+      GROSS_MARGIN_AMT: 40,
+      IS_CREDIT_MEMO: 0,
+      IS_ZERO_DOLLAR_LINE: 0,
+    };
+
+    const largePool: HanaPoolLike = {
+      getConnection(cb) {
+        cb(null, {
+          exec<T>(sql: string, params: unknown[], execCb: (err?: Error | null, rows?: T[]) => void) {
+            if (/FROM DUMMY/i.test(sql)) {
+              execCb(null, [{ OK: 1, HANA_NOW: '2026-12-04 16:30:00' } as unknown as T]);
+              return;
+            }
+            if (/V_FR_SALES_LINE_DETAIL/i.test(sql) && Number(params[0]) === 2026) {
+              const rows = new Array(LARGE_COUNT).fill(sampleRow) as unknown as T[];
+              execCb(null, rows);
+              return;
+            }
+            execCb(null, []);
+          },
+          disconnect() {},
+        });
+      },
+      clear() {},
+    };
+
+    const poolMgr = new HanaDualPoolManager();
+    poolMgr.attachMockPoolsForTest(largePool, undefined, largePool);
+    const svc = new HanaSnapshotService({ sliceDir: tmpDir, pool: poolMgr });
+
+    const res = await svc.syncFromHana('large-chunk-stack-test');
+    assert.equal(res.ok, true);
+    assert.equal(res.meta?.rowCounts.salesLines, LARGE_COUNT);
+    assert.equal(biDataEngine.salesLines.length, LARGE_COUNT);
+  } finally {
+    biDataEngine.salesLines = origSales;
+    biDataEngine.invoiceHeaders = origHeaders;
+    biDataEngine.openOrders = origOpen;
+    biDataEngine.batchId = origBatch;
+    biDataEngine.etlDate = origEtlDate;
+    biDataEngine.dataOrigin = origOrigin;
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});

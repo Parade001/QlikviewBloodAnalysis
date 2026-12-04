@@ -161,7 +161,9 @@ function appendWhereClauses(
     if (!col) continue;
     const placeholders = values.map(() => '?').join(', ');
     clauses.push(`${tableAlias}."${col}" IN (${placeholders})`);
-    params.push(...values);
+    for (let i = 0; i < values.length; i += 1) {
+      params.push(values[i]);
+    }
   }
 
   for (const [dimKey, values] of Object.entries(filters.exclude ?? {})) {
@@ -171,7 +173,9 @@ function appendWhereClauses(
     if (!col) continue;
     const placeholders = values.map(() => '?').join(', ');
     clauses.push(`${tableAlias}."${col}" NOT IN (${placeholders})`);
-    params.push(...values);
+    for (let i = 0; i < values.length; i += 1) {
+      params.push(values[i]);
+    }
   }
 
   return clauses;

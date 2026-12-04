@@ -442,16 +442,19 @@ FROM "ADS"."V_FR_SALES_LINE_DETAIL"
 WHERE "CALENDAR_YEAR" = ?
 LIMIT ?`;
 
-        const rawSales: Record<string, unknown>[] = [];
+        // 逐行循环映射写入（严禁使用 push(...chunk) 展开超过 ~12万行会触发 V8 Maximum call stack size exceeded，同时避免保留双份原始大数组）
+        const salesLines: SalesLineRecord[] = [];
         for (const year of yearsDesc) {
-          const remaining = maxRows - rawSales.length;
+          const remaining = maxRows - salesLines.length;
           if (remaining <= 0) break;
           const chunk = await this.pool.querySnapshot<Record<string, unknown>>(
             salesSqlByYear,
             [year, remaining],
             { timeoutMs: pullTimeoutMs },
           );
-          rawSales.push(...chunk);
+          for (let i = 0; i < chunk.length; i += 1) {
+            salesLines.push(mapHanaSalesLine(chunk[i]));
+          }
           await breatheBetweenChunks();
         }
 
@@ -468,16 +471,18 @@ FROM "ADS"."V_FR_INVOICE_SEARCH"
 WHERE "INVOICE_YEAR" = ?
 LIMIT ?`;
 
-        const rawHeaders: Record<string, unknown>[] = [];
+        const invoiceHeaders: InvoiceHeaderRecord[] = [];
         for (const year of yearsDesc) {
-          const remaining = maxRows - rawHeaders.length;
+          const remaining = maxRows - invoiceHeaders.length;
           if (remaining <= 0) break;
           const chunk = await this.pool.querySnapshot<Record<string, unknown>>(
             headersSqlByYear,
             [year, remaining],
             { timeoutMs: pullTimeoutMs },
           );
-          rawHeaders.push(...chunk);
+          for (let i = 0; i < chunk.length; i += 1) {
+            invoiceHeaders.push(mapHanaInvoiceHeader(chunk[i]));
+          }
           await breatheBetweenChunks();
         }
 
@@ -500,10 +505,10 @@ LIMIT ?`;
           [maxRows],
           { timeoutMs: pullTimeoutMs },
         );
-
-        const salesLines = rawSales.map(mapHanaSalesLine);
-        const invoiceHeaders = rawHeaders.map(mapHanaInvoiceHeader);
-        const openOrders = rawOpen.map(mapHanaOpenOrder);
+        const openOrders: OpenOrderRecord[] = [];
+        for (let i = 0; i < rawOpen.length; i += 1) {
+          openOrders.push(mapHanaOpenOrder(rawOpen[i]));
+        }
 
         const syncedAt = new Date().toISOString();
         const stamp = syncedAt.replace(/[-:TZ.]/g, '').slice(0, 14);

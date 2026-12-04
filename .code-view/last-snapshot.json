@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-04 07:51:55",
+  "capturedAt": "2026-12-04 09:07:56",
   "fileCount": 177,
   "files": {
     ".githooks/pre-commit": {
@@ -915,9 +915,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/hanaSnapshotService.test.ts": {
-      "hash": "a8546287ae5dde851afdb90219e12e2d312e4707622bdcbc0744ce4bfbf408e1",
-      "lineCount": 254,
-      "sizeBytes": 9696,
+      "hash": "6aeeaaf82ff2d6351e0c10a0839a15f45b18a912f9985c081e8867e310e75f80",
+      "lineCount": 344,
+      "sizeBytes": 12810,
       "previewHead": [
         "import assert from 'node:assert/strict';",
         "import fs from 'node:fs/promises';",
@@ -934,9 +934,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/hanaSnapshotService.ts": {
-      "hash": "e9247c96a48c1fc1027af795109bbfba781d48b4372914d3a65ce4c2e2c721bb",
-      "lineCount": 617,
-      "sizeBytes": 24527,
+      "hash": "834ed9a27541bf7e2e019d8628a48d2da493c5af29a97377d79cc0ff54770815",
+      "lineCount": 622,
+      "sizeBytes": 24872,
       "previewHead": [
         "import fs from 'node:fs/promises';",
         "import path from 'node:path';",
@@ -991,9 +991,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/queryBuilder.ts": {
-      "hash": "ddd175016014c06e011f5a98313d8617e6218794fbeaa2029570048951910575",
-      "lineCount": 324,
-      "sizeBytes": 13235,
+      "hash": "d350b459f069b7c63be6b22131511c2413ac35e4946da8a981a915eed599777f",
+      "lineCount": 328,
+      "sizeBytes": 13349,
       "previewHead": [
         "import type { BiUserContext } from '../plugins/authGuard';",
         "",
