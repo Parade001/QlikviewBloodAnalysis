@@ -98,7 +98,7 @@ test('blank SAP HANA datasource XML is valid and keeps all credentials empty', (
   const xml = fs.readFileSync(dsPath, 'utf-8');
 
   validateBalancedXml(xml, '00_HANA数据连接配置模板_datasource.xml');
-  assert.match(xml, /DS_SM_FFI_HANA/);
+  assert.match(xml, /<Name><!\[CDATA\[SAP HANA\]\]><\/Name>/);
   assert.match(xml, /DS_SM_FFI_HANA_WRITE/);
   assert.match(xml, /com\.sap\.db\.jdbc\.Driver/);
   assert.match(xml, /SELECT 1 FROM DUMMY/);
@@ -170,12 +170,14 @@ test('all 6 FineReport .cpt files have balanced XML, row-level auth, and query s
       `${fileName} must order by SELECT alias directly instead of re-wrapping SUM(SHIP_AMT/OPEN_AMT) in SAP HANA`,
     );
 
+    assert.match(xml, /<DatabaseName><!\[CDATA\[SAP HANA\]\]><\/DatabaseName>/, `${fileName} must bind SAP HANA datasource`);
+    assert.doesNotMatch(xml, /DS_SM_FFI_HANA/, `${fileName} must not contain legacy DS_SM_FFI_HANA datasource name`);
+
     if (fileName === '06_MasterData_Entry.cpt') {
-      assert.match(xml, /DS_SM_FFI_HANA_WRITE/, `${fileName} must use dedicated write datasource`);
+      assert.match(xml, /dsName="SAP HANA"/, `${fileName} write submitter must bind SAP HANA`);
       assert.match(xml, /schema="ODS"\s+name="EXCEL_FISCAL_CALENDAR"/);
       assert.match(xml, /schema="ODS"\s+name="EXCEL_SALES_MANAGERS_REPS"/);
     } else {
-      assert.match(xml, /DS_SM_FFI_HANA/, `${fileName} must bind read-only DS_SM_FFI_HANA`);
       assert.match(xml, /ADS\.V_FR_AUTH_USER_SCOPE/, `${fileName} must enforce row-level auth view`);
       assert.match(xml, /fine_username/, `${fileName} must bind $fine_username`);
       assert.match(xml, /replace\(/, `${fileName} must escape dynamic parameter quotes`);

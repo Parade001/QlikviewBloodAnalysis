@@ -15,9 +15,9 @@
 -->
 <DatasourceManager xmlVersion="20170720" releaseVersion="10.0.0">
   <ConnectionMap>
-    <!-- 1. 只读分析主连接: 供 01~05 号分析/检索报表使用 (指向 ADS 宽表视图) -->
+    <!-- 1. 主连接: 供 01~06 全部 CPT 报表模板统一绑定 (指向 SAP HANA) -->
     <Connection class="com.fr.data.impl.JDBCDatabaseConnection">
-      <Name><![CDATA[DS_SM_FFI_HANA]]></Name>
+      <Name><![CDATA[SAP HANA]]></Name>
       <DatabaseAttr/>
       <JDBCDatabaseAttr
         url=""
@@ -34,7 +34,7 @@
           validationQuery="SELECT 1 FROM DUMMY"
           testOnBorrow="true"
           testWhileIdle="true"
-          defaultReadOnly="true"/>
+          defaultReadOnly="false"/>
       </JDBCDatabaseAttr>
     </Connection>
 

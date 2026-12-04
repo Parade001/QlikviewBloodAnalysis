@@ -11,13 +11,13 @@
 
 | 序号 | 文件名 | 还原的设计师原稿 & WorkSheet 清单 | 绑定数据连接 | 绑定 SAP HANA 视图 / 表 | 核心特性与安全机制 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **00** | `00_HANA数据连接配置模板_datasource.xml` | SAP HANA JDBC 连接池配置模板（空白待填） | `DS_SM_FFI_HANA`（只读）<br>`DS_SM_FFI_HANA_WRITE`（填报） | `com.sap.db.jdbc.Driver` (`ngdbc.jar`) | `url`/`user`/`password` 全留空；开启 `validationQuery="SELECT 1 FROM DUMMY"` 与读写连接分离 |
-| **01** | `01_Sales_Dashboard.cpt` | **M1: Sales Analysis（8 Sheet 还原 9 张截图）**：<br>`Sales_Analysis` / `Customer_Style_Cover` / `Period_Comparison` / `Sales_Over_Time` / `Rep_Product_Mix` / `Sales_Pct_CoverType` / `Placements` / `Top10_Groups` + 完整 `Selections` 参数栏 | `DS_SM_FFI_HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_SALES_INVOICE_HEADER`<br>`ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | QlikView 红框侧边栏（`Sales` 统计卡 + `Sales by Year` + 零扇出抬头审计）、Top15 占比条、绿涨红跌同比、跨表 `Ship+Open` 聚合、按 `CAN_VIEW_COST` 隐藏毛利列 |
-| **02** | `02_FiscalSales_Analysis.cpt` | **M2: Fiscal Calendar - Sales Analysis（2 Sheet）**：<br>`Fiscal_Rep_Product_Mix`（1:1 还原财年原稿）<br>`Fiscal_YoY_Comparison`（CY vs PY 财年同比） | `DS_SM_FFI_HANA` | `ADS.V_FR_FISCAL_SALES_SUMMARY`<br>`ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 顶部 `Fiscal Year / Quarter / Period (01~12)` 多选器 + 右侧 `Sales` 统计与 `Sales by Fiscal Year` 独立侧边栏 + 业务员 `AUP` / `Overall AUP` 对比 |
-| **03** | `03_OpenOrders_Backlog.cpt` | **M3: Open Orders（2 Sheet 还原 2 张截图）**：<br>`Open_Orders`（17 列按订单分组含 `Total`）<br>`Open_Orders_NoTotals`（22 列平铺含 `Sold/Late/Tag1/Tag2`） | `DS_SM_FFI_HANA` | `ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`DW.FACT_OPEN_ORDERS`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 顶部并排红头 `Open Dollars` / `Open Qty` / `Backlog & Data Guard` 卡片；逾期浅红、负排产浅黄、`2066` 异常日期浅橙高亮；`Seats` 体积精确还原 |
-| **04** | `04_Invoice_Search.cpt` | **M4: Invoice Search（2 Sheet 还原上下分屏原稿）**：<br>`Invoice_Search`（同屏上 `Invoice Header` + 下 `Invoice Lines`）<br>`Invoice_Line_Drill`（单票 SKU 完整打印钻取页） | `DS_SM_FFI_HANA` | `ADS.V_FR_INVOICE_SEARCH`<br>`ADS.V_FR_SALES_LINE_DETAIL`<br>`DW.DIM_CALENDAR`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 万能搜索框 + `LIMIT 2000` 保护；点击上方蓝色 `Invoice#` 超链接即刻联动筛选下方 `Invoice Lines`；完整展示 `Fiscal Period/Qtr/Year` 与抬头-明细差额 |
-| **05** | `05_Adhoc_Pivot_Analyzer.cpt` | **M5: My Reports（1 Sheet 还原自助搭积木原稿）**：<br>`My_Reports`（左侧 `Pick Dimensions` + `Pick Metrics` 状态面板 + 右侧红头 `Report`） | `DS_SM_FFI_HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | **严格白名单 `CASE` 动态分组**（18 维度任选 3 级）；勾选 `Pick Metrics`（`Ship Qty/$ / Seats`、`Open Qty/$ / Seats`、`AUP`、`Margin %`）自动条件隐藏未选列 |
-| **06** | `06_MasterData_Entry.cpt` | **M6: 主数据应急填报（2 Sheet 统一红头视觉）**：<br>`FiscalCalendarEntry` / `SalesManagerEntry` | `DS_SM_FFI_HANA_WRITE` | `ODS.EXCEL_FISCAL_CALENDAR`<br>`ODS.EXCEL_SALES_MANAGERS_REPS` | 统一 SMI/FFI 红头边框风格；默认由 Java 自动同步 `MANWAHCRM` 3 张手工表，本模板留作管理员应急核查/维护 |
+| **00** | `00_HANA数据连接配置模板_datasource.xml` | SAP HANA JDBC 连接池配置模板（空白待填） | `SAP HANA`（统一主连接）<br>`DS_SM_FFI_HANA_WRITE`（可选写隔离） | `com.sap.db.jdbc.Driver` (`ngdbc.jar`) | `url`/`user`/`password` 全留空；开启 `validationQuery="SELECT 1 FROM DUMMY"` |
+| **01** | `01_Sales_Dashboard.cpt` | **M1: Sales Analysis（8 Sheet 还原 9 张截图）**：<br>`Sales_Analysis` / `Customer_Style_Cover` / `Period_Comparison` / `Sales_Over_Time` / `Rep_Product_Mix` / `Sales_Pct_CoverType` / `Placements` / `Top10_Groups` + 完整 `Selections` 参数栏 | `SAP HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_SALES_INVOICE_HEADER`<br>`ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | QlikView 红框侧边栏（`Sales` 统计卡 + `Sales by Year` + 零扇出抬头审计）、Top15 占比条、绿涨红跌同比、跨表 `Ship+Open` 聚合、按 `CAN_VIEW_COST` 隐藏毛利列 |
+| **02** | `02_FiscalSales_Analysis.cpt` | **M2: Fiscal Calendar - Sales Analysis（2 Sheet）**：<br>`Fiscal_Rep_Product_Mix`（1:1 还原财年原稿）<br>`Fiscal_YoY_Comparison`（CY vs PY 财年同比） | `SAP HANA` | `ADS.V_FR_FISCAL_SALES_SUMMARY`<br>`ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 顶部 `Fiscal Year / Quarter / Period (01~12)` 多选器 + 右侧 `Sales` 统计与 `Sales by Fiscal Year` 独立侧边栏 + 业务员 `AUP` / `Overall AUP` 对比 |
+| **03** | `03_OpenOrders_Backlog.cpt` | **M3: Open Orders（2 Sheet 还原 2 张截图）**：<br>`Open_Orders`（17 列按订单分组含 `Total`）<br>`Open_Orders_NoTotals`（22 列平铺含 `Sold/Late/Tag1/Tag2`） | `SAP HANA` | `ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`DW.FACT_OPEN_ORDERS`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 顶部并排红头 `Open Dollars` / `Open Qty` / `Backlog & Data Guard` 卡片；逾期浅红、负排产浅黄、`2066` 异常日期浅橙高亮；`Seats` 体积精确还原 |
+| **04** | `04_Invoice_Search.cpt` | **M4: Invoice Search（2 Sheet 还原上下分屏原稿）**：<br>`Invoice_Search`（同屏上 `Invoice Header` + 下 `Invoice Lines`）<br>`Invoice_Line_Drill`（单票 SKU 完整打印钻取页） | `SAP HANA` | `ADS.V_FR_INVOICE_SEARCH`<br>`ADS.V_FR_SALES_LINE_DETAIL`<br>`DW.DIM_CALENDAR`<br>`ADS.V_FR_AUTH_USER_SCOPE` | 万能搜索框 + `LIMIT 2000` 保护；点击上方蓝色 `Invoice#` 超链接即刻联动筛选下方 `Invoice Lines`；完整展示 `Fiscal Period/Qtr/Year` 与抬头-明细差额 |
+| **05** | `05_Adhoc_Pivot_Analyzer.cpt` | **M5: My Reports（1 Sheet 还原自助搭积木原稿）**：<br>`My_Reports`（左侧 `Pick Dimensions` + `Pick Metrics` 状态面板 + 右侧红头 `Report`） | `SAP HANA` | `ADS.V_FR_SALES_LINE_DETAIL`<br>`ADS.V_FR_OPEN_ORDERS_DETAIL`<br>`ADS.V_FR_AUTH_USER_SCOPE` | **严格白名单 `CASE` 动态分组**（18 维度任选 3 级）；勾选 `Pick Metrics`（`Ship Qty/$ / Seats`、`Open Qty/$ / Seats`、`AUP`、`Margin %`）自动条件隐藏未选列 |
+| **06** | `06_MasterData_Entry.cpt` | **M6: 主数据应急填报（2 Sheet 统一红头视觉）**：<br>`FiscalCalendarEntry` / `SalesManagerEntry` | `SAP HANA` | `ODS.EXCEL_FISCAL_CALENDAR`<br>`ODS.EXCEL_SALES_MANAGERS_REPS` | 统一 SMI/FFI 红头边框风格；默认由 Java 自动同步 `MANWAHCRM` 3 张手工表，本模板留作管理员应急核查/维护 |
 
 ---
 
@@ -28,9 +28,8 @@
 2. 拷贝至帆软部署目录：`webroot/WEB-INF/lib/ngdbc.jar` 并重启 FineReport 设计器 / Tomcat 服务。
 
 ### 第 2 步：填入 SAP HANA 连接信息（当前已故意留空）
-1. 在帆软设计器点击 **服务器 -> 定义数据连接**，或参考 `00_HANA数据连接配置模板_datasource.xml` 新建以下两个 JDBC 连接：
-   - **`DS_SM_FFI_HANA`**（只读分析账号，建议仅授予 `ADS`、`DW`、`SEC` 的 `SELECT` 权限）
-   - **`DS_SM_FFI_HANA_WRITE`**（填报专用账号，仅授予 `ODS.EXCEL_*` 与 `DW.DIM_SALES_MANAGER` 写权限及 `CALL DW.SP_BUILD_DIM_CALENDAR` / `CALL DW.SP_LOAD_DIM_SALES_REP` 权限）
+1. 在帆软设计器点击 **服务器 -> 定义数据连接**，或参考 `00_HANA数据连接配置模板_datasource.xml` 确认/新建以下 JDBC 连接：
+   - **`SAP HANA`**（全部 6 套 `.cpt` 统一绑定的主连接；如需读写分离，可选启用 `DS_SM_FFI_HANA_WRITE`）
 2. 将空白的 `url`、`user`、`password` 替换为实际环境参数：
    - **驱动类**：`com.sap.db.jdbc.Driver`
    - **URL 模板**：`jdbc:sap://<HANA_HOST>:<PORT>/?databaseName=<TENANT_DB>&currentSchema=ADS&reconnect=true&encrypt=true`

@@ -5,7 +5,7 @@
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
@@ -15,7 +15,7 @@
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT CALENDAR_YEAR FROM DW.DIM_CALENDAR WHERE CALENDAR_YEAR BETWEEN 2018 AND YEAR(CURRENT_DATE) + 1 ORDER BY CALENDAR_YEAR DESC]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
@@ -27,7 +27,7 @@
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT SM.SALES_MANAGER_ID, SM.SALES_MANAGER_NAME
 FROM DW.DIM_CUSTOMER C
@@ -49,7 +49,7 @@ ORDER BY SM.SALES_MANAGER_NAME]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT
     SR.SALES_REP_KEY,
@@ -73,7 +73,7 @@ ORDER BY REP_DISPLAY]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT C.CUSTOMER_GROUP_SFI
 FROM DW.DIM_CUSTOMER C
@@ -91,7 +91,7 @@ ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT PRODUCT_TYPE_NAME FROM DW.DIM_PRODUCT_TYPE WHERE PRODUCT_TYPE_NAME IS NOT NULL ORDER BY PRODUCT_TYPE_NAME]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
@@ -101,7 +101,7 @@ ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT PRIMARY_STYLE_GROUP AS STYLE_GROUP FROM DW.DIM_PRODUCT WHERE PRIMARY_STYLE_GROUP IS NOT NULL ORDER BY PRIMARY_STYLE_GROUP]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
@@ -111,7 +111,7 @@ ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT COVER_TYPE_NAME FROM DW.DIM_COVER_TYPE WHERE COVER_TYPE_NAME IS NOT NULL ORDER BY COVER_TYPE_NAME]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
@@ -121,7 +121,7 @@ ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT V.SHIP_STATE
 FROM ADS.V_FR_SALES_LINE_DETAIL V
@@ -137,7 +137,7 @@ ORDER BY V.SHIP_STATE]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT COALESCE(MAX(CAN_VIEW_COST_AND_MARGIN), 0) AS CAN_VIEW_COST
 FROM SEC.USER_TAB_ACCESS
@@ -166,7 +166,7 @@ WHERE FINE_USERNAME = '${replace(fine_username, "'", "''")}']]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     COALESCE(SUM(V.NET_SALE_AMT), 0) AS NET_SALES_SUM,
@@ -230,7 +230,7 @@ WHERE 1 = 1
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     V.CALENDAR_YEAR,
@@ -292,7 +292,7 @@ ORDER BY V.CALENDAR_YEAR ASC]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     H.COMPANY_CODE,
@@ -342,7 +342,7 @@ ORDER BY H.COMPANY_CODE]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[WITH CUST_AGG AS (
     SELECT
@@ -433,7 +433,7 @@ ORDER BY SORT_RANK ASC]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     V.COMPANY_CODE,
@@ -504,7 +504,7 @@ ORDER BY V.COMPANY_CODE, SUM(V.NET_SALE_AMT) DESC]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[WITH COMBINED AS (
     SELECT
@@ -607,7 +607,7 @@ LIMIT 5000]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[WITH REF_DT AS (
     SELECT
@@ -666,7 +666,7 @@ ORDER BY SUM(CASE WHEN V.CALENDAR_YEAR = R.CY AND V.CALENDAR_MONTH <= R.CM THEN 
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     V.CALENDAR_YEAR,
@@ -725,7 +725,7 @@ ORDER BY V.CALENDAR_YEAR DESC]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     V.SALES_REP_NAME,
@@ -789,7 +789,7 @@ ORDER BY V.SALES_REP_NAME ASC, V.PRODUCT_TYPE_NAME ASC]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     V.COVER_TYPE_NAME,
@@ -852,7 +852,7 @@ ORDER BY SUM(V.NET_SALE_AMT) DESC]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[WITH TOP_GROUPS AS (
     SELECT V.STYLE_GROUP
@@ -954,7 +954,7 @@ ORDER BY V.SALES_REP_NAME ASC, V.STYLE_GROUP ASC]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[WITH COMBINED AS (
     SELECT

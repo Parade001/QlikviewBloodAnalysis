@@ -7,7 +7,7 @@
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     TO_VARCHAR(FULL_DATE, 'YYYY-MM-DD') AS CALENDAR_DATE,
@@ -24,7 +24,7 @@ ORDER BY FULL_DATE]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT SALES_MANAGER_ID, SALES_MANAGER_NAME
 FROM DW.DIM_SALES_MANAGER
@@ -36,7 +36,7 @@ ORDER BY SALES_MANAGER_ID]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT COMPANY_CODE, SALES_REP_CODE, SALES_REP_NAME, SALES_MANAGER_ID
 FROM DW.DIM_SALES_REP
@@ -103,7 +103,7 @@ ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
     <ReportWriteAttr>
       <SubmitVisitor class="com.fr.report.write.BuiltInSQLSubmiter">
         <Name><![CDATA[写入财年日历配置表]]></Name>
-        <Attributes dsName="DS_SM_FFI_HANA_WRITE"/>
+        <Attributes dsName="SAP HANA"/>
         <DMLConfig class="com.fr.write.config.IntelliDMLConfig">
           <Table schema="ODS" name="EXCEL_FISCAL_CALENDAR"/>
           <ColumnConfig name="CALENDAR_DATE" isKey="true" skipUnmodified="false"><ColumnRow column="0" row="5"/></ColumnConfig>
@@ -157,7 +157,7 @@ ORDER BY COMPANY_CODE, SALES_REP_CODE]]></Query>
     <ReportWriteAttr>
       <SubmitVisitor class="com.fr.report.write.BuiltInSQLSubmiter">
         <Name><![CDATA[写入业务员归属经理映射表]]></Name>
-        <Attributes dsName="DS_SM_FFI_HANA_WRITE"/>
+        <Attributes dsName="SAP HANA"/>
         <DMLConfig class="com.fr.write.config.IntelliDMLConfig">
           <Table schema="ODS" name="EXCEL_SALES_MANAGERS_REPS"/>
           <ColumnConfig name="COMPANY_CODE" isKey="true" skipUnmodified="false"><ColumnRow column="0" row="5"/></ColumnConfig>

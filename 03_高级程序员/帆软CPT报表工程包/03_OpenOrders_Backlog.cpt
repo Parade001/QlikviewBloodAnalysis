@@ -5,7 +5,7 @@
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
@@ -15,7 +15,7 @@
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT SM.SALES_MANAGER_ID, SM.SALES_MANAGER_NAME
 FROM DW.DIM_CUSTOMER C
@@ -31,7 +31,7 @@ ORDER BY SM.SALES_MANAGER_NAME]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT SR.SALES_REP_KEY, SR.SALES_REP_NAME || ' (' || SR.COMPANY_CODE || '-' || SR.SALES_REP_CODE || ')' AS REP_DISPLAY
 FROM DW.DIM_CUSTOMER C
@@ -45,7 +45,7 @@ ORDER BY REP_DISPLAY]]></Query>
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT DISTINCT C.CUSTOMER_GROUP_SFI
 FROM DW.DIM_CUSTOMER C
@@ -69,7 +69,7 @@ ORDER BY C.CUSTOMER_GROUP_SFI]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     COUNT(*)                         AS LINE_COUNT,
@@ -118,7 +118,7 @@ WHERE 1 = 1
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     O.SNAPSHOT_DATE,

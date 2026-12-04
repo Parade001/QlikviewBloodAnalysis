@@ -29,7 +29,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     moduleCode: 'JDBC',
     title: 'SAP HANA 空白数据连接配置模板（只读 + 填报双连接）',
     fileKind: 'xml',
-    datasource: 'DS_SM_FFI_HANA / DS_SM_FFI_HANA_WRITE',
+    datasource: 'SAP HANA',
     hanaObjects: ['com.sap.db.jdbc.Driver', 'SELECT 1 FROM DUMMY'],
     parameters: ['url="" (留空待填)', 'user="" (留空待填)', 'password="" (留空待填)'],
     keyFormulas: ['分析报表只读连接与填报写连接物理隔离', '需提前将 ngdbc.jar 放入 WEB-INF/lib/'],
@@ -46,7 +46,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     moduleCode: 'M1 · SALES (8 Sheets)',
     title: 'Sales Analysis 全景看板（1:1 还原 9 张 QlikView 销售与筛选原稿）',
     fileKind: 'cpt',
-    datasource: 'DS_SM_FFI_HANA',
+    datasource: 'SAP HANA',
     hanaObjects: [
       'ADS.V_FR_SALES_LINE_DETAIL',
       'ADS.V_FR_SALES_INVOICE_HEADER',
@@ -73,7 +73,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     moduleCode: 'M2 · FISCAL (2 Sheets)',
     title: 'Fiscal Calendar - Sales Analysis（财年产品组合 + CY vs PY 同比）',
     fileKind: 'cpt',
-    datasource: 'DS_SM_FFI_HANA',
+    datasource: 'SAP HANA',
     hanaObjects: ['ADS.V_FR_FISCAL_SALES_SUMMARY', 'ADS.V_FR_SALES_LINE_DETAIL', 'ADS.V_FR_AUTH_USER_SCOPE', 'DW.DIM_CALENDAR'],
     parameters: ['p_FiscalYear', 'p_FiscalQuarter', 'p_FiscalPeriod', 'p_Company', 'p_Manager', 'p_Rep', 'p_GroupSFI', 'p_CoverType'],
     keyFormulas: [
@@ -94,7 +94,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     moduleCode: 'M3 · OPEN ORDERS (2 Sheets)',
     title: 'Open Orders 在手订单看板（分组含小计 + No Totals 全列明细双视图）',
     fileKind: 'cpt',
-    datasource: 'DS_SM_FFI_HANA',
+    datasource: 'SAP HANA',
     hanaObjects: ['ADS.V_FR_OPEN_ORDERS_DETAIL', 'DW.FACT_OPEN_ORDERS', 'ADS.V_FR_AUTH_USER_SCOPE'],
     parameters: ['p_Company', 'p_Search', 'p_Manager', 'p_Rep', 'p_GroupSFI', 'p_SchedStatus', 'p_StkFlag', 'p_LateOnly', 'p_ShowAnomaly'],
     keyFormulas: [
@@ -115,7 +115,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     moduleCode: 'M4 · INVOICE SEARCH (2 Sheets)',
     title: 'Invoice Search 发票检索（上下分屏 Header+Lines 同屏联动 + 打印钻取页）',
     fileKind: 'cpt',
-    datasource: 'DS_SM_FFI_HANA',
+    datasource: 'SAP HANA',
     hanaObjects: ['ADS.V_FR_INVOICE_SEARCH', 'ADS.V_FR_SALES_LINE_DETAIL', 'DW.DIM_CALENDAR', 'ADS.V_FR_AUTH_USER_SCOPE'],
     parameters: ['p_Search', 'p_InvoiceNo', 'p_OrderNo', 'p_CustomerPO', 'p_ShipName', 'p_StartDate', 'p_EndDate', 'p_Company', 'p_SelCompany', 'p_SelInvoiceNo', 'p_SelOrderNo'],
     keyFormulas: [
@@ -136,7 +136,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     moduleCode: 'M5 · MY REPORTS',
     title: 'My Reports 自助报表构建器（18 维度任选 3 级 × 8 指标勾选显隐）',
     fileKind: 'cpt',
-    datasource: 'DS_SM_FFI_HANA',
+    datasource: 'SAP HANA',
     hanaObjects: ['ADS.V_FR_SALES_LINE_DETAIL', 'ADS.V_FR_OPEN_ORDERS_DETAIL', 'ADS.V_FR_AUTH_USER_SCOPE'],
     parameters: ['p_Dim1', 'p_Dim2', 'p_Dim3', 'p_Metrics', 'p_Company', 'p_StartDate', 'p_EndDate'],
     keyFormulas: [
@@ -157,7 +157,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     moduleCode: 'M6 · ENTRY',
     title: '财年日历与销售经理主数据填报模板（双 Sheet）',
     fileKind: 'cpt',
-    datasource: 'DS_SM_FFI_HANA_WRITE',
+    datasource: 'SAP HANA',
     hanaObjects: [
       'ODS.EXCEL_FISCAL_CALENDAR',
       'ODS.EXCEL_SALES_MANAGERS',
@@ -173,7 +173,7 @@ export const CPT_ARTIFACTS: CptArtifact[] = [
     ],
     safeguards: [
       '彻底淘汰散落内网的 FiscalCalendar.xls 与 SalesManagers*.xls 手工文件',
-      '独立隔离至写权限连接 DS_SM_FFI_HANA_WRITE，并在决策平台仅授权财务/管理员可见',
+      '统一绑定 SAP HANA 数据连接，并在决策平台仅授权财务/管理员可见',
     ],
     content: cpt06MasterData,
   },

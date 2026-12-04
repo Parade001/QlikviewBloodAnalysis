@@ -5,7 +5,7 @@
       <Parameters/>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
@@ -24,7 +24,7 @@
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     S.COMPANY_CODE,
@@ -82,7 +82,7 @@ LIMIT 2000]]></Query>
       </Parameters>
       <Attributes maxMemRowCount="-1"/>
       <Connection class="com.fr.data.impl.NameDatabaseConnection">
-        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>
+        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>
       </Connection>
       <Query><![CDATA[SELECT
     V.COMPANY_CODE,
