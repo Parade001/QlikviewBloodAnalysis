@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import type {
   BiSkin,
@@ -31,7 +31,7 @@ const INVOICE_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
   { id: 'invoice-detail', x: 0, y: 368, w: 1380, h: 256, minW: 480, minH: 170, zIndex: 2 },
 ];
 
-export function InvoiceSearchView({
+function InvoiceSearchViewImpl({
   skin,
   state,
   canViewCost,
@@ -43,6 +43,8 @@ export function InvoiceSearchView({
 }: InvoiceSearchViewProps) {
   const palette = getSkinPalette(skin);
   const { tx } = useBiI18n();
+  const contextBridgeRef = useRef(contextBridge);
+  contextBridgeRef.current = contextBridge;
   const [searchText, setSearchText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -88,6 +90,7 @@ export function InvoiceSearchView({
         controller.signal,
       )
       .then((res) => {
+        if (controller.signal.aborted) return;
         setHeaders(res.rows);
         setTotal(res.total);
         if (res.rows.length > 0) {
@@ -110,7 +113,9 @@ export function InvoiceSearchView({
       .catch(() => {
         // Ignore aborted
       })
-      .finally(() => setLoadingHeaders(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingHeaders(false);
+      });
 
     return () => controller.abort();
   }, [
@@ -123,32 +128,35 @@ export function InvoiceSearchView({
     page,
   ]);
 
+  const selectedCompany = selectedHeader?.company ?? null;
+  const selectedYear = selectedHeader?.invoiceYear ?? null;
+  const selectedInvoiceNo = selectedHeader?.invoiceNo ?? null;
+
   useEffect(() => {
-    if (!selectedHeader) {
+    if (!selectedCompany || selectedYear === null || !selectedInvoiceNo) {
       setLines([]);
       return;
     }
     const controller = new AbortController();
     setLoadingLines(true);
     biApi
-      .getInvoiceLines(
-        selectedHeader.company,
-        selectedHeader.invoiceYear,
-        selectedHeader.invoiceNo,
-        controller.signal,
-      )
-      .then((res) => setLines(res.rows))
+      .getInvoiceLines(selectedCompany, selectedYear, selectedInvoiceNo, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setLines(res.rows);
+      })
       .catch(() => {
         // Ignore aborted
       })
-      .finally(() => setLoadingLines(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingLines(false);
+      });
 
     return () => controller.abort();
-  }, [selectedHeader]);
+  }, [selectedCompany, selectedYear, selectedInvoiceNo]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  const handleExportHeaders = async () => {
+  const handleExportHeaders = useCallback(async () => {
     if (!canExportRaw || headers.length === 0) return;
     setExporting(true);
     try {
@@ -182,9 +190,9 @@ export function InvoiceSearchView({
     } finally {
       setExporting(false);
     }
-  };
+  }, [canExportRaw, canViewCost, headers]);
 
-  const canvasPanels: FreeformPanelDef[] = [
+  const canvasPanels = useMemo<FreeformPanelDef[]>(() => [
     {
       id: 'invoice-master',
       title: 'Master: Invoice Header (V_FR_INVOICE_SEARCH)',
@@ -217,7 +225,7 @@ export function InvoiceSearchView({
             ],
             headers as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify(
+          contextBridgeRef.current?.onNotify(
             tx('已导出当前页发票抬头 CSV', 'Exported current page invoice headers CSV'),
           );
         },
@@ -369,7 +377,9 @@ export function InvoiceSearchView({
             ],
             lines as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify(tx('已导出发票行明细 CSV', 'Exported invoice line details CSV'));
+          contextBridgeRef.current?.onNotify(
+            tx('已导出发票行明细 CSV', 'Exported invoice line details CSV'),
+          );
         },
       },
       content: (
@@ -438,7 +448,21 @@ export function InvoiceSearchView({
         </table>
       ),
     },
-  ];
+  ], [
+    loadingHeaders,
+    total,
+    page,
+    totalPages,
+    canExportRaw,
+    handleExportHeaders,
+    headers,
+    palette.tableHeaderBg,
+    canViewCost,
+    selectedHeader,
+    loadingLines,
+    lines,
+    tx,
+  ]);
 
   return (
     <div className="space-y-2.5">
@@ -517,3 +541,20 @@ export function InvoiceSearchView({
     </div>
   );
 }
+
+export const InvoiceSearchView = memo(InvoiceSearchViewImpl, (prev, next) => {
+  return (
+    prev.skin === next.skin &&
+    prev.state.company === next.state.company &&
+    prev.state.include.year === next.state.include.year &&
+    prev.state.include.fiscalYear === next.state.include.fiscalYear &&
+    prev.state.include.salesRep === next.state.include.salesRep &&
+    prev.state.include.customer === next.state.include.customer &&
+    prev.canViewCost === next.canViewCost &&
+    prev.canExportRaw === next.canExportRaw &&
+    prev.persistedLayout === next.persistedLayout &&
+    prev.onPersistLayout === next.onPersistLayout &&
+    prev.onSelectCompany === next.onSelectCompany &&
+    prev.contextBridge === next.contextBridge
+  );
+});

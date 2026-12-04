@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -21,9 +22,11 @@ import {
 } from 'lucide-react';
 import type {
   BiSkin,
+  BiTabId,
   CanvasContextBridge,
   PanelContextCapabilities,
 } from '../bi-core/types';
+import { getSheetTabLabel } from '../bi-core/i18n';
 import {
   areCanvasLayoutsEqual,
   bringPanelToFront,
@@ -157,6 +160,8 @@ const CanvasContextMenuHost = forwardRef<CanvasContextMenuHostHandle, CanvasCont
       if (!contextMenu || !contextBridge) return null;
 
       if (contextMenu.kind === 'canvas') {
+        const resolvedSheetTitle =
+          getSheetTabLabel(p.sheetId as BiTabId, locale) || contextBridge.sheetTitle;
         const items = buildCanvasContextMenuItems({
           locale,
           canGoBack: contextBridge.canGoBack,
@@ -168,7 +173,7 @@ const CanvasContextMenuHost = forwardRef<CanvasContextMenuHostHandle, CanvasCont
           onProperties: () =>
             contextBridge.onOpenProperties({
               sheetId: p.sheetId,
-              sheetTitle: contextBridge.sheetTitle,
+              sheetTitle: resolvedSheetTitle,
               locked: p.locked,
               gridSnap: p.gridSnap,
               onToggleLock: p.onToggleLock,
@@ -194,7 +199,7 @@ const CanvasContextMenuHost = forwardRef<CanvasContextMenuHostHandle, CanvasCont
         });
 
         return {
-          title: `Sheet Menu · ${contextBridge.sheetTitle}`,
+          title: `Sheet Menu · ${resolvedSheetTitle}`,
           items,
         };
       }
@@ -344,7 +349,7 @@ export const FreeformCanvas = memo(function FreeformCanvas({
     return () => window.removeEventListener('resize', updateBreakpoint);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
 

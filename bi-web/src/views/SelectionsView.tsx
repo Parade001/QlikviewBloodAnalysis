@@ -149,7 +149,7 @@ const ListBoxBody = memo(function ListBoxBody({
   );
 });
 
-export const SelectionsView = memo(function SelectionsView({
+function SelectionsViewImpl({
   state,
   skin,
   associativeMap,
@@ -312,5 +312,19 @@ export const SelectionsView = memo(function SelectionsView({
         contextBridge={contextBridge}
       />
     </div>
+  );
+}
+
+export const SelectionsView = memo(SelectionsViewImpl, (prev, next) => {
+  return (
+    prev.state.company === next.state.company &&
+    prev.state.include === next.state.include &&
+    prev.skin === next.skin &&
+    prev.associativeMap === next.associativeMap &&
+    prev.persistedLayout === next.persistedLayout &&
+    prev.onPersistLayout === next.onPersistLayout &&
+    prev.onSelectValue === next.onSelectValue &&
+    prev.onSelectCompany === next.onSelectCompany &&
+    prev.contextBridge === next.contextBridge
   );
 });

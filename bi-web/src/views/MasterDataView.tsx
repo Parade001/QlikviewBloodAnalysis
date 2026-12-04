@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Database, Plus, RefreshCw } from 'lucide-react';
 import type { BiSkin } from '../bi-core/types';
 import { biApi } from '../bi-core/apiClient';
@@ -44,17 +44,25 @@ interface RepMappingRow {
   updatedAt: string;
 }
 
-export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProps) {
+const INITIAL_MASTER_ROWS = 100;
+const MASTER_ROWS_STEP = 200;
+
+export const MasterDataView = memo(function MasterDataView({
+  skin,
+  onMasterDataUpdated,
+}: MasterDataViewProps) {
   const palette = getSkinPalette(skin);
   const { locale, tx } = useBiI18n();
   const [activeType, setActiveType] = useState<MasterType>('fiscal-calendar');
   const [fiscalRows, setFiscalRows] = useState<FiscalRow[]>([]);
   const [managerRows, setManagerRows] = useState<ManagerRow[]>([]);
   const [mappingRows, setMappingRows] = useState<RepMappingRow[]>([]);
+  const [visibleRowLimit, setVisibleRowLimit] = useState(INITIAL_MASTER_ROWS);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedBatchId, setSavedBatchId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const activeControllerRef = useRef<AbortController | null>(null);
 
   // Forms
   const [fiscalForm, setFiscalForm] = useState({
@@ -77,30 +85,54 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
     salesManagerName: 'Al Henderson',
   });
 
-  const loadData = async (type: MasterType) => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      if (type === 'fiscal-calendar') {
-        const res = await biApi.getMasterData<FiscalRow>(type);
-        setFiscalRows(res.rows);
-      } else if (type === 'sales-managers') {
-        const res = await biApi.getMasterData<ManagerRow>(type);
-        setManagerRows(res.rows);
-      } else {
-        const res = await biApi.getMasterData<RepMappingRow>(type);
-        setMappingRows(res.rows);
+  const loadData = useCallback(
+    async (type: MasterType) => {
+      activeControllerRef.current?.abort();
+      const controller = new AbortController();
+      activeControllerRef.current = controller;
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        if (type === 'fiscal-calendar') {
+          const res = await biApi.getMasterData<FiscalRow>(type, controller.signal);
+          if (!controller.signal.aborted) {
+            setFiscalRows(res.rows);
+            setVisibleRowLimit(INITIAL_MASTER_ROWS);
+          }
+        } else if (type === 'sales-managers') {
+          const res = await biApi.getMasterData<ManagerRow>(type, controller.signal);
+          if (!controller.signal.aborted) {
+            setManagerRows(res.rows);
+            setVisibleRowLimit(INITIAL_MASTER_ROWS);
+          }
+        } else {
+          const res = await biApi.getMasterData<RepMappingRow>(type, controller.signal);
+          if (!controller.signal.aborted) {
+            setMappingRows(res.rows);
+            setVisibleRowLimit(INITIAL_MASTER_ROWS);
+          }
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setErrorMsg(
+            err instanceof Error ? err.message : tx('加载主数据失败', 'Failed to load master data'),
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : tx('加载主数据失败', 'Failed to load master data'));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [tx],
+  );
 
   useEffect(() => {
     void loadData(activeType);
-  }, [activeType]);
+    return () => {
+      activeControllerRef.current?.abort();
+    };
+  }, [activeType, loadData]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -472,7 +504,7 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {fiscalRows.map((r) => (
+                {fiscalRows.slice(0, visibleRowLimit).map((r) => (
                   <tr key={r.calDate} className="hover:bg-slate-50">
                     <td className="px-3 py-1.5 font-mono font-medium">{r.calDate}</td>
                     <td className="px-3 py-1.5 font-mono">{r.fiscalYear}</td>
@@ -491,6 +523,22 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
                     </td>
                   </tr>
                 ))}
+                {fiscalRows.length > visibleRowLimit && (
+                  <tr>
+                    <td colSpan={7} className="bg-slate-50 px-3 py-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleRowLimit((n) => n + MASTER_ROWS_STEP)}
+                        className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                      >
+                        {tx(
+                          `加载更多记录 (+${Math.min(MASTER_ROWS_STEP, fiscalRows.length - visibleRowLimit)}，剩余 ${fiscalRows.length - visibleRowLimit} 行)`,
+                          `Show more rows (+${Math.min(MASTER_ROWS_STEP, fiscalRows.length - visibleRowLimit)}, ${fiscalRows.length - visibleRowLimit} left)`,
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           )}
@@ -509,7 +557,7 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {managerRows.map((r) => (
+                {managerRows.slice(0, visibleRowLimit).map((r) => (
                   <tr key={r.salesManagerId} className="hover:bg-slate-50">
                     <td className="px-3 py-1.5 font-mono font-medium">{r.salesManagerId}</td>
                     <td className="px-3 py-1.5 font-medium">{r.salesManagerName}</td>
@@ -528,6 +576,22 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
                     </td>
                   </tr>
                 ))}
+                {managerRows.length > visibleRowLimit && (
+                  <tr>
+                    <td colSpan={7} className="bg-slate-50 px-3 py-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleRowLimit((n) => n + MASTER_ROWS_STEP)}
+                        className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                      >
+                        {tx(
+                          `加载更多记录 (+${Math.min(MASTER_ROWS_STEP, managerRows.length - visibleRowLimit)}，剩余 ${managerRows.length - visibleRowLimit} 行)`,
+                          `Show more rows (+${Math.min(MASTER_ROWS_STEP, managerRows.length - visibleRowLimit)}, ${managerRows.length - visibleRowLimit} left)`,
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           )}
@@ -546,7 +610,7 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {mappingRows.map((r) => (
+                {mappingRows.slice(0, visibleRowLimit).map((r) => (
                   <tr key={`${r.companyCode}-${r.salesRepCode}`} className="hover:bg-slate-50">
                     <td className="px-3 py-1.5 font-mono font-semibold">{r.companyCode}</td>
                     <td className="px-3 py-1.5 font-mono">{r.salesRepCode}</td>
@@ -563,6 +627,22 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
                     <td className="px-3 py-1.5">{r.updatedBy}</td>
                   </tr>
                 ))}
+                {mappingRows.length > visibleRowLimit && (
+                  <tr>
+                    <td colSpan={7} className="bg-slate-50 px-3 py-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleRowLimit((n) => n + MASTER_ROWS_STEP)}
+                        className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                      >
+                        {tx(
+                          `加载更多记录 (+${Math.min(MASTER_ROWS_STEP, mappingRows.length - visibleRowLimit)}，剩余 ${mappingRows.length - visibleRowLimit} 行)`,
+                          `Show more rows (+${Math.min(MASTER_ROWS_STEP, mappingRows.length - visibleRowLimit)}, ${mappingRows.length - visibleRowLimit} left)`,
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           )}
@@ -570,4 +650,4 @@ export function MasterDataView({ skin, onMasterDataUpdated }: MasterDataViewProp
       </section>
     </div>
   );
-}
+});

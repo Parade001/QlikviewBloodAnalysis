@@ -70,13 +70,13 @@ export const biApi = {
 
   bootstrap: () => fetchJson<BootstrapPayload>('/api/v1/bi/bootstrap'),
 
-  getHealthDiagnostics: () =>
+  getHealthDiagnostics: (signal?: AbortSignal) =>
     fetchJson<{
       status: string;
       hana: BootstrapPayload['hanaStatus'];
       snapshot: HanaSnapshotStatusInfo;
       timestamp: string;
-    }>('/api/v1/bi/health'),
+    }>('/api/v1/bi/health', { signal }),
 
   pingHana: () =>
     fetchJson<{
@@ -249,8 +249,10 @@ export const biApi = {
       body: JSON.stringify({ sheetId, layoutJson }),
     }),
 
-  getMasterData: <T,>(type: 'fiscal-calendar' | 'sales-managers' | 'rep-mappings') =>
-    fetchJson<{ type: string; rows: T[] }>(`/api/v1/bi/master-data/${type}`),
+  getMasterData: <T,>(
+    type: 'fiscal-calendar' | 'sales-managers' | 'rep-mappings',
+    signal?: AbortSignal,
+  ) => fetchJson<{ type: string; rows: T[] }>(`/api/v1/bi/master-data/${type}`, { signal }),
 
   saveMasterData: <T,>(
     type: 'fiscal-calendar' | 'sales-managers' | 'rep-mappings',

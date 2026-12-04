@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Info, Loader2, X } from 'lucide-react';
 import type {
   BiSkin,
@@ -126,6 +126,19 @@ const ALL_ASSOCIATIVE_DIMS: DimensionKey[] = [
   'wirelessCharge',
 ];
 
+/**
+ * Memoization barrier for visited report sheets:
+ * When `isActive === false` (leaving a tab or staying hidden in background),
+ * React skips reconciling the entire hidden subtree (0ms leave/background cost).
+ * When returning (`isActive === true`), inner memoized views bail out if filters did not change.
+ */
+const KeepAlivePane = memo(
+  function KeepAlivePane({ children }: { isActive: boolean; children: ReactNode }) {
+    return <>{children}</>;
+  },
+  (_prev, next) => !next.isActive,
+);
+
 function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
   const { locale, tx } = useBiI18n();
   const localeRef = useRef(locale);
@@ -153,10 +166,6 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
   stateRef.current = state;
   const isSalesSheetActive =
     state.activeSheet === 'sales' || state.activeSheet === 'fiscal-sales';
-  const hasVisitedSalesRef = useRef(isSalesSheetActive);
-  if (isSalesSheetActive) {
-    hasVisitedSalesRef.current = true;
-  }
   const lastSalesCalendarModeRef = useRef<'calendar' | 'fiscal'>(
     state.activeSheet === 'fiscal-sales' ? 'fiscal' : 'calendar',
   );
@@ -464,7 +473,9 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
   }, []);
 
   const handleSelectSheet = useCallback((tab: BiTabId) => {
-    setState((prev) => setActiveSheet(prev, tab));
+    startTransition(() => {
+      setState((prev) => setActiveSheet(prev, tab));
+    });
   }, []);
 
   const handleSelectSubView = useCallback((subView: SalesSubView) => {
@@ -636,10 +647,12 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
 
   const activeSheetTitle = getSheetTabLabel(state.activeSheet, locale);
 
+  // Keep canvasContextBridge referentially stable across tab switches:
+  // FreeformCanvas resolves each sheet's title from its own sheetId prop + locale.
   const canvasContextBridge = useMemo<CanvasContextBridge>(
     () => ({
-      sheetId: state.activeSheet,
-      sheetTitle: activeSheetTitle,
+      sheetId: 'sales',
+      sheetTitle: 'Sales',
       skin,
       canGoBack: state.pointer > 0,
       hasClearState: Boolean(state.clearState),
@@ -684,8 +697,6 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       onNotify: (message) => setState((prev) => ({ ...prev, notice: message })),
     }),
     [
-      state.activeSheet,
-      activeSheetTitle,
       state.pointer,
       state.clearState,
       state.locked.length,
@@ -702,6 +713,22 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       handleMailBookmarkLink,
     ],
   );
+
+  // Track visited sheets per persona so heavy sheets mount lazily and stay alive without remount/refetch thrash
+  const currentUsername = bootstrap?.user.username ?? '';
+  const lastPersonaRef = useRef<string>(currentUsername);
+  const visitedSheetsRef = useRef<Set<BiTabId>>(new Set([state.activeSheet]));
+  if (lastPersonaRef.current !== currentUsername) {
+    lastPersonaRef.current = currentUsername;
+    visitedSheetsRef.current = new Set([state.activeSheet]);
+  }
+  visitedSheetsRef.current.add(state.activeSheet);
+  const hasVisitedSales =
+    visitedSheetsRef.current.has('sales') || visitedSheetsRef.current.has('fiscal-sales');
+  const hasVisitedSelections = visitedSheetsRef.current.has('selections');
+  const hasVisitedOpenOrders = visitedSheetsRef.current.has('open-orders');
+  const hasVisitedInvoiceSearch = visitedSheetsRef.current.has('invoice-search');
+  const hasVisitedMyReports = visitedSheetsRef.current.has('my-reports');
 
   const leftFilterPanels = useLeftFilterPanels({
     state,
@@ -830,103 +857,138 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
             />
           )}
 
-          {state.activeSheet === 'selections' && (
-            <SelectionsView
-              state={state}
-              skin={skin}
-              associativeMap={associativeMap}
-              persistedLayout={savedLayouts.selections}
-              onPersistLayout={handlePersistLayout}
-              onSelectValue={handleSelectValue}
-              onSelectCompany={handleSelectCompany}
-              contextBridge={canvasContextBridge}
-            />
-          )}
-
-          {hasVisitedSalesRef.current && (
-            <div className={isSalesSheetActive ? undefined : 'hidden'}>
-              <SalesAnalysisView
-                isActive={isSalesSheetActive}
-                calendarMode={lastSalesCalendarModeRef.current}
-                state={state}
-                snapshot={snapshot}
-                skin={skin}
-                canViewCost={user.canViewCost}
-                canExportRaw={user.canExportRaw}
-                sliceWindowYears={bootstrap.sliceWindowYears}
-                allYearsDict={bootstrap.dictionaries.years}
-                allFiscalYearsDict={bootstrap.dictionaries.fiscalYears}
-                associativeMap={associativeMap}
-                filteredSales={filteredSales}
-                filteredOpen={filteredOpen}
-                allScopedSales={salesSlice}
-                globalSearch={globalSearch}
-                leftFilterPanels={leftFilterPanels}
-                persistedLayout={
-                  savedLayouts[
-                    lastSalesCalendarModeRef.current === 'fiscal' ? 'fiscal-sales' : 'sales'
-                  ]
-                }
-                onPersistLayout={handlePersistLayout}
-                onGlobalSearchChange={setGlobalSearch}
-                onSelectCompany={handleSelectCompany}
-                onSelectValue={handleSelectValue}
-                onExcludeFiscalPeriods9to12={handleExcludeFiscalPeriods9to12}
-                onSelectSubView={handleSelectSubView}
-                onCycleDim={handleCycleDim}
-                contextBridge={canvasContextBridge}
-                attachAllVersion={attachAllVersion}
-                onReportDetachedChange={handleReportDetachedChange}
-              />
+          {hasVisitedSelections && (
+            <div
+              key={`${user.username}:selections`}
+              className={state.activeSheet === 'selections' ? undefined : 'hidden'}
+            >
+              <KeepAlivePane isActive={state.activeSheet === 'selections'}>
+                <SelectionsView
+                  state={state}
+                  skin={skin}
+                  associativeMap={associativeMap}
+                  persistedLayout={savedLayouts.selections}
+                  onPersistLayout={handlePersistLayout}
+                  onSelectValue={handleSelectValue}
+                  onSelectCompany={handleSelectCompany}
+                  contextBridge={canvasContextBridge}
+                />
+              </KeepAlivePane>
             </div>
           )}
 
-          {state.activeSheet === 'open-orders' && (
-            <OpenOrdersView
-              skin={skin}
-              state={state}
-              rows={filteredOpen}
-              allScopedOpen={openOrdersSlice}
-              canExportRaw={user.canExportRaw}
-              company={state.company}
-              leftFilterPanels={leftFilterPanels}
-              persistedLayout={savedLayouts['open-orders']}
-              onPersistLayout={handlePersistLayout}
-              onSelectCompany={handleSelectCompany}
-              onSelectValue={handleSelectValue}
-              onClearDim={handleClearDim}
-              contextBridge={canvasContextBridge}
-              attachAllVersion={attachAllVersion}
-              onReportDetachedChange={handleReportDetachedChange}
-            />
+          {hasVisitedSales && (
+            <div
+              key={`${user.username}:sales`}
+              className={isSalesSheetActive ? undefined : 'hidden'}
+            >
+              <KeepAlivePane isActive={isSalesSheetActive}>
+                <SalesAnalysisView
+                  isActive={isSalesSheetActive}
+                  calendarMode={lastSalesCalendarModeRef.current}
+                  state={state}
+                  snapshot={snapshot}
+                  skin={skin}
+                  canViewCost={user.canViewCost}
+                  canExportRaw={user.canExportRaw}
+                  sliceWindowYears={bootstrap.sliceWindowYears}
+                  allYearsDict={bootstrap.dictionaries.years}
+                  allFiscalYearsDict={bootstrap.dictionaries.fiscalYears}
+                  associativeMap={associativeMap}
+                  filteredSales={filteredSales}
+                  filteredOpen={filteredOpen}
+                  allScopedSales={salesSlice}
+                  globalSearch={globalSearch}
+                  leftFilterPanels={leftFilterPanels}
+                  persistedLayout={
+                    savedLayouts[
+                      lastSalesCalendarModeRef.current === 'fiscal' ? 'fiscal-sales' : 'sales'
+                    ]
+                  }
+                  onPersistLayout={handlePersistLayout}
+                  onGlobalSearchChange={setGlobalSearch}
+                  onSelectCompany={handleSelectCompany}
+                  onSelectValue={handleSelectValue}
+                  onExcludeFiscalPeriods9to12={handleExcludeFiscalPeriods9to12}
+                  onSelectSubView={handleSelectSubView}
+                  onCycleDim={handleCycleDim}
+                  contextBridge={canvasContextBridge}
+                  attachAllVersion={attachAllVersion}
+                  onReportDetachedChange={handleReportDetachedChange}
+                />
+              </KeepAlivePane>
+            </div>
           )}
 
-          {state.activeSheet === 'invoice-search' && (
-            <InvoiceSearchView
-              skin={skin}
-              state={state}
-              canViewCost={user.canViewCost}
-              canExportRaw={user.canExportRaw}
-              persistedLayout={savedLayouts['invoice-search']}
-              onPersistLayout={handlePersistLayout}
-              onSelectCompany={handleSelectCompany}
-              contextBridge={canvasContextBridge}
-            />
+          {hasVisitedOpenOrders && (
+            <div
+              key={`${user.username}:open-orders`}
+              className={state.activeSheet === 'open-orders' ? undefined : 'hidden'}
+            >
+              <KeepAlivePane isActive={state.activeSheet === 'open-orders'}>
+                <OpenOrdersView
+                  skin={skin}
+                  state={state}
+                  snapshot={snapshot}
+                  rows={filteredOpen}
+                  allScopedOpen={openOrdersSlice}
+                  canExportRaw={user.canExportRaw}
+                  company={state.company}
+                  leftFilterPanels={leftFilterPanels}
+                  persistedLayout={savedLayouts['open-orders']}
+                  onPersistLayout={handlePersistLayout}
+                  onSelectCompany={handleSelectCompany}
+                  onSelectValue={handleSelectValue}
+                  onClearDim={handleClearDim}
+                  contextBridge={canvasContextBridge}
+                  attachAllVersion={attachAllVersion}
+                  onReportDetachedChange={handleReportDetachedChange}
+                />
+              </KeepAlivePane>
+            </div>
           )}
 
-          {state.activeSheet === 'my-reports' && (
-            <MyReportsView
-              skin={skin}
-              state={state}
-              canViewCost={user.canViewCost}
-              canExportRaw={user.canExportRaw}
-              leftFilterPanels={leftFilterPanels}
-              persistedLayout={savedLayouts['my-reports']}
-              onPersistLayout={handlePersistLayout}
-              contextBridge={canvasContextBridge}
-              attachAllVersion={attachAllVersion}
-              onReportDetachedChange={handleReportDetachedChange}
-            />
+          {hasVisitedInvoiceSearch && (
+            <div
+              key={`${user.username}:invoice-search`}
+              className={state.activeSheet === 'invoice-search' ? undefined : 'hidden'}
+            >
+              <KeepAlivePane isActive={state.activeSheet === 'invoice-search'}>
+                <InvoiceSearchView
+                  skin={skin}
+                  state={state}
+                  canViewCost={user.canViewCost}
+                  canExportRaw={user.canExportRaw}
+                  persistedLayout={savedLayouts['invoice-search']}
+                  onPersistLayout={handlePersistLayout}
+                  onSelectCompany={handleSelectCompany}
+                  contextBridge={canvasContextBridge}
+                />
+              </KeepAlivePane>
+            </div>
+          )}
+
+          {hasVisitedMyReports && (
+            <div
+              key={`${user.username}:my-reports`}
+              className={state.activeSheet === 'my-reports' ? undefined : 'hidden'}
+            >
+              <KeepAlivePane isActive={state.activeSheet === 'my-reports'}>
+                <MyReportsView
+                  skin={skin}
+                  state={state}
+                  snapshot={snapshot}
+                  canViewCost={user.canViewCost}
+                  canExportRaw={user.canExportRaw}
+                  leftFilterPanels={leftFilterPanels}
+                  persistedLayout={savedLayouts['my-reports']}
+                  onPersistLayout={handlePersistLayout}
+                  contextBridge={canvasContextBridge}
+                  attachAllVersion={attachAllVersion}
+                  onReportDetachedChange={handleReportDetachedChange}
+                />
+              </KeepAlivePane>
+            </div>
           )}
 
           {state.activeSheet === 'master-data' && user.canEditMasterData && (

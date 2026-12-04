@@ -759,55 +759,132 @@ class BiDataEngine {
     return val === undefined || val === null ? '' : String(val);
   }
 
+  private static readonly OPEN_FILTERABLE_DIMS = new Set([
+    'company', 'customer', 'customerGroup', 'salesRep', 'rsm',
+    'productType', 'productSubType', 'styleGroup', 'collection',
+    'style', 'coverType', 'coverSubType', 'covers', 'shipCity',
+    'shipState', 'orderCode', 'power', 'powerPlus', 'socozi',
+    'nextLevel', 'wirelessCharge',
+  ]);
+
   filterSalesLines(rows: SalesLineRecord[], filters: FilterSpec, excludeDim?: string): SalesLineRecord[] {
-    return rows.filter((row) => {
-      if (filters.company && filters.company !== 'ALL' && excludeDim !== 'company') {
-        if (row.company !== filters.company) return false;
-      }
-      for (const [dim, vals] of Object.entries(filters.include ?? {})) {
+    const filterCompany =
+      filters.company && filters.company !== 'ALL' && excludeDim !== 'company'
+        ? filters.company
+        : null;
+
+    const includeRules: Array<[string, Set<string>]> = [];
+    if (filters.include) {
+      for (const [dim, vals] of Object.entries(filters.include)) {
         if (dim === excludeDim || !vals || vals.length === 0) continue;
-        if (!vals.includes(this.getFieldValue(row, dim))) return false;
+        includeRules.push([dim, new Set(vals)]);
       }
-      for (const [dim, vals] of Object.entries(filters.exclude ?? {})) {
+    }
+
+    const excludeRules: Array<[string, Set<string>]> = [];
+    if (filters.exclude) {
+      for (const [dim, vals] of Object.entries(filters.exclude)) {
         if (dim === excludeDim || !vals || vals.length === 0) continue;
-        if (vals.includes(this.getFieldValue(row, dim))) return false;
+        excludeRules.push([dim, new Set(vals)]);
       }
-      if (filters.searchText && filters.searchText.trim()) {
-        const q = filters.searchText.trim().toLowerCase();
+    }
+
+    const searchQuery = filters.searchText?.trim().toLowerCase() ?? '';
+    if (!filterCompany && includeRules.length === 0 && excludeRules.length === 0 && !searchQuery) {
+      return rows;
+    }
+
+    const out: SalesLineRecord[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (filterCompany && row.company !== filterCompany) continue;
+
+      let matched = true;
+      for (let j = 0; j < includeRules.length; j++) {
+        const [dim, allowed] = includeRules[j];
+        if (!allowed.has(this.getFieldValue(row, dim))) {
+          matched = false;
+          break;
+        }
+      }
+      if (!matched) continue;
+
+      for (let j = 0; j < excludeRules.length; j++) {
+        const [dim, blocked] = excludeRules[j];
+        if (blocked.has(this.getFieldValue(row, dim))) {
+          matched = false;
+          break;
+        }
+      }
+      if (!matched) continue;
+
+      if (searchQuery) {
         const hay = `${row.customer} ${row.salesRep} ${row.style} ${row.covers} ${row.invoiceNo} ${row.orderNo} ${row.customerPo}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(searchQuery)) continue;
       }
-      return true;
-    });
+
+      out.push(row);
+    }
+    return out;
   }
 
   filterOpenOrders(rows: OpenOrderRecord[], filters: FilterSpec): OpenOrderRecord[] {
-    const openFilterable = new Set([
-      'company', 'customer', 'customerGroup', 'salesRep', 'rsm',
-      'productType', 'productSubType', 'styleGroup', 'collection',
-      'style', 'coverType', 'coverSubType', 'covers', 'shipCity',
-      'shipState', 'orderCode', 'power', 'powerPlus', 'socozi',
-      'nextLevel', 'wirelessCharge',
-    ]);
-    return rows.filter((row) => {
-      if (filters.company && filters.company !== 'ALL') {
-        if (row.company !== filters.company) return false;
+    const filterCompany =
+      filters.company && filters.company !== 'ALL' ? filters.company : null;
+
+    const includeRules: Array<[string, Set<string>]> = [];
+    if (filters.include) {
+      for (const [dim, vals] of Object.entries(filters.include)) {
+        if (!BiDataEngine.OPEN_FILTERABLE_DIMS.has(dim) || !vals || vals.length === 0) continue;
+        includeRules.push([dim, new Set(vals)]);
       }
-      for (const [dim, vals] of Object.entries(filters.include ?? {})) {
-        if (!openFilterable.has(dim) || !vals || vals.length === 0) continue;
-        if (!vals.includes(this.getOpenFieldValue(row, dim))) return false;
+    }
+
+    const excludeRules: Array<[string, Set<string>]> = [];
+    if (filters.exclude) {
+      for (const [dim, vals] of Object.entries(filters.exclude)) {
+        if (!BiDataEngine.OPEN_FILTERABLE_DIMS.has(dim) || !vals || vals.length === 0) continue;
+        excludeRules.push([dim, new Set(vals)]);
       }
-      for (const [dim, vals] of Object.entries(filters.exclude ?? {})) {
-        if (!openFilterable.has(dim) || !vals || vals.length === 0) continue;
-        if (vals.includes(this.getOpenFieldValue(row, dim))) return false;
+    }
+
+    const searchQuery = filters.searchText?.trim().toLowerCase() ?? '';
+    if (!filterCompany && includeRules.length === 0 && excludeRules.length === 0 && !searchQuery) {
+      return rows;
+    }
+
+    const out: OpenOrderRecord[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (filterCompany && row.company !== filterCompany) continue;
+
+      let matched = true;
+      for (let j = 0; j < includeRules.length; j++) {
+        const [dim, allowed] = includeRules[j];
+        if (!allowed.has(this.getOpenFieldValue(row, dim))) {
+          matched = false;
+          break;
+        }
       }
-      if (filters.searchText && filters.searchText.trim()) {
-        const q = filters.searchText.trim().toLowerCase();
+      if (!matched) continue;
+
+      for (let j = 0; j < excludeRules.length; j++) {
+        const [dim, blocked] = excludeRules[j];
+        if (blocked.has(this.getOpenFieldValue(row, dim))) {
+          matched = false;
+          break;
+        }
+      }
+      if (!matched) continue;
+
+      if (searchQuery) {
         const hay = `${row.orderNo} ${row.customerPo} ${row.customer} ${row.salesRep} ${row.style} ${row.covers} ${row.shipCity} ${row.orderLineTag1} ${row.orderLineTag2}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(searchQuery)) continue;
       }
-      return true;
-    });
+
+      out.push(row);
+    }
+    return out;
   }
 
   async runAggregateQuery(
@@ -1009,7 +1086,7 @@ class BiDataEngine {
     };
   }
 
-  // 批量绿-白-灰关联计算（单次请求返回全部可见维度的 possible 集合）
+  // 批量绿-白-灰关联计算（单次 O(N) 扫描返回全部可见维度的 possible 集合）
   computeAssociativeStates(
     dimensions: string[],
     filters: FilterSpec,
@@ -1017,25 +1094,99 @@ class BiDataEngine {
   ): Record<string, { allValues: string[]; possibleValues: string[] }> {
     const scoped = this.getScopedSalesLines(user);
     const out: Record<string, { allValues: string[]; possibleValues: string[] }> = {};
+    if (dimensions.length === 0) return out;
 
-    for (const dim of dimensions) {
-      const allSet = new Set<string>();
-      for (const row of scoped) {
-        const val = this.getFieldValue(row, dim);
-        if (val) allSet.add(val);
+    const allSets = dimensions.map(() => new Set<string>());
+    const possibleSets = dimensions.map(() => new Set<string>());
+    const explicitExcludeSets = dimensions.map((dim) => {
+      const vals = filters.exclude?.[dim];
+      return vals && vals.length > 0 ? new Set(vals) : null;
+    });
+    const dimIndexMap = new Map<string, number>();
+    for (let i = 0; i < dimensions.length; i++) {
+      dimIndexMap.set(dimensions[i], i);
+    }
+
+    // Group active filter constraints by dimension so a single pass evaluates every dimension
+    const activeFilterMap = new Map<string, { inc?: Set<string>; exc?: Set<string> }>();
+    if (filters.company && filters.company !== 'ALL') {
+      activeFilterMap.set('company', { inc: new Set([filters.company]) });
+    }
+    if (filters.include) {
+      for (const [dim, vals] of Object.entries(filters.include)) {
+        if (!vals || vals.length === 0) continue;
+        const entry = activeFilterMap.get(dim) ?? {};
+        entry.inc = new Set(vals);
+        activeFilterMap.set(dim, entry);
+      }
+    }
+    if (filters.exclude) {
+      for (const [dim, vals] of Object.entries(filters.exclude)) {
+        if (!vals || vals.length === 0) continue;
+        const entry = activeFilterMap.get(dim) ?? {};
+        entry.exc = new Set(vals);
+        activeFilterMap.set(dim, entry);
+      }
+    }
+
+    const activeFilters = Array.from(activeFilterMap.entries());
+    const searchQuery = filters.searchText?.trim().toLowerCase() ?? '';
+    const dimCount = dimensions.length;
+    const rowVals = new Array<string>(dimCount);
+
+    for (let rIdx = 0; rIdx < scoped.length; rIdx++) {
+      const row = scoped[rIdx];
+      for (let dIdx = 0; dIdx < dimCount; dIdx++) {
+        const val = this.getFieldValue(row, dimensions[dIdx]);
+        rowVals[dIdx] = val;
+        if (val) allSets[dIdx].add(val);
       }
 
-      const filteredExcludingSelf = this.filterSalesLines(scoped, filters, dim);
-      const explicitExcludes = new Set(filters.exclude?.[dim] ?? []);
-      const possibleSet = new Set<string>();
-      for (const row of filteredExcludingSelf) {
-        const val = this.getFieldValue(row, dim);
-        if (val && !explicitExcludes.has(val)) possibleSet.add(val);
+      if (searchQuery) {
+        const hay = `${row.customer} ${row.salesRep} ${row.style} ${row.covers} ${row.invoiceNo} ${row.orderNo} ${row.customerPo}`.toLowerCase();
+        if (!hay.includes(searchQuery)) continue;
       }
 
-      out[dim] = {
-        allValues: Array.from(allSet).sort(),
-        possibleValues: Array.from(possibleSet).sort(),
+      let failCount = 0;
+      let soleFailedDim = '';
+      for (let fIdx = 0; fIdx < activeFilters.length; fIdx++) {
+        const [fDim, rule] = activeFilters[fIdx];
+        const fVal = fDim === 'company' ? row.company : this.getFieldValue(row, fDim);
+        const failed =
+          (rule.inc !== undefined && !rule.inc.has(fVal)) ||
+          (rule.exc !== undefined && rule.exc.has(fVal));
+        if (failed) {
+          failCount++;
+          if (failCount === 1) {
+            soleFailedDim = fDim;
+          } else {
+            break;
+          }
+        }
+      }
+
+      if (failCount === 0) {
+        for (let dIdx = 0; dIdx < dimCount; dIdx++) {
+          const val = rowVals[dIdx];
+          if (val && !explicitExcludeSets[dIdx]?.has(val)) {
+            possibleSets[dIdx].add(val);
+          }
+        }
+      } else if (failCount === 1) {
+        const dIdx = dimIndexMap.get(soleFailedDim);
+        if (dIdx !== undefined) {
+          const val = rowVals[dIdx];
+          if (val && !explicitExcludeSets[dIdx]?.has(val)) {
+            possibleSets[dIdx].add(val);
+          }
+        }
+      }
+    }
+
+    for (let dIdx = 0; dIdx < dimCount; dIdx++) {
+      out[dimensions[dIdx]] = {
+        allValues: Array.from(allSets[dIdx]).sort(),
+        possibleValues: Array.from(possibleSets[dIdx]).sort(),
       };
     }
 

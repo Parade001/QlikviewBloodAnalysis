@@ -1087,7 +1087,11 @@ export const SalesAnalysisView = memo(SalesAnalysisViewImpl, (prev, next) => {
   return (
     prev.isActive === next.isActive &&
     prev.calendarMode === next.calendarMode &&
-    prev.state === next.state &&
+    prev.state.company === next.state.company &&
+    prev.state.include === next.state.include &&
+    prev.state.exclude === next.state.exclude &&
+    prev.state.activeSubView === next.state.activeSubView &&
+    prev.state.cyclicDimIndex === next.state.cyclicDimIndex &&
     prev.snapshot === next.snapshot &&
     prev.skin === next.skin &&
     prev.canViewCost === next.canViewCost &&

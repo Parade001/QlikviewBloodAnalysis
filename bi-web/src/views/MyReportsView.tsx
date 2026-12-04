@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -10,6 +10,7 @@ import type {
   BiSkin,
   CanvasContextBridge,
   DimensionKey,
+  FilterSnapshot,
   MetricKey,
   SelectionState,
 } from '../bi-core/types';
@@ -31,6 +32,7 @@ import { useBiI18n } from '../bi-core/I18nContext';
 interface MyReportsViewProps {
   skin: BiSkin;
   state: SelectionState;
+  snapshot?: FilterSnapshot;
   canViewCost: boolean;
   canExportRaw: boolean;
   leftFilterPanels: FreeformPanelDef[];
@@ -77,6 +79,10 @@ const CORE_METRICS: Array<{ key: MetricKey; label: string; format: 'currency' | 
   { key: 'grossMarginPct', label: 'Gross Margin %', format: 'percent', costOnly: true },
 ];
 
+const METRIC_META_MAP = new Map(CORE_METRICS.map((m) => [m.key, m]));
+const INITIAL_RESULT_ROWS = 100;
+const RESULT_ROWS_STEP = 200;
+
 const DEFAULT_DIMS: DimensionKey[] = ['salesRep', 'styleGroup'];
 const DEFAULT_METRICS: MetricKey[] = ['shipQty', 'shipDollars', 'openQty', 'openDollars', 'aup'];
 
@@ -87,9 +93,19 @@ const MY_REPORTS_TEMPLATES: CanvasPanelTemplate[] = [
   { id: 'adhoc-result', x: LEFT_RAIL_OFFSET_X + 500, y: 0, w: 680, h: 694, minW: 340, minH: 260, zIndex: 7 },
 ];
 
-export function MyReportsView({
+function formatMetricValue(key: MetricKey, raw: unknown): string {
+  const val = Number(raw ?? 0);
+  const meta = METRIC_META_MAP.get(key);
+  if (!meta) return String(val);
+  if (meta.format === 'currency') return formatCurrency(val);
+  if (meta.format === 'percent') return formatPercent(val);
+  return formatNumber(val);
+}
+
+function MyReportsViewImpl({
   skin,
   state,
+  snapshot: snapshotProp,
   canViewCost,
   canExportRaw,
   leftFilterPanels,
@@ -101,9 +117,12 @@ export function MyReportsView({
 }: MyReportsViewProps) {
   const { tx } = useBiI18n();
   const palette = getSkinPalette(skin);
+  const contextBridgeRef = useRef(contextBridge);
+  contextBridgeRef.current = contextBridge;
   const [selectedDims, setSelectedDims] = useState<DimensionKey[]>(DEFAULT_DIMS);
   const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>(DEFAULT_METRICS);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [visibleRowLimit, setVisibleRowLimit] = useState(INITIAL_RESULT_ROWS);
   const [sqlPreview, setSqlPreview] = useState('');
   const [engineUsed, setEngineUsed] = useState<'hana' | 'preview-mirror'>('preview-mirror');
   const [loading, setLoading] = useState(false);
@@ -138,7 +157,7 @@ export function MyReportsView({
     }
   }, [canViewCost]);
 
-  const snapshot = useMemo(
+  const fallbackSnapshot = useMemo(
     () =>
       extractSnapshot({
         company: state.company,
@@ -147,6 +166,7 @@ export function MyReportsView({
       } as SelectionState),
     [state.company, state.include, state.exclude],
   );
+  const snapshot = snapshotProp ?? fallbackSnapshot;
   const includesOpenMetric = useMemo(
     () => selectedMetrics.some((m) => m === 'openQty' || m === 'openDollars' || m === 'openSeats'),
     [selectedMetrics],
@@ -155,6 +175,7 @@ export function MyReportsView({
   useEffect(() => {
     if (selectedDims.length === 0 || selectedMetrics.length === 0) {
       setRows([]);
+      setVisibleRowLimit(INITIAL_RESULT_ROWS);
       return;
     }
 
@@ -172,19 +193,23 @@ export function MyReportsView({
         controller.signal,
       )
       .then((res) => {
+        if (controller.signal.aborted) return;
         setRows(res.rows);
+        setVisibleRowLimit(INITIAL_RESULT_ROWS);
         setSqlPreview(res.sqlPreview);
         setEngineUsed(res.engine);
       })
       .catch(() => {
         // Ignore aborted
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     return () => controller.abort();
   }, [selectedDims, selectedMetrics, snapshot, includesOpenMetric]);
 
-  const toggleDim = (dim: DimensionKey) => {
+  const toggleDim = useCallback((dim: DimensionKey) => {
     setSelectedDims((prev) => {
       if (prev.includes(dim)) {
         if (prev.length === 1) return prev;
@@ -193,9 +218,9 @@ export function MyReportsView({
       if (prev.length >= 6) return prev;
       return [...prev, dim];
     });
-  };
+  }, []);
 
-  const moveDim = (dim: DimensionKey, direction: -1 | 1) => {
+  const moveDim = useCallback((dim: DimensionKey, direction: -1 | 1) => {
     setSelectedDims((prev) => {
       const idx = prev.indexOf(dim);
       if (idx < 0) return prev;
@@ -205,9 +230,9 @@ export function MyReportsView({
       [copy[idx], copy[target]] = [copy[target], copy[idx]];
       return copy;
     });
-  };
+  }, []);
 
-  const toggleMetric = (metric: MetricKey) => {
+  const toggleMetric = useCallback((metric: MetricKey) => {
     setSelectedMetrics((prev) => {
       if (prev.includes(metric)) {
         if (prev.length === 1) return prev;
@@ -215,21 +240,21 @@ export function MyReportsView({
       }
       return [...prev, metric];
     });
-  };
+  }, []);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setSelectedDims(DEFAULT_DIMS);
     setSelectedMetrics(DEFAULT_METRICS);
-  };
+  }, []);
 
-  const handleExport = async () => {
+  const handleExport = useCallback(async () => {
     if (!canExportRaw || rows.length === 0) return;
     setExporting(true);
     try {
       const columns = [
         ...selectedDims.map((d) => ({ header: DIMENSION_LABELS[d], key: d, width: 22 })),
         ...selectedMetrics.map((m) => ({
-          header: CORE_METRICS.find((cm) => cm.key === m)?.label ?? m,
+          header: METRIC_META_MAP.get(m)?.label ?? m,
           key: m,
           width: 16,
         })),
@@ -243,18 +268,9 @@ export function MyReportsView({
     } finally {
       setExporting(false);
     }
-  };
+  }, [canExportRaw, rows, selectedDims, selectedMetrics]);
 
-  const formatMetricValue = (key: MetricKey, raw: unknown): string => {
-    const val = Number(raw ?? 0);
-    const meta = CORE_METRICS.find((m) => m.key === key);
-    if (!meta) return String(val);
-    if (meta.format === 'currency') return formatCurrency(val);
-    if (meta.format === 'percent') return formatPercent(val);
-    return formatNumber(val);
-  };
-
-  const canvasPanels: FreeformPanelDef[] = [
+  const canvasPanels = useMemo<FreeformPanelDef[]>(() => [
     ...leftFilterPanels,
     {
       id: 'adhoc-dims',
@@ -383,7 +399,7 @@ export function MyReportsView({
           if (detachedResult) {
             setDetachedResult(null);
             onReportDetachedChange?.('my-reports:adhoc-result', false);
-            contextBridge?.onNotify(
+            contextBridgeRef.current?.onNotify(
               tx(
                 '已恢复 Ad-hoc 结果表的动态聚合联动 (Attach)',
                 'Re-attached Ad-hoc result table to live aggregation (Attach)',
@@ -396,7 +412,7 @@ export function MyReportsView({
               metrics: [...selectedMetrics],
             });
             onReportDetachedChange?.('my-reports:adhoc-result', true);
-            contextBridge?.onNotify(
+            contextBridgeRef.current?.onNotify(
               tx(
                 '已冻结 Ad-hoc 聚合结果快照 (Detached)',
                 'Detached Ad-hoc result table snapshot (Detached)',
@@ -410,12 +426,14 @@ export function MyReportsView({
           const cols = [
             ...displayDims.map((d) => ({ header: DIMENSION_LABELS[d], key: d })),
             ...displayMetrics.map((m) => ({
-              header: CORE_METRICS.find((cm) => cm.key === m)?.label ?? m,
+              header: METRIC_META_MAP.get(m)?.label ?? m,
               key: m,
             })),
           ];
           downloadCsv('MyReports_AdHoc', cols, displayRows);
-          contextBridge?.onNotify(tx('已导出 Ad-hoc 透视表 CSV', 'Exported Ad-hoc pivot CSV'));
+          contextBridgeRef.current?.onNotify(
+            tx('已导出 Ad-hoc 透视表 CSV', 'Exported Ad-hoc pivot CSV'),
+          );
         },
       },
       bodyClassName: 'flex flex-col',
@@ -444,13 +462,13 @@ export function MyReportsView({
                   ))}
                   {displayMetrics.map((m) => (
                     <th key={m} className="px-2.5 py-1.5 text-right whitespace-nowrap">
-                      {CORE_METRICS.find((cm) => cm.key === m)?.label ?? m}
+                      {METRIC_META_MAP.get(m)?.label ?? m}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {displayRows.map((row, idx) => (
+                {displayRows.slice(0, visibleRowLimit).map((row, idx) => (
                   <tr key={idx} className="hover:bg-slate-50">
                     {displayDims.map((dim) => (
                       <td key={dim} className="px-2.5 py-1.5 font-medium text-slate-800 whitespace-nowrap">
@@ -464,6 +482,26 @@ export function MyReportsView({
                     ))}
                   </tr>
                 ))}
+
+                {displayRows.length > visibleRowLimit && (
+                  <tr>
+                    <td
+                      colSpan={displayDims.length + displayMetrics.length}
+                      className="bg-slate-50 px-3 py-2 text-center"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setVisibleRowLimit((n) => n + RESULT_ROWS_STEP)}
+                        className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                      >
+                        {tx(
+                          `加载更多结果 (+${Math.min(RESULT_ROWS_STEP, displayRows.length - visibleRowLimit)}，剩余 ${displayRows.length - visibleRowLimit} 行)`,
+                          `Show more rows (+${Math.min(RESULT_ROWS_STEP, displayRows.length - visibleRowLimit)}, ${displayRows.length - visibleRowLimit} left)`,
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                )}
 
                 {!loading && displayRows.length === 0 && (
                   <tr>
@@ -481,7 +519,32 @@ export function MyReportsView({
         </>
       ),
     },
-  ];
+  ], [
+    leftFilterPanels,
+    selectedDims,
+    selectedMetrics,
+    availableMetrics,
+    canViewCost,
+    includesOpenMetric,
+    loading,
+    displayRows,
+    displayDims,
+    displayMetrics,
+    visibleRowLimit,
+    engineUsed,
+    detachedResult,
+    rows,
+    canExportRaw,
+    handleExport,
+    showSql,
+    sqlPreview,
+    palette.tableHeaderBg,
+    tx,
+    moveDim,
+    toggleDim,
+    toggleMetric,
+    onReportDetachedChange,
+  ]);
 
   return (
     <div className="space-y-2.5">
@@ -551,3 +614,21 @@ export function MyReportsView({
     </div>
   );
 }
+
+export const MyReportsView = memo(MyReportsViewImpl, (prev, next) => {
+  return (
+    prev.skin === next.skin &&
+    prev.state.company === next.state.company &&
+    prev.state.include === next.state.include &&
+    prev.state.exclude === next.state.exclude &&
+    prev.snapshot === next.snapshot &&
+    prev.canViewCost === next.canViewCost &&
+    prev.canExportRaw === next.canExportRaw &&
+    prev.leftFilterPanels === next.leftFilterPanels &&
+    prev.persistedLayout === next.persistedLayout &&
+    prev.onPersistLayout === next.onPersistLayout &&
+    prev.contextBridge === next.contextBridge &&
+    prev.attachAllVersion === next.attachAllVersion &&
+    prev.onReportDetachedChange === next.onReportDetachedChange
+  );
+});

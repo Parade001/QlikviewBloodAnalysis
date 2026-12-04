@@ -50,6 +50,15 @@ const PERIOD_CYCLIC_DIMS: Array<{ key: DimensionKey; label: string }> = [
 
 const EMPTY_OPTION: EChartsOption = {};
 
+const INITIAL_COVER_ROWS = 120;
+const COVER_ROWS_STEP = 200;
+const INITIAL_REP_GROUPS = 25;
+const REP_GROUPS_STEP = 40;
+const INITIAL_PLACEMENT_REPS = 40;
+const PLACEMENT_REPS_STEP = 60;
+const INITIAL_PERIOD_ROWS = 80;
+const PERIOD_ROWS_STEP = 150;
+
 export const SalesSubViews = memo(function SalesSubViews({
   subView,
   skin,
@@ -70,6 +79,17 @@ export const SalesSubViews = memo(function SalesSubViews({
   const [periodTab, setPeriodTab] = useState<'dollars' | 'qty' | 'pct'>('dollars');
   const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
   const [expandedPlacementGroups, setExpandedPlacementGroups] = useState<Set<string>>(new Set());
+  const [coverRowLimit, setCoverRowLimit] = useState(INITIAL_COVER_ROWS);
+  const [repGroupLimit, setRepGroupLimit] = useState(INITIAL_REP_GROUPS);
+  const [placementRepLimit, setPlacementRepLimit] = useState(INITIAL_PLACEMENT_REPS);
+  const [periodRowLimit, setPeriodRowLimit] = useState(INITIAL_PERIOD_ROWS);
+
+  useEffect(() => {
+    setCoverRowLimit(INITIAL_COVER_ROWS);
+    setRepGroupLimit(INITIAL_REP_GROUPS);
+    setPlacementRepLimit(INITIAL_PLACEMENT_REPS);
+    setPeriodRowLimit(INITIAL_PERIOD_ROWS);
+  }, [subView, filteredSales, allScopedSales, cyclicDimIndex]);
 
   useEffect(() => {
     if (!fastChangeType || subView !== 'sales-analysis') return;
@@ -313,7 +333,26 @@ export const SalesSubViews = memo(function SalesSubViews({
 
     return Array.from(custMap.values())
       .sort((a, b) => b.shipDollars - a.shipDollars)
-      .slice(0, 12);
+      .slice(0, 12)
+      .map((cust) => ({
+        customer: cust.customer,
+        shipQty: cust.shipQty,
+        shipDollars: cust.shipDollars,
+        openQty: cust.openQty,
+        openDollars: cust.openDollars,
+        styleList: Array.from(cust.styles.values())
+          .sort((a, b) => b.shipDollars - a.shipDollars)
+          .map((st) => ({
+            style: st.style,
+            shipQty: st.shipQty,
+            shipDollars: st.shipDollars,
+            openQty: st.openQty,
+            openDollars: st.openDollars,
+            coverList: Array.from(st.covers.values()).sort(
+              (a, b) => b.shipDollars - a.shipDollars,
+            ),
+          })),
+      }));
   }, [subView, filteredSales, filteredOpen]);
 
   // 3) Sales Over Time (Multi-Year Monthly Line Chart, seamlessly combining Mode B if loaded)
@@ -809,6 +848,44 @@ export const SalesSubViews = memo(function SalesSubViews({
   }
 
   if (subView === 'customer-style-cover') {
+    let totalCoverRows = 0;
+    for (const cust of customerStyleCoverTree) {
+      for (const st of cust.styleList) {
+        totalCoverRows += st.coverList.length;
+      }
+    }
+    let remainingBudget = coverRowLimit;
+    let shownCoverRows = 0;
+    const slicedTree = customerStyleCoverTree
+      .map((cust) => {
+        if (remainingBudget <= 0) return null;
+        const custCollapsed = collapsedKeys.has(`c:${cust.customer}`);
+        if (custCollapsed) {
+          return { ...cust, styleList: [] as typeof cust.styleList };
+        }
+        const nextStyles: typeof cust.styleList = [];
+        for (const st of cust.styleList) {
+          if (remainingBudget <= 0) break;
+          const styleKey = `s:${cust.customer}:${st.style}`;
+          if (collapsedKeys.has(styleKey)) {
+            nextStyles.push({ ...st, coverList: [] });
+            continue;
+          }
+          if (st.coverList.length <= remainingBudget) {
+            nextStyles.push(st);
+            remainingBudget -= st.coverList.length;
+            shownCoverRows += st.coverList.length;
+          } else {
+            nextStyles.push({ ...st, coverList: st.coverList.slice(0, remainingBudget) });
+            shownCoverRows += remainingBudget;
+            remainingBudget = 0;
+          }
+        }
+        return { ...cust, styleList: nextStyles };
+      })
+      .filter((c): c is NonNullable<typeof c> => c !== null);
+    const hiddenCoverRows = Math.max(0, totalCoverRows - shownCoverRows);
+
     return (
       <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
         {!embedded && (
@@ -836,22 +913,18 @@ export const SalesSubViews = memo(function SalesSubViews({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {customerStyleCoverTree.map((cust) => {
+              {slicedTree.map((cust) => {
                 const custCollapsed = collapsedKeys.has(`c:${cust.customer}`);
-                const styleList = Array.from(cust.styles.values()).sort(
-                  (a, b) => b.shipDollars - a.shipDollars,
-                );
                 return (
                   <FragmentGroup key={cust.customer}>
                     {!custCollapsed &&
-                      styleList.map((st, sIdx) => {
+                      cust.styleList.map((st, sIdx) => {
                         const styleKey = `s:${cust.customer}:${st.style}`;
                         const styleCollapsed = collapsedKeys.has(styleKey);
-                        const coverList = Array.from(st.covers.values());
                         return (
                           <FragmentGroup key={styleKey}>
                             {!styleCollapsed &&
-                              coverList.map((cv, cvIdx) => (
+                              st.coverList.map((cv, cvIdx) => (
                                 <tr key={`${styleKey}:${cv.covers}`} className="hover:bg-slate-50">
                                   <td className="px-2 py-1 font-medium text-slate-900">
                                     {sIdx === 0 && cvIdx === 0 ? (
@@ -946,6 +1019,22 @@ export const SalesSubViews = memo(function SalesSubViews({
                   </FragmentGroup>
                 );
               })}
+              {hiddenCoverRows > 0 && (
+                <tr>
+                  <td colSpan={7} className="bg-slate-50 px-3 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setCoverRowLimit((n) => n + COVER_ROWS_STEP)}
+                      className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                    >
+                      {tx(
+                        `加载更多面料明细 (+${Math.min(COVER_ROWS_STEP, hiddenCoverRows)}，剩余 ${hiddenCoverRows} 行)`,
+                        `Show more cover rows (+${Math.min(COVER_ROWS_STEP, hiddenCoverRows)}, ${hiddenCoverRows} left)`,
+                      )}
+                    </button>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -978,6 +1067,8 @@ export const SalesSubViews = memo(function SalesSubViews({
   }
 
   if (subView === 'rep-product-mix') {
+    const visibleRepGroups = repProductMix.groups.slice(0, repGroupLimit);
+    const hiddenRepGroups = repProductMix.groups.length - visibleRepGroups.length;
     return (
       <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
         {!embedded && (
@@ -1008,7 +1099,7 @@ export const SalesSubViews = memo(function SalesSubViews({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {repProductMix.groups.map((grp) => (
+              {visibleRepGroups.map((grp) => (
                 <FragmentGroup key={grp.rep}>
                   {grp.types.map((t, idx) => (
                     <tr key={`${grp.rep}-${t.productType}`} className="hover:bg-slate-50">
@@ -1054,6 +1145,22 @@ export const SalesSubViews = memo(function SalesSubViews({
                   </tr>
                 </FragmentGroup>
               ))}
+              {hiddenRepGroups > 0 && (
+                <tr>
+                  <td colSpan={canViewCost ? 8 : 7} className="bg-slate-50 px-3 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setRepGroupLimit((n) => n + REP_GROUPS_STEP)}
+                      className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                    >
+                      {tx(
+                        `加载更多业务员分组 (+${Math.min(REP_GROUPS_STEP, hiddenRepGroups)}，剩余 ${hiddenRepGroups})`,
+                        `Show more reps (+${Math.min(REP_GROUPS_STEP, hiddenRepGroups)}, ${hiddenRepGroups} left)`,
+                      )}
+                    </button>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -1153,6 +1260,16 @@ export const SalesSubViews = memo(function SalesSubViews({
   }
 
   if (subView === 'placements') {
+    const visiblePlacementReps = placementsMatrix.reps.slice(0, placementRepLimit);
+    const hiddenPlacementReps = placementsMatrix.reps.length - visiblePlacementReps.length;
+    const totalPlacementCols =
+      1 +
+      placementsMatrix.groups.reduce((sum, grp) => {
+        const isExp = expandedPlacementGroups.has(grp);
+        const cols = isExp ? placementsMatrix.groupCollections.get(grp) ?? [] : [];
+        return sum + (isExp ? Math.max(1, cols.length) * 2 : 2);
+      }, 0);
+
     return (
       <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
         {!embedded && (
@@ -1218,7 +1335,7 @@ export const SalesSubViews = memo(function SalesSubViews({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {placementsMatrix.reps.map((rep) => (
+              {visiblePlacementReps.map((rep) => (
                 <tr key={rep} className="hover:bg-slate-50">
                   <td className="px-2 py-1 font-medium text-slate-900 border-r border-slate-200 whitespace-nowrap">
                     {rep}
@@ -1255,6 +1372,22 @@ export const SalesSubViews = memo(function SalesSubViews({
                   })}
                 </tr>
               ))}
+              {hiddenPlacementReps > 0 && (
+                <tr>
+                  <td colSpan={totalPlacementCols} className="bg-slate-50 px-3 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setPlacementRepLimit((n) => n + PLACEMENT_REPS_STEP)}
+                      className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                    >
+                      {tx(
+                        `加载更多业务员 (+${Math.min(PLACEMENT_REPS_STEP, hiddenPlacementReps)}，剩余 ${hiddenPlacementReps})`,
+                        `Show more reps (+${Math.min(PLACEMENT_REPS_STEP, hiddenPlacementReps)}, ${hiddenPlacementReps} left)`,
+                      )}
+                    </button>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -1371,7 +1504,7 @@ export const SalesSubViews = memo(function SalesSubViews({
                 </tr>
               );
             })()}
-            {periodComparison.rows.map((r) => {
+            {periodComparison.rows.slice(0, periodRowLimit).map((r) => {
               const t = periodComparison.totals;
               const cm = periodTab === 'qty' ? r.currMthQty : r.currMthSales;
               const pm = periodTab === 'qty' ? r.prevMthQty : r.prevMthSales;
@@ -1401,6 +1534,22 @@ export const SalesSubViews = memo(function SalesSubViews({
                 </tr>
               );
             })}
+            {periodComparison.rows.length > periodRowLimit && (
+              <tr>
+                <td colSpan={7} className="bg-slate-50 px-3 py-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setPeriodRowLimit((n) => n + PERIOD_ROWS_STEP)}
+                    className="rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                  >
+                    {tx(
+                      `加载更多对比项 (+${Math.min(PERIOD_ROWS_STEP, periodComparison.rows.length - periodRowLimit)}，剩余 ${periodComparison.rows.length - periodRowLimit})`,
+                      `Show more rows (+${Math.min(PERIOD_ROWS_STEP, periodComparison.rows.length - periodRowLimit)}, ${periodComparison.rows.length - periodRowLimit} left)`,
+                    )}
+                  </button>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

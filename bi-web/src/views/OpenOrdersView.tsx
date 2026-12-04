@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -14,16 +14,24 @@ import type {
   BiSkin,
   CanvasContextBridge,
   DimensionKey,
+  FilterSnapshot,
   OpenOrderSliceRow,
   SelectValueOptions,
   SelectionState,
 } from '../bi-core/types';
 import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
+import { formatCurrency, formatNumber } from '../bi-core/associativeEngine';
 import {
-  filterOpenOrdersSlice,
-  formatCurrency,
-  formatNumber,
-} from '../bi-core/associativeEngine';
+  GLOBAL_BACKED_OPEN_COLS,
+  OPEN_COL_LABELS,
+  buildOpenOrdersHierarchy,
+  computeOpenOrderColumnOptions,
+  filterOpenOrdersLocal,
+  getOpenColValue,
+  sliceOpenOrdersHierarchy,
+  type OpenColKey,
+  type OpenOrderRepGroup,
+} from '../bi-core/openOrdersEngine';
 import { extractSnapshot } from '../bi-core/selectionStore';
 import { downloadCsv } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
@@ -37,7 +45,6 @@ import {
 } from '../components/LeftFilterRail';
 import {
   ExcelColumnFilterHeader,
-  type ColumnFilterOption,
   type ColumnSortDirection,
 } from '../components/ExcelColumnFilterHeader';
 import { getSkinPalette } from '../components/skinStyles';
@@ -45,6 +52,7 @@ import { getSkinPalette } from '../components/skinStyles';
 interface OpenOrdersViewProps {
   skin: BiSkin;
   state: SelectionState;
+  snapshot?: FilterSnapshot;
   rows: OpenOrderSliceRow[];
   allScopedOpen: OpenOrderSliceRow[];
   canExportRaw: boolean;
@@ -67,129 +75,11 @@ interface OpenOrdersViewProps {
 
 type OpenViewMode = 'hierarchical' | 'flat';
 
-type OpenColKey =
-  | 'company'
-  | 'salesRep'
-  | 'customer'
-  | 'shipCity'
-  | 'shipState'
-  | 'shipDate'
-  | 'orderDate'
-  | 'orderNo'
-  | 'customerPo'
-  | 'style'
-  | 'configList'
-  | 'schedDate'
-  | 'schedStatus'
-  | 'late'
-  | 'orderLineTag1'
-  | 'orderLineTag2'
-  | 'auditNote';
-
-const GLOBAL_BACKED_COLS: Partial<Record<OpenColKey, DimensionKey>> = {
-  company: 'company',
-  salesRep: 'salesRep',
-  customer: 'customer',
-  shipCity: 'shipCity',
-  shipState: 'shipState',
-  style: 'style',
-};
-
-const COL_LABELS: Record<OpenColKey, string> = {
-  company: 'Co',
-  salesRep: 'Rep',
-  customer: 'Customer',
-  shipCity: 'City',
-  shipState: 'St',
-  shipDate: 'Ship Date',
-  orderDate: 'Ord Date',
-  orderNo: 'Order#',
-  customerPo: 'Cust PO',
-  style: 'Style',
-  configList: 'Configuration',
-  schedDate: 'Sched Date',
-  schedStatus: 'Sched Status',
-  late: 'Late',
-  orderLineTag1: 'OrderLineTag1',
-  orderLineTag2: 'OrderLineTag2',
-  auditNote: 'Audit Note',
-};
-
-function getOpenColValue(r: OpenOrderSliceRow, col: OpenColKey): string {
-  switch (col) {
-    case 'company':
-      return r.company;
-    case 'salesRep':
-      return r.salesRep;
-    case 'customer':
-      return r.customer;
-    case 'shipCity':
-      return r.shipCity;
-    case 'shipState':
-      return r.shipState;
-    case 'shipDate':
-      return r.shipDate;
-    case 'orderDate':
-      return r.orderDate;
-    case 'orderNo':
-      return r.orderNo;
-    case 'customerPo':
-      return r.customerPo;
-    case 'style':
-      return r.style;
-    case 'configList':
-      return r.configList;
-    case 'schedDate':
-      return r.schedDate;
-    case 'schedStatus':
-      return r.schedStatus;
-    case 'late':
-      return r.lateFlag ? 'yes' : 'no';
-    case 'orderLineTag1':
-      return r.orderLineTag1 || '-';
-    case 'orderLineTag2':
-      return r.orderLineTag2 || '-';
-    case 'auditNote': {
-      const notes: string[] = [];
-      if (r.lateFlag) notes.push('LATE');
-      if (r.isNegativeScheduled) notes.push('NEG_SCHED');
-      if (r.isAbnormalOrderDate) notes.push('DATE_2066+');
-      return notes.length > 0 ? notes.join(' · ') : 'OK';
-    }
-  }
-}
-
-interface RepGroup {
-  salesRep: string;
-  openDollars: number;
-  openQty: number;
-  complQty: number;
-  schedQty: number;
-  customers: Array<{
-    customer: string;
-    shipCity: string;
-    shipState: string;
-    openDollars: number;
-    openQty: number;
-    complQty: number;
-    schedQty: number;
-    orders: Array<{
-      orderNo: string;
-      customerPo: string;
-      orderDate: string;
-      shipDate: string;
-      schedDate: string;
-      schedStatus: string;
-      lateFlag: boolean;
-      openDollars: number;
-      openQty: number;
-      complQty: number;
-      schedQty: number;
-      hasAnomaly: boolean;
-      lines: OpenOrderSliceRow[];
-    }>;
-  }>;
-}
+const INITIAL_FLAT_ROWS = 100;
+const FLAT_ROW_STEP = 200;
+const INITIAL_HIERARCHY_LINES = 150;
+const HIERARCHY_LINE_STEP = 250;
+const EMPTY_STRINGS: string[] = [];
 
 const OPEN_ORDERS_TEMPLATES: CanvasPanelTemplate[] = [
   ...LEFT_RAIL_PANEL_TEMPLATES,
@@ -200,9 +90,10 @@ const OPEN_ORDERS_TEMPLATES: CanvasPanelTemplate[] = [
   { id: 'open-grid', x: LEFT_RAIL_OFFSET_X, y: 118, w: 1180, h: 576, minW: 400, minH: 260, zIndex: 9 },
 ];
 
-export function OpenOrdersView({
+function OpenOrdersViewImpl({
   skin,
   state,
+  snapshot: snapshotProp,
   rows,
   allScopedOpen,
   canExportRaw,
@@ -228,6 +119,13 @@ export function OpenOrdersView({
   const [collapsedOrders, setCollapsedOrders] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
   const [detachedRows, setDetachedRows] = useState<OpenOrderSliceRow[] | null>(null);
+  const [flatVisibleLimit, setFlatVisibleLimit] = useState(INITIAL_FLAT_ROWS);
+  const [hierarchyLineLimit, setHierarchyLineLimit] = useState(INITIAL_HIERARCHY_LINES);
+
+  const contextBridgeRef = useRef(contextBridge);
+  contextBridgeRef.current = contextBridge;
+  const txRef = useRef(tx);
+  txRef.current = tx;
 
   useEffect(() => {
     if (attachAllVersion > 0) {
@@ -236,7 +134,7 @@ export function OpenOrdersView({
   }, [attachAllVersion]);
 
   const effectiveSourceRows = detachedRows ?? rows;
-  const snapshot = useMemo(
+  const fallbackSnapshot = useMemo(
     () =>
       extractSnapshot({
         company: state.company,
@@ -245,33 +143,25 @@ export function OpenOrdersView({
       } as SelectionState),
     [state.company, state.include, state.exclude],
   );
+  const snapshot = snapshotProp ?? fallbackSnapshot;
 
-  const applyLocalAndSearchFilters = (
-    source: OpenOrderSliceRow[],
-    excludeLocalCol?: OpenColKey,
-  ) => {
-    const q = searchQuery.trim().toLowerCase();
-    return source.filter((r) => {
-      if (onlyAnomalies && !(r.lateFlag || r.isNegativeScheduled || r.isAbnormalOrderDate)) {
-        return false;
-      }
-      for (const [k, vals] of Object.entries(localColFilters)) {
-        const col = k as OpenColKey;
-        if (col === excludeLocalCol || !vals || vals.length === 0) continue;
-        if (!vals.includes(getOpenColValue(r, col))) return false;
-      }
-      if (!q) return true;
-      const hay = `${r.orderNo} ${r.customerPo} ${r.customer} ${r.salesRep} ${r.shipCity} ${r.shipState} ${r.style} ${r.covers} ${r.configList} ${r.orderLineTag1} ${r.orderLineTag2}`.toLowerCase();
-      return hay.includes(q);
-    });
-  };
+  // Reset progressive render window whenever filters/mode/sort change
+  useEffect(() => {
+    setFlatVisibleLimit(INITIAL_FLAT_ROWS);
+    setHierarchyLineLimit(INITIAL_HIERARCHY_LINES);
+  }, [effectiveSourceRows, searchQuery, onlyAnomalies, localColFilters, sortSpec, viewMode]);
 
   const filtered = useMemo(() => {
-    const list = applyLocalAndSearchFilters(effectiveSourceRows);
+    const list = filterOpenOrdersLocal(effectiveSourceRows, {
+      searchQuery,
+      onlyAnomalies,
+      localColFilters,
+    });
     if (sortSpec) {
       const mul = sortSpec.dir === 'asc' ? 1 : -1;
-      return [...list].sort((a, b) =>
-        getOpenColValue(a, sortSpec.col).localeCompare(getOpenColValue(b, sortSpec.col)) * mul,
+      return [...list].sort(
+        (a, b) =>
+          getOpenColValue(a, sortSpec.col).localeCompare(getOpenColValue(b, sortSpec.col)) * mul,
       );
     }
     if (viewMode === 'flat') {
@@ -291,124 +181,124 @@ export function OpenOrdersView({
     return list;
   }, [effectiveSourceRows, searchQuery, onlyAnomalies, localColFilters, sortSpec, viewMode]);
 
-  const getSelectedValuesForCol = (col: OpenColKey): string[] => {
-    const globalDim = GLOBAL_BACKED_COLS[col];
-    if (globalDim) {
-      if (globalDim === 'company') {
-        return state.company === 'ALL' ? [] : [state.company];
-      }
-      return state.include[globalDim] ?? [];
-    }
-    return localColFilters[col] ?? [];
-  };
-
-  // 计算任意列的类 Excel + QlikView 绿-白-灰下拉候选项
-  const getOptionsForCol = (col: OpenColKey): ColumnFilterOption[] => {
-    const globalDim = GLOBAL_BACKED_COLS[col];
-    const selected = getSelectedValuesForCol(col);
-    const selectedSet = new Set(selected);
-
-    // 全部候选值集合（来自当前角色权限内的全量在手订单）
-    const allCounts = new Map<string, number>();
-    for (const r of allScopedOpen) {
-      const val = getOpenColValue(r, col);
-      allCounts.set(val, (allCounts.get(val) ?? 0) + 1);
-    }
-
-    // 除本列外，其它全部筛选条件命中后的「关联可选」行集
-    let otherFilteredRows: OpenOrderSliceRow[];
-    if (globalDim) {
-      const snapWithoutSelf = {
-        company: globalDim === 'company' ? ('ALL' as const) : snapshot.company,
-        include: { ...snapshot.include },
-        exclude: { ...snapshot.exclude },
-      };
-      if (globalDim !== 'company') {
-        delete snapWithoutSelf.include[globalDim];
-        delete snapWithoutSelf.exclude[globalDim];
-      }
-      const globallyFilteredWithoutSelf = filterOpenOrdersSlice(allScopedOpen, snapWithoutSelf);
-      otherFilteredRows = applyLocalAndSearchFilters(globallyFilteredWithoutSelf);
-    } else {
-      otherFilteredRows = applyLocalAndSearchFilters(rows, col);
-    }
-
-    const possibleCounts = new Map<string, number>();
-    for (const r of otherFilteredRows) {
-      const val = getOpenColValue(r, col);
-      possibleCounts.set(val, (possibleCounts.get(val) ?? 0) + 1);
-    }
-
-    const green: ColumnFilterOption[] = [];
-    const white: ColumnFilterOption[] = [];
-    const gray: ColumnFilterOption[] = [];
-
-    const sortedKeys = Array.from(allCounts.keys()).sort((a, b) => a.localeCompare(b));
-    for (const val of sortedKeys) {
-      const pCount = possibleCounts.get(val) ?? 0;
-      if (selectedSet.has(val)) {
-        green.push({ value: val, count: pCount || allCounts.get(val) || 0, state: 'selected' });
-      } else if (pCount > 0) {
-        white.push({ value: val, count: pCount, state: 'possible' });
-      } else {
-        gray.push({ value: val, count: 0, state: 'excluded' });
-      }
-    }
-
-    return [...green, ...white, ...gray];
-  };
-
-  const handleToggleColValue = (col: OpenColKey, value: string, isExcludedGray: boolean) => {
-    const globalDim = GLOBAL_BACKED_COLS[col];
-    if (globalDim) {
-      onSelectValue(globalDim, value, isExcludedGray, { multi: true });
-      return;
-    }
-
-    setLocalColFilters((prev) => {
-      const current = prev[col] ?? [];
-      const exists = current.includes(value);
-      if (isExcludedGray) {
-        // 点击灰色项：若仅本列互斥则直接替换为该值；若其它本地列冲突则一并放宽
-        return { [col]: [value] };
-      }
-      const updated = exists ? current.filter((v) => v !== value) : [...current, value];
-      const next = { ...prev };
-      if (updated.length > 0) next[col] = updated;
-      else delete next[col];
-      return next;
-    });
-  };
-
-  const handleSelectColValues = (col: OpenColKey, values: string[]) => {
-    const globalDim = GLOBAL_BACKED_COLS[col];
-    if (globalDim) {
-      for (const v of values) {
-        if (!getSelectedValuesForCol(col).includes(v)) {
-          onSelectValue(globalDim, v, false, { multi: true });
+  const getSelectedValuesForCol = useCallback(
+    (col: OpenColKey): string[] => {
+      const globalDim = GLOBAL_BACKED_OPEN_COLS[col];
+      if (globalDim) {
+        if (globalDim === 'company') {
+          return state.company === 'ALL' ? EMPTY_STRINGS : [state.company];
         }
+        return state.include[globalDim] ?? EMPTY_STRINGS;
       }
-      return;
-    }
-    setLocalColFilters((prev) => ({ ...prev, [col]: values }));
-  };
+      return localColFilters[col] ?? EMPTY_STRINGS;
+    },
+    [state.company, state.include, localColFilters],
+  );
 
-  const handleClearCol = (col: OpenColKey) => {
-    const globalDim = GLOBAL_BACKED_COLS[col];
-    if (globalDim) {
-      onClearDim(globalDim);
-      return;
-    }
-    setLocalColFilters((prev) => {
-      const next = { ...prev };
-      delete next[col];
-      return next;
-    });
-  };
+  // Opaque version token so open Excel filter popovers refresh if filters change,
+  // while closed column headers perform ZERO scans during render!
+  const optionsVersion = useMemo(
+    () => ({
+      allScopedOpen,
+      rows,
+      snapshot,
+      searchQuery,
+      onlyAnomalies,
+      localColFilters,
+    }),
+    [allScopedOpen, rows, snapshot, searchQuery, onlyAnomalies, localColFilters],
+  );
 
-  const handleSortCol = (col: OpenColKey, dir: ColumnSortDirection) => {
+  const getOptionsForCol = useCallback(
+    (col: OpenColKey) =>
+      computeOpenOrderColumnOptions({
+        col,
+        allScopedOpen,
+        globallyFilteredOpen: rows,
+        snapshot,
+        selectedValues: getSelectedValuesForCol(col),
+        searchQuery,
+        onlyAnomalies,
+        localColFilters,
+      }),
+    [allScopedOpen, rows, snapshot, getSelectedValuesForCol, searchQuery, onlyAnomalies, localColFilters],
+  );
+
+  const handleToggleColValue = useCallback(
+    (col: OpenColKey, value: string, isExcludedGray: boolean) => {
+      const globalDim = GLOBAL_BACKED_OPEN_COLS[col];
+      if (globalDim) {
+        onSelectValue(globalDim, value, isExcludedGray, { multi: true });
+        return;
+      }
+
+      setLocalColFilters((prev) => {
+        const current = prev[col] ?? [];
+        const exists = current.includes(value);
+        if (isExcludedGray) {
+          return { [col]: [value] };
+        }
+        const updated = exists ? current.filter((v) => v !== value) : [...current, value];
+        const next = { ...prev };
+        if (updated.length > 0) next[col] = updated;
+        else delete next[col];
+        return next;
+      });
+    },
+    [onSelectValue],
+  );
+
+  const handleSelectColValues = useCallback(
+    (col: OpenColKey, values: string[]) => {
+      const globalDim = GLOBAL_BACKED_OPEN_COLS[col];
+      if (globalDim) {
+        const currentSelected = getSelectedValuesForCol(col);
+        for (const v of values) {
+          if (!currentSelected.includes(v)) {
+            onSelectValue(globalDim, v, false, { multi: true });
+          }
+        }
+        return;
+      }
+      setLocalColFilters((prev) => ({ ...prev, [col]: values }));
+    },
+    [getSelectedValuesForCol, onSelectValue],
+  );
+
+  const handleClearCol = useCallback(
+    (col: OpenColKey) => {
+      const globalDim = GLOBAL_BACKED_OPEN_COLS[col];
+      if (globalDim) {
+        onClearDim(globalDim);
+        return;
+      }
+      setLocalColFilters((prev) => {
+        if (!(col in prev)) return prev;
+        const next = { ...prev };
+        delete next[col];
+        return next;
+      });
+    },
+    [onClearDim],
+  );
+
+  const handleSortCol = useCallback((col: OpenColKey, dir: ColumnSortDirection) => {
     setSortSpec(dir ? { col, dir } : null);
-  };
+  }, []);
+
+  const handleToggleRep = useCallback((salesRep: string) => {
+    setCollapsedReps((prev) => ({
+      ...prev,
+      [salesRep]: !prev[salesRep],
+    }));
+  }, []);
+
+  const handleToggleOrder = useCallback((ordKey: string) => {
+    setCollapsedOrders((prev) => ({
+      ...prev,
+      [ordKey]: !prev[ordKey],
+    }));
+  }, []);
 
   const activeLocalFilterEntries = useMemo(
     () =>
@@ -418,23 +308,34 @@ export function OpenOrdersView({
     [localColFilters],
   );
 
-  const renderFilterHeader = (
-    col: OpenColKey,
-    align: 'left' | 'right' | 'center' = 'left',
-  ) => (
-    <ExcelColumnFilterHeader
-      label={COL_LABELS[col]}
-      skin={skin}
-      options={getOptionsForCol(col)}
-      selectedValues={getSelectedValuesForCol(col)}
-      sortDirection={sortSpec?.col === col ? sortSpec.dir : null}
-      align={align}
-      isGlobalSynced={Boolean(GLOBAL_BACKED_COLS[col])}
-      onToggleValue={(val, isGray) => handleToggleColValue(col, val, isGray)}
-      onSelectValues={(vals) => handleSelectColValues(col, vals)}
-      onClear={() => handleClearCol(col)}
-      onSortChange={(dir) => handleSortCol(col, dir)}
-    />
+  const renderFilterHeader = useCallback(
+    (col: OpenColKey, align: 'left' | 'right' | 'center' = 'left') => (
+      <ExcelColumnFilterHeader
+        label={OPEN_COL_LABELS[col]}
+        skin={skin}
+        getOptions={() => getOptionsForCol(col)}
+        optionsVersion={optionsVersion}
+        selectedValues={getSelectedValuesForCol(col)}
+        sortDirection={sortSpec?.col === col ? sortSpec.dir : null}
+        align={align}
+        isGlobalSynced={Boolean(GLOBAL_BACKED_OPEN_COLS[col])}
+        onToggleValue={(val, isGray) => handleToggleColValue(col, val, isGray)}
+        onSelectValues={(vals) => handleSelectColValues(col, vals)}
+        onClear={() => handleClearCol(col)}
+        onSortChange={(dir) => handleSortCol(col, dir)}
+      />
+    ),
+    [
+      skin,
+      getOptionsForCol,
+      optionsVersion,
+      getSelectedValuesForCol,
+      sortSpec,
+      handleToggleColValue,
+      handleSelectColValues,
+      handleClearCol,
+      handleSortCol,
+    ],
   );
 
   const summary = useMemo(() => {
@@ -447,7 +348,8 @@ export function OpenOrdersView({
     let abnormalDateCount = 0;
     let minDollars = Infinity;
     let maxDollars = -Infinity;
-    for (const r of filtered) {
+    for (let i = 0; i < filtered.length; i++) {
+      const r = filtered[i];
       openDollars += r.openDollars;
       openQty += r.openQty;
       complQty += r.complQty;
@@ -473,168 +375,26 @@ export function OpenOrdersView({
     };
   }, [filtered]);
 
-  const groupedHierarchy = useMemo<RepGroup[]>(() => {
-    const repMap = new Map<
-      string,
-      {
-        openDollars: number;
-        openQty: number;
-        complQty: number;
-        schedQty: number;
-        custMap: Map<
-          string,
-          {
-            shipCity: string;
-            shipState: string;
-            openDollars: number;
-            openQty: number;
-            complQty: number;
-            schedQty: number;
-            orderMap: Map<
-              string,
-              {
-                orderNo: string;
-                customerPo: string;
-                orderDate: string;
-                shipDate: string;
-                schedDate: string;
-                schedStatus: string;
-                lateFlag: boolean;
-                openDollars: number;
-                openQty: number;
-                complQty: number;
-                schedQty: number;
-                hasAnomaly: boolean;
-                lines: OpenOrderSliceRow[];
-              }
-            >;
-          }
-        >;
-      }
-    >();
+  // Skip building the 3-level hierarchy completely when viewing Flat mode
+  const groupedHierarchy = useMemo<OpenOrderRepGroup[]>(() => {
+    if (viewMode !== 'hierarchical') return [];
+    return buildOpenOrdersHierarchy(filtered, sortSpec);
+  }, [viewMode, filtered, sortSpec]);
 
-    for (const r of filtered) {
-      let rep = repMap.get(r.salesRep);
-      if (!rep) {
-        rep = { openDollars: 0, openQty: 0, complQty: 0, schedQty: 0, custMap: new Map() };
-        repMap.set(r.salesRep, rep);
-      }
-      rep.openDollars += r.openDollars;
-      rep.openQty += r.openQty;
-      rep.complQty += r.complQty;
-      rep.schedQty += r.schedQty;
-
-      let cust = rep.custMap.get(r.customer);
-      if (!cust) {
-        cust = {
-          shipCity: r.shipCity,
-          shipState: r.shipState,
-          openDollars: 0,
-          openQty: 0,
-          complQty: 0,
-          schedQty: 0,
-          orderMap: new Map(),
-        };
-        rep.custMap.set(r.customer, cust);
-      }
-      cust.openDollars += r.openDollars;
-      cust.openQty += r.openQty;
-      cust.complQty += r.complQty;
-      cust.schedQty += r.schedQty;
-
-      let ord = cust.orderMap.get(r.orderNo);
-      if (!ord) {
-        ord = {
-          orderNo: r.orderNo,
-          customerPo: r.customerPo,
-          orderDate: r.orderDate,
-          shipDate: r.shipDate,
-          schedDate: r.schedDate,
-          schedStatus: r.schedStatus,
-          lateFlag: r.lateFlag,
-          openDollars: 0,
-          openQty: 0,
-          complQty: 0,
-          schedQty: 0,
-          hasAnomaly: false,
-          lines: [],
-        };
-        cust.orderMap.set(r.orderNo, ord);
-      }
-      ord.openDollars += r.openDollars;
-      ord.openQty += r.openQty;
-      ord.complQty += r.complQty;
-      ord.schedQty += r.schedQty;
-      if (r.lateFlag) ord.lateFlag = true;
-      if (r.lateFlag || r.isNegativeScheduled || r.isAbnormalOrderDate) {
-        ord.hasAnomaly = true;
-      }
-      ord.lines.push(r);
+  const hierarchySlice = useMemo(() => {
+    if (viewMode !== 'hierarchical') {
+      return { visibleGroups: [] as OpenOrderRepGroup[], renderedLines: 0, hiddenLines: 0, hiddenGroupsCount: 0 };
     }
+    return sliceOpenOrdersHierarchy(groupedHierarchy, hierarchyLineLimit);
+  }, [viewMode, groupedHierarchy, hierarchyLineLimit]);
 
-    const reps = Array.from(repMap.entries()).map(([salesRep, rep]) => ({
-      salesRep,
-      openDollars: rep.openDollars,
-      openQty: rep.openQty,
-      complQty: rep.complQty,
-      schedQty: rep.schedQty,
-      customers: Array.from(rep.custMap.entries())
-        .map(([customer, c]) => ({
-          customer,
-          shipCity: c.shipCity,
-          shipState: c.shipState,
-          openDollars: c.openDollars,
-          openQty: c.openQty,
-          complQty: c.complQty,
-          schedQty: c.schedQty,
-          orders: Array.from(c.orderMap.values()).sort((a, b) => {
-            if (sortSpec?.col === 'orderNo') {
-              return (
-                a.orderNo.localeCompare(b.orderNo) * (sortSpec.dir === 'asc' ? 1 : -1)
-              );
-            }
-            if (sortSpec?.col === 'orderDate') {
-              return (
-                a.orderDate.localeCompare(b.orderDate) * (sortSpec.dir === 'asc' ? 1 : -1)
-              );
-            }
-            if (sortSpec?.col === 'shipDate') {
-              return (
-                a.shipDate.localeCompare(b.shipDate) * (sortSpec.dir === 'asc' ? 1 : -1)
-              );
-            }
-            return b.openDollars - a.openDollars;
-          }),
-        }))
-        .sort((a, b) => {
-          if (sortSpec?.col === 'customer') {
-            return (
-              a.customer.localeCompare(b.customer) * (sortSpec.dir === 'asc' ? 1 : -1)
-            );
-          }
-          if (sortSpec?.col === 'shipCity') {
-            return (
-              a.shipCity.localeCompare(b.shipCity) * (sortSpec.dir === 'asc' ? 1 : -1)
-            );
-          }
-          if (sortSpec?.col === 'shipState') {
-            return (
-              a.shipState.localeCompare(b.shipState) * (sortSpec.dir === 'asc' ? 1 : -1)
-            );
-          }
-          return b.openDollars - a.openDollars;
-        }),
-    }));
+  const visibleFlatRows = useMemo(() => {
+    if (viewMode !== 'flat') return [] as OpenOrderSliceRow[];
+    return filtered.length > flatVisibleLimit ? filtered.slice(0, flatVisibleLimit) : filtered;
+  }, [viewMode, filtered, flatVisibleLimit]);
+  const hiddenFlatRows = viewMode === 'flat' ? Math.max(0, filtered.length - visibleFlatRows.length) : 0;
 
-    return reps.sort((a, b) => {
-      if (sortSpec?.col === 'salesRep') {
-        return a.salesRep.localeCompare(b.salesRep) * (sortSpec.dir === 'asc' ? 1 : -1);
-      }
-      return b.openDollars - a.openDollars;
-    });
-  }, [filtered, sortSpec]);
-
-  const handleExportExcel = async () => {
+  const handleExportExcel = useCallback(async () => {
     if (!canExportRaw || filtered.length === 0) return;
     setExporting(true);
     try {
@@ -668,475 +428,531 @@ export function OpenOrdersView({
     } finally {
       setExporting(false);
     }
-  };
+  }, [canExportRaw, filtered, viewMode]);
 
-  const canvasPanels: FreeformPanelDef[] = [
-    ...leftFilterPanels,
-    {
-      id: 'kpi-dollars',
-      title: 'Open Dollars',
-      bodyClassName: 'p-2.5 flex flex-col justify-center',
-      content: (
-        <div>
-          <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-            {formatCurrency(summary.openDollars)}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-            Avg {formatCurrency(summary.avgDollars)} · Max {formatCurrency(summary.maxDollars)}
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'kpi-qty',
-      title: 'Open Qty',
-      bodyClassName: 'p-2.5 flex flex-col justify-center',
-      content: (
-        <div>
-          <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-            {formatNumber(summary.openQty)}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-            {filtered.length} lines · Compl {formatNumber(summary.complQty)} · Sched{' '}
-            {formatNumber(summary.schedQty)}
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'kpi-audit',
-      title: tx('异常预警审计 (Audit Flags)', 'Audit Flags'),
-      headerRight: (
-        <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer whitespace-nowrap">
-          <input
-            type="checkbox"
-            checked={onlyAnomalies}
-            onChange={(e) => setOnlyAnomalies(e.target.checked)}
-          />
-          {tx('仅看异常', 'Anomalies Only')}
-        </label>
-      ),
-      bodyClassName: 'p-2.5 flex flex-col justify-center',
-      content: (
-        <div className="text-[11px] text-slate-700 tabular-nums space-y-1">
-          <div className="flex items-center gap-1.5">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-            <span>
-              {tx('逾期 Late: ', 'Late: ')}
-              <strong className="font-mono text-amber-800">{summary.lateCount}</strong> ·{' '}
-              {tx('负排产: ', 'Neg Sched: ')}
-              <strong className="font-mono text-amber-800">{summary.negSchedCount}</strong>
-            </span>
-          </div>
+  const toggleDetachGrid = useCallback(() => {
+    setDetachedRows((prev) => {
+      if (prev) {
+        onReportDetachedChange?.('open-orders:open-grid', false);
+        contextBridgeRef.current?.onNotify(
+          txRef.current(
+            '已恢复 Open Orders 明细表的全局筛选联动 (Attach)',
+            'Re-attached Open Orders table to global filters (Attach)',
+          ),
+        );
+        return null;
+      }
+      onReportDetachedChange?.('open-orders:open-grid', true);
+      contextBridgeRef.current?.onNotify(
+        txRef.current(
+          '已冻结 Open Orders 明细表快照 (Detached)',
+          'Detached Open Orders table snapshot (Detached)',
+        ),
+      );
+      return [...rows];
+    });
+  }, [rows, onReportDetachedChange]);
+
+  const canvasPanels = useMemo<FreeformPanelDef[]>(
+    () => [
+      ...leftFilterPanels,
+      {
+        id: 'kpi-dollars',
+        title: 'Open Dollars',
+        bodyClassName: 'p-2.5 flex flex-col justify-center',
+        content: (
           <div>
-            {tx('异常日期 (2066+): ', 'Abnormal Date (2066+): ')}
-            <strong className="font-mono text-red-700">{summary.abnormalDateCount}</strong>
+            <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+              {formatCurrency(summary.openDollars)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+              Avg {formatCurrency(summary.avgDollars)} · Max {formatCurrency(summary.maxDollars)}
+            </div>
           </div>
-        </div>
-      ),
-    },
-    {
-      id: 'kpi-search',
-      title: 'Search Open Order Information',
-      bodyClassName: 'p-2.5 flex items-center',
-      content: (
-        <div className="relative w-full">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <input
-            id="open-order-search"
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Order# / PO# / City / Style / Tag..."
-            aria-label={tx('实时订单、PO、城市或Tag检索', 'Search orders, PO, city, style, or tags')}
-            className="w-full rounded border border-slate-300 bg-white py-1.5 pl-7 pr-2 text-xs focus:border-blue-600 focus:outline-none"
-          />
-        </div>
-      ),
-    },
-    {
-      id: 'open-grid',
-      title:
-        viewMode === 'hierarchical'
-          ? tx(
-              'Open Orders（表头 ▼ 支持类 Excel 搜索筛选与排序）',
-              'Open Orders (Click ▼ on headers for Excel-style filter & sort)',
-            )
-          : tx(
-              'Open Orders (No Totals) — 无小计全字段平铺宽表（表头 ▼ 支持搜索筛选）',
-              'Open Orders (No Totals) — Flat Wide Table (Header ▼ Filter & Sort)',
-            ),
-      headerRight: (
-        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {viewMode === 'hierarchical'
-            ? `${groupedHierarchy.length} Reps · ${filtered.length} Lines`
-            : `${filtered.length} rows`}
-        </span>
-      ),
-      contextCapabilities: {
-        panelTitle: 'Open Orders Grid',
-        detachable: true,
-        isDetached: Boolean(detachedRows),
-        onToggleDetach: () => {
-          if (detachedRows) {
-            setDetachedRows(null);
-            onReportDetachedChange?.('open-orders:open-grid', false);
-            contextBridge?.onNotify(
-              tx(
-                '已恢复 Open Orders 明细表的全局筛选联动 (Attach)',
-                'Re-attached Open Orders table to global filters (Attach)',
+        ),
+      },
+      {
+        id: 'kpi-qty',
+        title: 'Open Qty',
+        bodyClassName: 'p-2.5 flex flex-col justify-center',
+        content: (
+          <div>
+            <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+              {formatNumber(summary.openQty)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+              {formatNumber(filtered.length)} lines · Compl {formatNumber(summary.complQty)} · Sched{' '}
+              {formatNumber(summary.schedQty)}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'kpi-audit',
+        title: tx('异常预警审计 (Audit Flags)', 'Audit Flags'),
+        headerRight: (
+          <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={onlyAnomalies}
+              onChange={(e) => setOnlyAnomalies(e.target.checked)}
+            />
+            {tx('仅看异常', 'Anomalies Only')}
+          </label>
+        ),
+        bodyClassName: 'p-2.5 flex flex-col justify-center',
+        content: (
+          <div className="text-[11px] text-slate-700 tabular-nums space-y-1">
+            <div className="flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <span>
+                {tx('逾期 Late: ', 'Late: ')}
+                <strong className="font-mono text-amber-800">{summary.lateCount}</strong> ·{' '}
+                {tx('负排产: ', 'Neg Sched: ')}
+                <strong className="font-mono text-amber-800">{summary.negSchedCount}</strong>
+              </span>
+            </div>
+            <div>
+              {tx('异常日期 (2066+): ', 'Abnormal Date (2066+): ')}
+              <strong className="font-mono text-red-700">{summary.abnormalDateCount}</strong>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'kpi-search',
+        title: 'Search Open Order Information',
+        bodyClassName: 'p-2.5 flex items-center',
+        content: (
+          <div className="relative w-full">
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              id="open-order-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Order# / PO# / City / Style / Tag..."
+              aria-label={tx('实时订单、PO、城市或Tag检索', 'Search orders, PO, city, style, or tags')}
+              className="w-full rounded border border-slate-300 bg-white py-1.5 pl-7 pr-2 text-xs focus:border-blue-600 focus:outline-none"
+            />
+          </div>
+        ),
+      },
+      {
+        id: 'open-grid',
+        title:
+          viewMode === 'hierarchical'
+            ? tx(
+                'Open Orders（表头 ▼ 支持类 Excel 搜索筛选与排序）',
+                'Open Orders (Click ▼ on headers for Excel-style filter & sort)',
+              )
+            : tx(
+                'Open Orders (No Totals) — 无小计全字段平铺宽表（表头 ▼ 支持搜索筛选）',
+                'Open Orders (No Totals) — Flat Wide Table (Header ▼ Filter & Sort)',
               ),
+        headerRight: (
+          <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+            {viewMode === 'hierarchical'
+              ? `${groupedHierarchy.length} Reps · ${formatNumber(filtered.length)} Lines`
+              : `${formatNumber(filtered.length)} rows`}
+          </span>
+        ),
+        contextCapabilities: {
+          panelTitle: 'Open Orders Grid',
+          detachable: true,
+          isDetached: Boolean(detachedRows),
+          onToggleDetach: toggleDetachGrid,
+          exportExcel: canExportRaw ? handleExportExcel : undefined,
+          exportLabel: 'CSV',
+          exportCsvOrImage: () => {
+            downloadCsv(
+              viewMode === 'flat' ? 'OpenOrders_Flat' : 'OpenOrders_Hierarchy',
+              [
+                { header: 'Company', key: 'company' },
+                { header: 'Sales Rep', key: 'salesRep' },
+                { header: 'Customer', key: 'customer' },
+                { header: 'Order #', key: 'orderNo' },
+                { header: 'PO #', key: 'customerPo' },
+                { header: 'Order Date', key: 'orderDate' },
+                { header: 'Ship Date', key: 'shipDate' },
+                { header: 'Style', key: 'style' },
+                { header: 'Open Dollars', key: 'openDollars' },
+                { header: 'Open Qty', key: 'openQty' },
+              ],
+              filtered as unknown as Record<string, unknown>[],
             );
-          } else {
-            setDetachedRows([...rows]);
-            onReportDetachedChange?.('open-orders:open-grid', true);
-            contextBridge?.onNotify(
-              tx(
-                '已冻结 Open Orders 明细表快照 (Detached)',
-                'Detached Open Orders table snapshot (Detached)',
-              ),
-            );
-          }
-        },
-        exportExcel: canExportRaw ? handleExportExcel : undefined,
-        exportLabel: 'CSV',
-        exportCsvOrImage: () => {
-          downloadCsv(
-            viewMode === 'flat' ? 'OpenOrders_Flat' : 'OpenOrders_Hierarchy',
-            [
-              { header: 'Company', key: 'company' },
-              { header: 'Sales Rep', key: 'salesRep' },
-              { header: 'Customer', key: 'customer' },
-              { header: 'Order #', key: 'orderNo' },
-              { header: 'PO #', key: 'customerPo' },
-              { header: 'Order Date', key: 'orderDate' },
-              { header: 'Ship Date', key: 'shipDate' },
-              { header: 'Style', key: 'style' },
-              { header: 'Open Dollars', key: 'openDollars' },
-              { header: 'Open Qty', key: 'openQty' },
-            ],
-            filtered as unknown as Record<string, unknown>[],
-          );
-          contextBridge?.onNotify(
-            tx('已导出 Open Orders UTF-8 CSV 文件', 'Exported Open Orders UTF-8 CSV'),
-          );
-        },
-        fastChange: {
-          currentType: viewMode === 'hierarchical' ? 'pivot' : 'table',
-          allowedTypes: ['pivot', 'table'],
-          onChange: (next) => {
-            setViewMode(next === 'pivot' ? 'hierarchical' : 'flat');
-            contextBridge?.onNotify(
-              next === 'pivot'
-                ? tx('已切换为分级透视视图 (Hierarchical)', 'Switched to Hierarchical Pivot Table')
-                : tx('已切换为无小计平铺明细表 (Straight Table)', 'Switched to Flat Straight Table'),
+            contextBridgeRef.current?.onNotify(
+              txRef.current('已导出 Open Orders UTF-8 CSV 文件', 'Exported Open Orders UTF-8 CSV'),
             );
           },
+          fastChange: {
+            currentType: viewMode === 'hierarchical' ? 'pivot' : 'table',
+            allowedTypes: ['pivot', 'table'],
+            onChange: (next) => {
+              setViewMode(next === 'pivot' ? 'hierarchical' : 'flat');
+              contextBridgeRef.current?.onNotify(
+                next === 'pivot'
+                  ? txRef.current('已切换为分级透视视图 (Hierarchical)', 'Switched to Hierarchical Pivot Table')
+                  : txRef.current('已切换为无小计平铺明细表 (Straight Table)', 'Switched to Flat Straight Table'),
+              );
+            },
+          },
         },
-      },
-      content: (
-        <div className="flex flex-col h-full">
-          {/* Active Local Column Filters Strip */}
-          {(activeLocalFilterEntries.length > 0 || sortSpec) && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] shrink-0">
-              <span className="font-medium text-emerald-900">
-                {tx('表头列筛选:', 'Column Filters:')}
-              </span>
-              {activeLocalFilterEntries.map(([col, vals]) => (
-                <span
-                  key={col}
-                  className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-1.5 py-0.5 text-[10px] text-slate-800"
+        content: (
+          <div className="flex flex-col h-full">
+            {/* Active Local Column Filters Strip */}
+            {(activeLocalFilterEntries.length > 0 || sortSpec) && (
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] shrink-0">
+                <span className="font-medium text-emerald-900">
+                  {tx('表头列筛选:', 'Column Filters:')}
+                </span>
+                {activeLocalFilterEntries.map(([col, vals]) => (
+                  <span
+                    key={col}
+                    className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-1.5 py-0.5 text-[10px] text-slate-800"
+                  >
+                    <strong>{OPEN_COL_LABELS[col]}</strong>:{' '}
+                    {vals.length <= 2 ? vals.join(', ') : `${vals[0]} (+${vals.length - 1})`}
+                    <button
+                      type="button"
+                      onClick={() => handleClearCol(col)}
+                      aria-label={tx(`清除 ${OPEN_COL_LABELS[col]} 筛选`, `Clear ${OPEN_COL_LABELS[col]} filter`)}
+                      className="text-slate-400 hover:text-red-600"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </span>
+                ))}
+                {sortSpec && (
+                  <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[10px] text-blue-800">
+                    {tx('排序:', 'Sort:')} {OPEN_COL_LABELS[sortSpec.col]}{' '}
+                    {sortSpec.dir === 'asc' ? '↑' : '↓'}
+                    <button
+                      type="button"
+                      onClick={() => setSortSpec(null)}
+                      aria-label={tx('清除排序', 'Clear sort')}
+                      className="text-blue-400 hover:text-red-600"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalColFilters({});
+                    setSortSpec(null);
+                  }}
+                  className="ml-auto inline-flex items-center gap-1 text-[10px] font-medium text-red-700 hover:underline"
                 >
-                  <strong>{COL_LABELS[col]}</strong>: {vals.length <= 2 ? vals.join(', ') : `${vals[0]} (+${vals.length - 1})`}
-                  <button
-                    type="button"
-                    onClick={() => handleClearCol(col)}
-                    aria-label={tx(`清除 ${COL_LABELS[col]} 筛选`, `Clear ${COL_LABELS[col]} filter`)}
-                    className="text-slate-400 hover:text-red-600"
-                  >
-                    <X className="h-2.5 w-2.5" />
-                  </button>
-                </span>
-              ))}
-              {sortSpec && (
-                <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[10px] text-blue-800">
-                  {tx('排序:', 'Sort:')} {COL_LABELS[sortSpec.col]} {sortSpec.dir === 'asc' ? '↑' : '↓'}
-                  <button
-                    type="button"
-                    onClick={() => setSortSpec(null)}
-                    aria-label={tx('清除排序', 'Clear sort')}
-                    className="text-blue-400 hover:text-red-600"
-                  >
-                    <X className="h-2.5 w-2.5" />
-                  </button>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setLocalColFilters({});
-                  setSortSpec(null);
-                }}
-                className="ml-auto inline-flex items-center gap-1 text-[10px] font-medium text-red-700 hover:underline"
-              >
-                <FilterX className="h-3 w-3" />
-                {tx('清除全部列筛选', 'Clear All Column Filters')}
-              </button>
-            </div>
-          )}
+                  <FilterX className="h-3 w-3" />
+                  {tx('清除全部列筛选', 'Clear All Column Filters')}
+                </button>
+              </div>
+            )}
 
-          <div className="flex-1 min-h-0 overflow-auto">
-            {viewMode === 'hierarchical' ? (
-              <table className="w-full min-w-[1380px] text-[11px] border-collapse tabular-nums">
-                <thead className="sticky top-0 z-10">
-                  <tr className={palette.tableHeaderBg}>
-                    <th className="px-1.5 py-1.5 text-left min-w-[116px] border-r border-slate-200/80">
-                      {renderFilterHeader('salesRep')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[180px] border-r border-slate-200/80">
-                      {renderFilterHeader('customer')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[96px] border-r border-slate-200/80">
-                      {renderFilterHeader('shipCity')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[54px] border-r border-slate-200/80">
-                      {renderFilterHeader('shipState')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
-                      {renderFilterHeader('shipDate')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
-                      {renderFilterHeader('orderDate')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[82px] border-r border-slate-200/80">
-                      {renderFilterHeader('orderNo')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[104px] border-r border-slate-200/80">
-                      {renderFilterHeader('customerPo')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[88px] border-r border-slate-200/80">
-                      {renderFilterHeader('style')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[168px] border-r border-slate-200/80">
-                      {renderFilterHeader('configList')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[88px] border-r border-slate-200/80">
-                      {renderFilterHeader('schedDate')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[86px] border-r border-slate-200/80">
-                      {renderFilterHeader('schedStatus')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[58px] border-r border-slate-200/80">
-                      {renderFilterHeader('late')}
-                    </th>
-                    <th className="px-2 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
-                      Open $
-                    </th>
-                    <th className="px-2 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
-                      Open Qty
-                    </th>
-                    <th className="px-2 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
-                      Compl
-                    </th>
-                    <th className="px-2 py-1.5 text-right whitespace-nowrap">Sched</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  <tr className="bg-slate-100 font-bold text-slate-900">
-                    <td className="px-2 py-1.5" colSpan={13}>
-                      Grand Total ({filtered.length} lines)
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-mono">
-                      {formatCurrency(summary.openDollars)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-mono">
-                      {formatNumber(summary.openQty)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-mono">
-                      {formatNumber(summary.complQty)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-mono">
-                      {formatNumber(summary.schedQty)}
-                    </td>
-                  </tr>
+            <div className="flex-1 min-h-0 overflow-auto">
+              {viewMode === 'hierarchical' ? (
+                <table className="w-full min-w-[1380px] text-[11px] border-collapse tabular-nums">
+                  <thead className="sticky top-0 z-10">
+                    <tr className={palette.tableHeaderBg}>
+                      <th className="px-1.5 py-1.5 text-left min-w-[116px] border-r border-slate-200/80">
+                        {renderFilterHeader('salesRep')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[180px] border-r border-slate-200/80">
+                        {renderFilterHeader('customer')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[96px] border-r border-slate-200/80">
+                        {renderFilterHeader('shipCity')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[54px] border-r border-slate-200/80">
+                        {renderFilterHeader('shipState')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
+                        {renderFilterHeader('shipDate')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
+                        {renderFilterHeader('orderDate')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[82px] border-r border-slate-200/80">
+                        {renderFilterHeader('orderNo')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[104px] border-r border-slate-200/80">
+                        {renderFilterHeader('customerPo')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[88px] border-r border-slate-200/80">
+                        {renderFilterHeader('style')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[168px] border-r border-slate-200/80">
+                        {renderFilterHeader('configList')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[88px] border-r border-slate-200/80">
+                        {renderFilterHeader('schedDate')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[86px] border-r border-slate-200/80">
+                        {renderFilterHeader('schedStatus')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[58px] border-r border-slate-200/80">
+                        {renderFilterHeader('late')}
+                      </th>
+                      <th className="px-2 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
+                        Open $
+                      </th>
+                      <th className="px-2 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
+                        Open Qty
+                      </th>
+                      <th className="px-2 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
+                        Compl
+                      </th>
+                      <th className="px-2 py-1.5 text-right whitespace-nowrap">Sched</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    <tr className="bg-slate-100 font-bold text-slate-900">
+                      <td className="px-2 py-1.5" colSpan={13}>
+                        Grand Total ({formatNumber(filtered.length)} lines)
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono">
+                        {formatCurrency(summary.openDollars)}
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono">
+                        {formatNumber(summary.openQty)}
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono">
+                        {formatNumber(summary.complQty)}
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono">
+                        {formatNumber(summary.schedQty)}
+                      </td>
+                    </tr>
 
-                  {groupedHierarchy.map((rep) => {
-                    const repCollapsed = Boolean(collapsedReps[rep.salesRep]);
-                    return (
+                    {hierarchySlice.visibleGroups.map((rep) => (
                       <RepGroupRows
                         key={rep.salesRep}
                         rep={rep}
-                        collapsed={repCollapsed}
+                        collapsed={Boolean(collapsedReps[rep.salesRep])}
                         collapsedOrders={collapsedOrders}
                         subtotalClass={palette.subtotalRowBg}
-                        onToggleRep={() =>
-                          setCollapsedReps((prev) => ({
-                            ...prev,
-                            [rep.salesRep]: !prev[rep.salesRep],
-                          }))
-                        }
-                        onToggleOrder={(ordKey) =>
-                          setCollapsedOrders((prev) => ({
-                            ...prev,
-                            [ordKey]: !prev[ordKey],
-                          }))
-                        }
+                        onToggleRep={handleToggleRep}
+                        onToggleOrder={handleToggleOrder}
                       />
-                    );
-                  })}
+                    ))}
 
-                  {groupedHierarchy.length === 0 && (
-                    <tr>
-                      <td colSpan={17} className="px-4 py-8 text-center text-slate-400">
-                        {tx('当前筛选条件下无未清订单记录', 'No open order records match current filters')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            ) : (
-              <table className="w-full min-w-[1440px] text-[11px] border-collapse tabular-nums">
-                <thead className="sticky top-0 z-10">
-                  <tr className={palette.tableHeaderBg}>
-                    <th className="px-1.5 py-1.5 text-left min-w-[54px] border-r border-slate-200/80">
-                      {renderFilterHeader('company')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
-                      {renderFilterHeader('orderNo')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[110px] border-r border-slate-200/80">
-                      {renderFilterHeader('salesRep')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[164px] border-r border-slate-200/80">
-                      {renderFilterHeader('customer')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
-                      {renderFilterHeader('shipCity')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[52px] border-r border-slate-200/80">
-                      {renderFilterHeader('shipState')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[90px] border-r border-slate-200/80">
-                      {renderFilterHeader('orderDate')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[90px] border-r border-slate-200/80">
-                      {renderFilterHeader('shipDate')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[84px] border-r border-slate-200/80">
-                      {renderFilterHeader('style')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[152px] border-r border-slate-200/80">
-                      {renderFilterHeader('configList')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[80px] border-r border-slate-200/80">
-                      {renderFilterHeader('schedStatus')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[56px] border-r border-slate-200/80">
-                      {renderFilterHeader('late')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
-                      Open $
-                    </th>
-                    <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
-                      Open
-                    </th>
-                    <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
-                      Compl
-                    </th>
-                    <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
-                      Sched
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[110px] border-r border-slate-200/80">
-                      {renderFilterHeader('orderLineTag1')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[110px] border-r border-slate-200/80">
-                      {renderFilterHeader('orderLineTag2')}
-                    </th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[92px]">
-                      {renderFilterHeader('auditNote')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filtered.map((r) => {
-                    const hasWarn = r.lateFlag || r.isNegativeScheduled || r.isAbnormalOrderDate;
-                    const auditText = getOpenColValue(r, 'auditNote');
-                    return (
-                      <tr
-                        key={r.openOrderRowId}
-                        className={hasWarn ? 'bg-amber-50/75 hover:bg-amber-50' : 'hover:bg-slate-50'}
-                      >
-                        <td className="px-1.5 py-1 font-mono font-semibold">{r.company}</td>
-                        <td className="px-1.5 py-1 font-mono whitespace-nowrap">
-                          {r.orderNo}-{r.orderLineNo}
-                        </td>
-                        <td className="px-1.5 py-1 whitespace-nowrap max-w-[116px] truncate" title={r.salesRep}>
-                          {r.salesRep}
-                        </td>
-                        <td className="px-1.5 py-1 max-w-[164px] truncate" title={`${r.customer} (PO: ${r.customerPo})`}>
-                          {r.customer}
-                        </td>
-                        <td className="px-1.5 py-1 whitespace-nowrap">{r.shipCity}</td>
-                        <td className="px-1.5 py-1 font-mono whitespace-nowrap">{r.shipState}</td>
-                        <td
-                          className={`px-1.5 py-1 font-mono whitespace-nowrap ${
-                            r.isAbnormalOrderDate ? 'font-bold text-red-700' : ''
-                          }`}
-                        >
-                          {r.orderDate}
-                        </td>
-                        <td className="px-1.5 py-1 font-mono whitespace-nowrap">{r.shipDate}</td>
-                        <td className="px-1.5 py-1 font-mono whitespace-nowrap">{r.style}</td>
-                        <td className="px-1.5 py-1 max-w-[164px] truncate text-slate-600" title={r.configList}>
-                          {r.configList}
-                        </td>
-                        <td className="px-1.5 py-1 font-mono text-center">{r.schedStatus}</td>
-                        <td
-                          className={`px-1.5 py-1 font-mono text-center ${
-                            r.lateFlag ? 'font-semibold text-amber-800' : 'text-slate-500'
-                          }`}
-                        >
-                          {r.lateFlag ? 'yes' : 'no'}
-                        </td>
-                        <td className="px-1.5 py-1 text-right font-mono font-medium">
-                          {formatCurrency(r.openDollars)}
-                        </td>
-                        <td className="px-1.5 py-1 text-right font-mono">{r.openQty}</td>
-                        <td className="px-1.5 py-1 text-right font-mono">{r.complQty}</td>
-                        <td
-                          className={`px-1.5 py-1 text-right font-mono ${
-                            r.isNegativeScheduled ? 'font-bold text-red-700' : ''
-                          }`}
-                        >
-                          {r.schedQty}
-                        </td>
-                        <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
-                          {r.orderLineTag1 || '-'}
-                        </td>
-                        <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
-                          {r.orderLineTag2 || '-'}
-                        </td>
-                        <td className="px-1.5 py-1 font-medium text-amber-800 whitespace-nowrap">
-                          {auditText}
+                    {hierarchySlice.hiddenLines > 0 && (
+                      <tr className="bg-slate-50">
+                        <td colSpan={17} className="px-3 py-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setHierarchyLineLimit((n) => n + HIERARCHY_LINE_STEP)}
+                            className="inline-flex items-center gap-1.5 rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                          >
+                            {tx(
+                              `加载更多订单行 (+${Math.min(HIERARCHY_LINE_STEP, hierarchySlice.hiddenLines)} 行，当前展示 ${formatNumber(hierarchySlice.renderedLines)} / ${formatNumber(filtered.length)} 行)`,
+                              `Show more lines (+${Math.min(HIERARCHY_LINE_STEP, hierarchySlice.hiddenLines)}, showing ${formatNumber(hierarchySlice.renderedLines)} of ${formatNumber(filtered.length)})`,
+                            )}
+                          </button>
                         </td>
                       </tr>
-                    );
-                  })}
-                  {filtered.length === 0 && (
-                    <tr>
-                      <td colSpan={19} className="px-4 py-8 text-center text-slate-400">
-                        {tx('无匹配未清订单明细', 'No matching open order lines')}
-                      </td>
+                    )}
+
+                    {groupedHierarchy.length === 0 && (
+                      <tr>
+                        <td colSpan={17} className="px-4 py-8 text-center text-slate-400">
+                          {tx('当前筛选条件下无未清订单记录', 'No open order records match current filters')}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="w-full min-w-[1440px] text-[11px] border-collapse tabular-nums">
+                  <thead className="sticky top-0 z-10">
+                    <tr className={palette.tableHeaderBg}>
+                      <th className="px-1.5 py-1.5 text-left min-w-[54px] border-r border-slate-200/80">
+                        {renderFilterHeader('company')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
+                        {renderFilterHeader('orderNo')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[110px] border-r border-slate-200/80">
+                        {renderFilterHeader('salesRep')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[164px] border-r border-slate-200/80">
+                        {renderFilterHeader('customer')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[92px] border-r border-slate-200/80">
+                        {renderFilterHeader('shipCity')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[52px] border-r border-slate-200/80">
+                        {renderFilterHeader('shipState')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[90px] border-r border-slate-200/80">
+                        {renderFilterHeader('orderDate')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[90px] border-r border-slate-200/80">
+                        {renderFilterHeader('shipDate')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[84px] border-r border-slate-200/80">
+                        {renderFilterHeader('style')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[152px] border-r border-slate-200/80">
+                        {renderFilterHeader('configList')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[80px] border-r border-slate-200/80">
+                        {renderFilterHeader('schedStatus')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[56px] border-r border-slate-200/80">
+                        {renderFilterHeader('late')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
+                        Open $
+                      </th>
+                      <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
+                        Open
+                      </th>
+                      <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
+                        Compl
+                      </th>
+                      <th className="px-1.5 py-1.5 text-right whitespace-nowrap border-r border-slate-200/80">
+                        Sched
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[110px] border-r border-slate-200/80">
+                        {renderFilterHeader('orderLineTag1')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[110px] border-r border-slate-200/80">
+                        {renderFilterHeader('orderLineTag2')}
+                      </th>
+                      <th className="px-1.5 py-1.5 text-left min-w-[92px]">
+                        {renderFilterHeader('auditNote')}
+                      </th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            )}
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {visibleFlatRows.map((r) => {
+                      const hasWarn = r.lateFlag || r.isNegativeScheduled || r.isAbnormalOrderDate;
+                      const auditText = getOpenColValue(r, 'auditNote');
+                      return (
+                        <tr
+                          key={r.openOrderRowId}
+                          className={hasWarn ? 'bg-amber-50/75 hover:bg-amber-50' : 'hover:bg-slate-50'}
+                        >
+                          <td className="px-1.5 py-1 font-mono font-semibold">{r.company}</td>
+                          <td className="px-1.5 py-1 font-mono whitespace-nowrap">
+                            {r.orderNo}-{r.orderLineNo}
+                          </td>
+                          <td className="px-1.5 py-1 whitespace-nowrap max-w-[116px] truncate" title={r.salesRep}>
+                            {r.salesRep}
+                          </td>
+                          <td className="px-1.5 py-1 max-w-[164px] truncate" title={`${r.customer} (PO: ${r.customerPo})`}>
+                            {r.customer}
+                          </td>
+                          <td className="px-1.5 py-1 whitespace-nowrap">{r.shipCity}</td>
+                          <td className="px-1.5 py-1 font-mono whitespace-nowrap">{r.shipState}</td>
+                          <td
+                            className={`px-1.5 py-1 font-mono whitespace-nowrap ${
+                              r.isAbnormalOrderDate ? 'font-bold text-red-700' : ''
+                            }`}
+                          >
+                            {r.orderDate}
+                          </td>
+                          <td className="px-1.5 py-1 font-mono whitespace-nowrap">{r.shipDate}</td>
+                          <td className="px-1.5 py-1 font-mono whitespace-nowrap">{r.style}</td>
+                          <td className="px-1.5 py-1 max-w-[164px] truncate text-slate-600" title={r.configList}>
+                            {r.configList}
+                          </td>
+                          <td className="px-1.5 py-1 font-mono text-center">{r.schedStatus}</td>
+                          <td
+                            className={`px-1.5 py-1 font-mono text-center ${
+                              r.lateFlag ? 'font-semibold text-amber-800' : 'text-slate-500'
+                            }`}
+                          >
+                            {r.lateFlag ? 'yes' : 'no'}
+                          </td>
+                          <td className="px-1.5 py-1 text-right font-mono font-medium">
+                            {formatCurrency(r.openDollars)}
+                          </td>
+                          <td className="px-1.5 py-1 text-right font-mono">{r.openQty}</td>
+                          <td className="px-1.5 py-1 text-right font-mono">{r.complQty}</td>
+                          <td
+                            className={`px-1.5 py-1 text-right font-mono ${
+                              r.isNegativeScheduled ? 'font-bold text-red-700' : ''
+                            }`}
+                          >
+                            {r.schedQty}
+                          </td>
+                          <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
+                            {r.orderLineTag1 || '-'}
+                          </td>
+                          <td className="px-1.5 py-1 font-mono text-slate-700 whitespace-nowrap">
+                            {r.orderLineTag2 || '-'}
+                          </td>
+                          <td className="px-1.5 py-1 font-medium text-amber-800 whitespace-nowrap">
+                            {auditText}
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {hiddenFlatRows > 0 && (
+                      <tr className="bg-slate-50">
+                        <td colSpan={19} className="px-3 py-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setFlatVisibleLimit((n) => n + FLAT_ROW_STEP)}
+                            className="inline-flex items-center gap-1.5 rounded border border-blue-200 bg-white px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                          >
+                            {tx(
+                              `加载更多明细 (+${Math.min(FLAT_ROW_STEP, hiddenFlatRows)} 行，当前展示 ${formatNumber(visibleFlatRows.length)} / ${formatNumber(filtered.length)} 行)`,
+                              `Show more rows (+${Math.min(FLAT_ROW_STEP, hiddenFlatRows)}, showing ${formatNumber(visibleFlatRows.length)} of ${formatNumber(filtered.length)})`,
+                            )}
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+
+                    {filtered.length === 0 && (
+                      <tr>
+                        <td colSpan={19} className="px-4 py-8 text-center text-slate-400">
+                          {tx('无匹配未清订单明细', 'No matching open order lines')}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </div>
-        </div>
-      ),
-    },
-  ];
+        ),
+      },
+    ],
+    [
+      leftFilterPanels,
+      summary,
+      filtered,
+      onlyAnomalies,
+      searchQuery,
+      viewMode,
+      groupedHierarchy.length,
+      hierarchySlice,
+      visibleFlatRows,
+      hiddenFlatRows,
+      detachedRows,
+      toggleDetachGrid,
+      canExportRaw,
+      handleExportExcel,
+      activeLocalFilterEntries,
+      sortSpec,
+      handleClearCol,
+      palette.tableHeaderBg,
+      palette.subtotalRowBg,
+      renderFilterHeader,
+      collapsedReps,
+      collapsedOrders,
+      handleToggleRep,
+      handleToggleOrder,
+      tx,
+    ],
+  );
 
   return (
     <div className="space-y-2.5">
@@ -1230,7 +1046,28 @@ export function OpenOrdersView({
   );
 }
 
-function RepGroupRows({
+export const OpenOrdersView = memo(OpenOrdersViewImpl, (prev, next) => (
+  prev.skin === next.skin &&
+  prev.state.company === next.state.company &&
+  prev.state.include === next.state.include &&
+  prev.state.exclude === next.state.exclude &&
+  prev.snapshot === next.snapshot &&
+  prev.rows === next.rows &&
+  prev.allScopedOpen === next.allScopedOpen &&
+  prev.canExportRaw === next.canExportRaw &&
+  prev.company === next.company &&
+  prev.leftFilterPanels === next.leftFilterPanels &&
+  prev.persistedLayout === next.persistedLayout &&
+  prev.onPersistLayout === next.onPersistLayout &&
+  prev.onSelectCompany === next.onSelectCompany &&
+  prev.onSelectValue === next.onSelectValue &&
+  prev.onClearDim === next.onClearDim &&
+  prev.contextBridge === next.contextBridge &&
+  prev.attachAllVersion === next.attachAllVersion &&
+  prev.onReportDetachedChange === next.onReportDetachedChange
+));
+
+const RepGroupRows = memo(function RepGroupRows({
   rep,
   collapsed,
   collapsedOrders,
@@ -1238,11 +1075,11 @@ function RepGroupRows({
   onToggleRep,
   onToggleOrder,
 }: {
-  rep: RepGroup;
+  rep: OpenOrderRepGroup;
   collapsed: boolean;
   collapsedOrders: Record<string, boolean>;
   subtotalClass: string;
-  onToggleRep: () => void;
+  onToggleRep: (salesRep: string) => void;
   onToggleOrder: (key: string) => void;
 }) {
   return (
@@ -1251,7 +1088,7 @@ function RepGroupRows({
         <td className="px-2 py-1.5" colSpan={13}>
           <button
             type="button"
-            onClick={onToggleRep}
+            onClick={() => onToggleRep(rep.salesRep)}
             className="inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-blue-700"
           >
             {collapsed ? (
@@ -1283,16 +1120,16 @@ function RepGroupRows({
         ))}
     </>
   );
-}
+});
 
-function CustomerOrderRows({
+const CustomerOrderRows = memo(function CustomerOrderRows({
   repName,
   cust,
   collapsedOrders,
   onToggleOrder,
 }: {
   repName: string;
-  cust: RepGroup['customers'][number];
+  cust: OpenOrderRepGroup['customers'][number];
   collapsedOrders: Record<string, boolean>;
   onToggleOrder: (key: string) => void;
 }) {
@@ -1304,6 +1141,7 @@ function CustomerOrderRows({
         return (
           <OrderRowBlock
             key={ordKey}
+            ordKey={ordKey}
             repName={repName}
             customer={cust.customer}
             shipCity={cust.shipCity}
@@ -1311,7 +1149,7 @@ function CustomerOrderRows({
             showCustomerMeta={ordIdx === 0}
             ord={ord}
             collapsed={isCollapsed}
-            onToggle={() => onToggleOrder(ordKey)}
+            onToggleOrder={onToggleOrder}
           />
         );
       })}
@@ -1327,9 +1165,10 @@ function CustomerOrderRows({
       </tr>
     </>
   );
-}
+});
 
-function OrderRowBlock({
+const OrderRowBlock = memo(function OrderRowBlock({
+  ordKey,
   repName,
   customer,
   shipCity,
@@ -1337,16 +1176,17 @@ function OrderRowBlock({
   showCustomerMeta,
   ord,
   collapsed,
-  onToggle,
+  onToggleOrder,
 }: {
+  ordKey: string;
   repName: string;
   customer: string;
   shipCity: string;
   shipState: string;
   showCustomerMeta: boolean;
-  ord: RepGroup['customers'][number]['orders'][number];
+  ord: OpenOrderRepGroup['customers'][number]['orders'][number];
   collapsed: boolean;
-  onToggle: () => void;
+  onToggleOrder: (key: string) => void;
 }) {
   const { tx } = useBiI18n();
   return (
@@ -1387,7 +1227,7 @@ function OrderRowBlock({
                 {lineIdx === 0 ? (
                   <button
                     type="button"
-                    onClick={onToggle}
+                    onClick={() => onToggleOrder(ordKey)}
                     className="inline-flex items-center gap-0.5 text-blue-700 hover:underline"
                     title={tx('折叠/展开订单行', 'Collapse/expand order lines')}
                   >
@@ -1445,7 +1285,7 @@ function OrderRowBlock({
         <td className="px-2 py-1 font-mono" colSpan={7}>
           <button
             type="button"
-            onClick={onToggle}
+            onClick={() => onToggleOrder(ordKey)}
             className="inline-flex items-center gap-1 text-slate-800 hover:text-blue-700"
           >
             {collapsed ? (
@@ -1465,4 +1305,4 @@ function OrderRowBlock({
       </tr>
     </>
   );
-}
+});

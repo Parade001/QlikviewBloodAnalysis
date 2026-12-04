@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Clock } from 'lucide-react';
 import type {
   BiSkin,
@@ -43,7 +43,36 @@ type SyncResult =
   | { kind: 'skipped'; message?: string | null }
   | { kind: 'error'; message: string };
 
-export function HowToView({
+const LiveClockBadge = memo(function LiveClockBadge() {
+  const { locale, tx } = useBiI18n();
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const liveClock = formatLiveClockForLocale(now, locale);
+  return (
+    <div
+      data-testid="howto-live-clock"
+      data-timezone={liveClock.timeZoneId}
+      className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-slate-800 shadow-2xs"
+      title={tx(
+        '中文模式自动切换北京时间 (Asia/Shanghai)，英文模式自动切换芝加哥时间 (America/Chicago)',
+        'English mode uses Chicago Time (America/Chicago); Chinese mode uses Beijing Time (Asia/Shanghai)',
+      )}
+    >
+      <Clock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+      <span className="font-medium text-slate-600">{liveClock.timeZoneLabel}:</span>
+      <span className="font-mono font-semibold text-slate-900">{liveClock.dateTimeText}</span>
+    </div>
+  );
+});
+
+export const HowToView = memo(function HowToView({
   skin,
   user,
   hanaStatus,
@@ -59,21 +88,14 @@ export function HowToView({
   const [syncingSnapshot, setSyncingSnapshot] = useState(false);
   const [pingResult, setPingResult] = useState<PingResult | null>(null);
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
-  const [now, setNow] = useState<Date>(() => new Date());
+  const mountTime = useMemo(() => new Date(), []);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(new Date());
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     void biApi
-      .getHealthDiagnostics()
+      .getHealthDiagnostics(controller.signal)
       .then((res) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setLiveStatus(res.hana);
         setSnapshotStatus(res.snapshot);
       })
@@ -81,7 +103,7 @@ export function HowToView({
         // Keep initial bootstrap status if health endpoint is temporarily unreachable
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, []);
 
@@ -146,7 +168,7 @@ export function HowToView({
     }
   };
 
-  const liveClock = formatLiveClockForLocale(now, locale);
+  const timeZoneId = locale === 'en' ? 'America/Chicago' : 'Asia/Shanghai';
   const formattedEtlDate = formatDateTimeForLocale(etlDate, locale);
   const formattedLastVerified = liveStatus.lastVerifiedAt
     ? formatDateTimeForLocale(liveStatus.lastVerifiedAt, locale)
@@ -155,7 +177,7 @@ export function HowToView({
     locale,
     snapshotStatus?.nextScheduledAt,
     snapshotStatus?.scheduleLabel,
-    now,
+    mountTime,
     sliceWindowYears.length,
   );
   const formattedLastSync = formatDateTimeForLocale(snapshotStatus?.lastSyncedAt, locale, {
@@ -213,22 +235,10 @@ export function HowToView({
           {tx('How To & 数据口径说明', 'How To & Metric Governance')}
         </h1>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
-          <div
-            data-testid="howto-live-clock"
-            data-timezone={liveClock.timeZoneId}
-            className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-slate-800 shadow-2xs"
-            title={tx(
-              '中文模式自动切换北京时间 (Asia/Shanghai)，英文模式自动切换芝加哥时间 (America/Chicago)',
-              'English mode uses Chicago Time (America/Chicago); Chinese mode uses Beijing Time (Asia/Shanghai)',
-            )}
-          >
-            <Clock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-            <span className="font-medium text-slate-600">{liveClock.timeZoneLabel}:</span>
-            <span className="font-mono font-semibold text-slate-900">{liveClock.dateTimeText}</span>
-          </div>
+          <LiveClockBadge />
           <div
             data-testid="howto-etl-time"
-            data-timezone={liveClock.timeZoneId}
+            data-timezone={timeZoneId}
             className="text-xs text-slate-500 tabular-nums"
           >
             {tx('ETL 批次', 'ETL Batch')}: {batchId} · {formattedEtlDate}
@@ -562,4 +572,4 @@ export function HowToView({
       </section>
     </div>
   );
-}
+});

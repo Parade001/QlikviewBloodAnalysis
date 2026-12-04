@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownAZ, ArrowUpZA, Check, Filter, Search, X } from 'lucide-react';
 import type { AssociativeColor, BiSkin } from '../bi-core/types';
@@ -13,10 +13,19 @@ export interface ColumnFilterOption {
 
 export type ColumnSortDirection = 'asc' | 'desc' | null;
 
+const INITIAL_OPTION_WINDOW = 100;
+const OPTION_WINDOW_STEP = 200;
+const EMPTY_OPTIONS: ColumnFilterOption[] = [];
+
 interface ExcelColumnFilterHeaderProps {
   label: string;
   skin: BiSkin;
-  options: ColumnFilterOption[];
+  /** Eager options list (optional when lazy getOptions is supplied) */
+  options?: ColumnFilterOption[];
+  /** Lazy options factory — invoked ONLY while the column filter popover is open */
+  getOptions?: () => ColumnFilterOption[];
+  /** Opaque token that invalidates lazy getOptions while the popover stays open */
+  optionsVersion?: unknown;
   selectedValues: string[];
   sortDirection?: ColumnSortDirection;
   align?: 'left' | 'right' | 'center';
@@ -27,10 +36,12 @@ interface ExcelColumnFilterHeaderProps {
   onSortChange?: (dir: ColumnSortDirection) => void;
 }
 
-export function ExcelColumnFilterHeader({
+export const ExcelColumnFilterHeader = memo(function ExcelColumnFilterHeader({
   label,
   skin,
   options,
+  getOptions,
+  optionsVersion,
   selectedValues,
   sortDirection = null,
   align = 'left',
@@ -43,6 +54,7 @@ export function ExcelColumnFilterHeader({
   const { tx } = useBiI18n();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(INITIAL_OPTION_WINDOW);
   const [pos, setPos] = useState<{ top: number; left: number; width: number }>({
     top: 0,
     left: 0,
@@ -52,6 +64,8 @@ export function ExcelColumnFilterHeader({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const getOptionsRef = useRef(getOptions);
+  getOptionsRef.current = getOptions;
 
   const activeCount = selectedValues.length;
   const isActive = activeCount > 0;
@@ -127,18 +141,37 @@ export function ExcelColumnFilterHeader({
     };
   }, [open]);
 
-  const filteredOptions = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q
-      ? options.filter((o) => o.value.toLowerCase().includes(q))
-      : options;
-    return list;
-  }, [options, search]);
+  // Compute distinct column options ONLY when popover is actually open
+  const resolvedOptions = useMemo<ColumnFilterOption[]>(() => {
+    if (!open) return EMPTY_OPTIONS;
+    if (getOptionsRef.current) {
+      return getOptionsRef.current();
+    }
+    return options ?? EMPTY_OPTIONS;
+  }, [open, options, optionsVersion]);
 
-  const possibleCount = useMemo(
-    () => options.filter((o) => o.state !== 'excluded').length,
-    [options],
-  );
+  const filteredOptions = useMemo(() => {
+    if (!open) return EMPTY_OPTIONS;
+    const q = search.trim().toLowerCase();
+    return q
+      ? resolvedOptions.filter((o) => o.value.toLowerCase().includes(q))
+      : resolvedOptions;
+  }, [open, resolvedOptions, search]);
+
+  const possibleCount = useMemo(() => {
+    if (!open) return 0;
+    let count = 0;
+    for (let i = 0; i < resolvedOptions.length; i++) {
+      if (resolvedOptions[i].state !== 'excluded') count++;
+    }
+    return count;
+  }, [open, resolvedOptions]);
+
+  const visibleOptions =
+    filteredOptions.length > visibleLimit
+      ? filteredOptions.slice(0, visibleLimit)
+      : filteredOptions;
+  const remainingOptions = filteredOptions.length - visibleOptions.length;
 
   const alignClass =
     align === 'right'
@@ -155,6 +188,7 @@ export function ExcelColumnFilterHeader({
         onClick={() => {
           setOpen((prev) => !prev);
           setSearch('');
+          setVisibleLimit(INITIAL_OPTION_WINDOW);
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -244,7 +278,10 @@ export function ExcelColumnFilterHeader({
                   ref={searchInputRef}
                   type="text"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setVisibleLimit(INITIAL_OPTION_WINDOW);
+                  }}
                   placeholder={tx(`搜索 ${label}...`, `Search ${label}...`)}
                   aria-label={tx(`搜索 ${label}`, `Search ${label}`)}
                   className="w-full rounded border border-slate-300 bg-white py-1 pl-7 pr-6 text-[11px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
@@ -252,7 +289,10 @@ export function ExcelColumnFilterHeader({
                 {search && (
                   <button
                     type="button"
-                    onClick={() => setSearch('')}
+                    onClick={() => {
+                      setSearch('');
+                      setVisibleLimit(INITIAL_OPTION_WINDOW);
+                    }}
                     aria-label={tx('清空搜索词', 'Clear search')}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                   >
@@ -330,7 +370,7 @@ export function ExcelColumnFilterHeader({
               aria-multiselectable="true"
               className="max-h-56 overflow-y-auto divide-y divide-slate-100 bg-white"
             >
-              {filteredOptions.map((opt) => {
+              {visibleOptions.map((opt) => {
                 const isSelected = opt.state === 'selected';
                 return (
                   <button
@@ -364,6 +404,19 @@ export function ExcelColumnFilterHeader({
                 );
               })}
 
+              {remainingOptions > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((n) => n + OPTION_WINDOW_STEP)}
+                  className="block w-full bg-slate-50 px-2.5 py-1.5 text-center text-[11px] font-medium text-blue-700 hover:bg-blue-50"
+                >
+                  {tx(
+                    `加载更多 (+${Math.min(OPTION_WINDOW_STEP, remainingOptions)}，剩余 ${remainingOptions})`,
+                    `Show more (+${Math.min(OPTION_WINDOW_STEP, remainingOptions)}, ${remainingOptions} left)`,
+                  )}
+                </button>
+              )}
+
               {filteredOptions.length === 0 && (
                 <div className="px-3 py-5 text-center text-[11px] text-slate-400">
                   {tx('无匹配值', 'No matching values')}
@@ -376,7 +429,7 @@ export function ExcelColumnFilterHeader({
               <span>
                 {tx('已选', 'Selected')} <strong className="text-slate-800">{activeCount}</strong> ·{' '}
                 {tx('可选', 'Possible')}{' '}
-                <strong className="text-slate-800">{possibleCount}</strong> / {options.length}
+                <strong className="text-slate-800">{possibleCount}</strong> / {resolvedOptions.length}
               </span>
               <button
                 type="button"
@@ -391,4 +444,4 @@ export function ExcelColumnFilterHeader({
         )}
     </div>
   );
-}
+});

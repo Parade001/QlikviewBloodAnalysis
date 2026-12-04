@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-03 07:20:13",
-  "fileCount": 165,
+  "capturedAt": "2026-12-04 07:28:18",
+  "fileCount": 177,
   "files": {
     ".githooks/pre-commit": {
       "hash": "8c3410534c94769b24da5cc086f05e728809c7090cf875e0c71bae1262aeb19e",
@@ -307,9 +307,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/00_HANA数据连接配置模板_datasource.xml": {
-      "hash": "451ad00df070f1db74713bb0c1be9cfae3f33178af9f59faf01e2dbaecbe25d1",
+      "hash": "f05df96ba842b8334a1c24283b6a0320340b4e81832c0f3de5c434e83f3e442b",
       "lineCount": 65,
-      "sizeBytes": 2609,
+      "sizeBytes": 2591,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<!--",
@@ -326,9 +326,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/01_Sales_Dashboard.cpt": {
-      "hash": "147921dda82059377814f8e9c1d18de35ca884d97535e6a93dce2a68d3e0858c",
-      "lineCount": 2170,
-      "sizeBytes": 209767,
+      "hash": "bddcb7b038e87bfef10b5e5c9a03b20e0fba14cb906210bc3854fccad86d0234",
+      "lineCount": 2177,
+      "sizeBytes": 209956,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -337,7 +337,7 @@
         "      <Parameters/>",
         "      <Attributes maxMemRowCount=\"-1\"/>",
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
-        "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
+        "        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>",
         "      </Connection>",
         "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
         "      <PageQuery><![CDATA[]]></PageQuery>",
@@ -345,9 +345,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/02_FiscalSales_Analysis.cpt": {
-      "hash": "b525d2852aad0906fbdb565cf293bec2de8af1df704d986bf4c07f82945b48bb",
+      "hash": "d5e5312af561c3acd27bf1b690e3a22e275b0ab7a5109f07dc43fb70d94b15a6",
       "lineCount": 693,
-      "sizeBytes": 69788,
+      "sizeBytes": 69728,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -356,7 +356,7 @@
         "      <Parameters/>",
         "      <Attributes maxMemRowCount=\"-1\"/>",
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
-        "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
+        "        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>",
         "      </Connection>",
         "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
         "      <PageQuery><![CDATA[]]></PageQuery>",
@@ -364,9 +364,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/03_OpenOrders_Backlog.cpt": {
-      "hash": "dee8a5a0063eb433c9a13b76098cb5a1e4f809f79b3c43169303a5eecc91fc56",
+      "hash": "dad20500be87b754926b7ea61d5d626b7c90414eb60cf8e3502c26336e0a2ba3",
       "lineCount": 648,
-      "sizeBytes": 73422,
+      "sizeBytes": 73415,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -375,7 +375,7 @@
         "      <Parameters/>",
         "      <Attributes maxMemRowCount=\"-1\"/>",
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
-        "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
+        "        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>",
         "      </Connection>",
         "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
         "      <PageQuery><![CDATA[]]></PageQuery>",
@@ -383,9 +383,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/04_Invoice_Search.cpt": {
-      "hash": "2265ffd08e0366a121aa3dd9d13c1b69963f76d8ee395029930f670eec51e077",
+      "hash": "ce2cddfdf5cb2ff256c8452913fe9f7044fbe354b62d3717ad02fd165d72aa8b",
       "lineCount": 607,
-      "sizeBytes": 60509,
+      "sizeBytes": 60491,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -394,7 +394,7 @@
         "      <Parameters/>",
         "      <Attributes maxMemRowCount=\"-1\"/>",
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
-        "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
+        "        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>",
         "      </Connection>",
         "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
         "      <PageQuery><![CDATA[]]></PageQuery>",
@@ -402,9 +402,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/05_Adhoc_Pivot_Analyzer.cpt": {
-      "hash": "4783eb864ea4435a407b44a6bbe5223da3309b73f53ae639a69bd161ef17a6cf",
+      "hash": "45e4ca23ba31e65185397a90931135cfe91a1a41178ead59ea5b84c6b42c3fda",
       "lineCount": 618,
-      "sizeBytes": 70642,
+      "sizeBytes": 70620,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -413,7 +413,7 @@
         "      <Parameters/>",
         "      <Attributes maxMemRowCount=\"-1\"/>",
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
-        "        <DatabaseName><![CDATA[DS_SM_FFI_HANA]]></DatabaseName>",
+        "        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>",
         "      </Connection>",
         "      <Query><![CDATA[SELECT COMPANY_CODE, COMPANY_NAME || ' (' || COMPANY_CODE || ')' AS COMPANY_DISPLAY FROM DW.DIM_COMPANY ORDER BY COMPANY_CODE]]></Query>",
         "      <PageQuery><![CDATA[]]></PageQuery>",
@@ -421,9 +421,9 @@
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/06_MasterData_Entry.cpt": {
-      "hash": "c0ffd8c615a3d5f0af5d95982e17bb1d1207b846e7bda88579fdd00a75556f61",
+      "hash": "b32296225c63a6c9c297dc3072205c998181beb0858cbbd104473875b911aae2",
       "lineCount": 268,
-      "sizeBytes": 32491,
+      "sizeBytes": 32431,
       "previewHead": [
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
         "<WorkBook xmlVersion=\"20170720\" releaseVersion=\"10.0.0\">",
@@ -434,15 +434,15 @@
         "      </Parameters>",
         "      <Attributes maxMemRowCount=\"-1\"/>",
         "      <Connection class=\"com.fr.data.impl.NameDatabaseConnection\">",
-        "        <DatabaseName><![CDATA[DS_SM_FFI_HANA_WRITE]]></DatabaseName>",
+        "        <DatabaseName><![CDATA[SAP HANA]]></DatabaseName>",
         "      </Connection>",
         "      <Query><![CDATA[SELECT"
       ]
     },
     "03_高级程序员/帆软CPT报表工程包/README_CPT部署与HANA连接填入指南.md": {
-      "hash": "2937c46b82763a9eb094183af594d7bf575a4fa50cf20ece5a9d5d779db08abf",
-      "lineCount": 59,
-      "sizeBytes": 7640,
+      "hash": "de2861ef60769d95a4e5fdc911852b96f01acbda7ec5cee92c01f63b890cbed8",
+      "lineCount": 58,
+      "sizeBytes": 7414,
       "previewHead": [
         "# 帆软（FineReport）CPT 报表工程包与 SAP HANA 空白连接部署指南",
         "",
@@ -573,9 +573,9 @@
       ]
     },
     "bi-gateway-fastify/sql/06_WebBI_Delta_Patch.sql": {
-      "hash": "0a90a6bf0df5a86c7868d6f0f2410fd61de5674750fbea17d2f53e4a3b50934f",
-      "lineCount": 162,
-      "sizeBytes": 5811,
+      "hash": "8c2112daefec9a7b3ab1d17da3aaa5a3a17ac8a5c52cd47bacf66d68a7ac9adc",
+      "lineCount": 178,
+      "sizeBytes": 6510,
       "previewHead": [
         "-- ============================================================================",
         "-- Script:  06_WebBI_Delta_Patch.sql",
@@ -839,9 +839,9 @@
       ]
     },
     "bi-gateway-fastify/src/routes/workspace.ts": {
-      "hash": "b39e81da49f171849939c7d1f34060c9e9ce83422fde53eec69a0191c17a9080",
-      "lineCount": 125,
-      "sizeBytes": 4355,
+      "hash": "464729891deb71ec86bacbe60aa8d8edfcce91fc99ab974b162b29f0cea35d2c",
+      "lineCount": 234,
+      "sizeBytes": 8158,
       "previewHead": [
         "import crypto from 'node:crypto';",
         "import type { FastifyInstance } from 'fastify';",
@@ -877,9 +877,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/biDataEngine.ts": {
-      "hash": "c887cee83cd0d31bcd0328cde226b4a5d832fd006142ed69a5df35c23508fe88",
-      "lineCount": 1034,
-      "sizeBytes": 46174,
+      "hash": "6ceab86b4189bfc173ce9df27e37e5203191ecea602bcad10996543d93506491",
+      "lineCount": 1231,
+      "sizeBytes": 52150,
       "previewHead": [
         "import { env } from '../config/env';",
         "import type { BiUserContext } from '../plugins/authGuard';",
@@ -1105,28 +1105,47 @@
       ]
     },
     "bi-web/src/BiApp.tsx": {
-      "hash": "f892c7c60134750e65b383c7f45f2c650300bf80094513861289c3b6d20d98c1",
-      "lineCount": 550,
-      "sizeBytes": 18713,
+      "hash": "681c690122a7a842a13768db7031a2c74506385e4a008925da9e4d883c46559c",
+      "lineCount": 1130,
+      "sizeBytes": 38781,
       "previewHead": [
-        "import { useCallback, useEffect, useMemo, useState } from 'react';",
+        "import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';",
         "import { Info, Loader2, X } from 'lucide-react';",
         "import type {",
         "  BiSkin,",
         "  BiTabId,",
         "  BookmarkDto,",
         "  BootstrapPayload,",
+        "  CanvasContextBridge,",
         "  DimensionKey,",
-        "  OpenOrderSliceRow,",
-        "  PersonaOption,",
-        "  SalesLineSliceRow,",
-        "  SalesSubView,"
+        "  FilterSnapshot,",
+        "  ObjectNoteDto,",
+        "  OpenOrderSliceRow,"
+      ]
+    },
+    "bi-web/src/bi-core/I18nContext.tsx": {
+      "hash": "a296615dd307f3b3e4c051b1e406cdfe6db807fe809d1df54f07e10dfb617a71",
+      "lineCount": 76,
+      "sizeBytes": 1675,
+      "previewHead": [
+        "import {",
+        "  createContext,",
+        "  useCallback,",
+        "  useContext,",
+        "  useEffect,",
+        "  useMemo,",
+        "  useState,",
+        "  type ReactNode,",
+        "} from 'react';",
+        "import {",
+        "  persistStoredLocale,",
+        "  readStoredLocale,"
       ]
     },
     "bi-web/src/bi-core/apiClient.ts": {
-      "hash": "1591d208a3edb6ddeff862a1ab349f14c4dd0fe816bb9f85d6f2bba729f9b8e8",
-      "lineCount": 260,
-      "sizeBytes": 7086,
+      "hash": "7cdd3d79c03fdb5719a80198063c3eb5381ff12789d2fb540f4e24464eb17608",
+      "lineCount": 294,
+      "sizeBytes": 8093,
       "previewHead": [
         "import type {",
         "  BookmarkDto,",
@@ -1134,18 +1153,18 @@
         "  FilterSnapshot,",
         "  HanaSnapshotStatusInfo,",
         "  InvoiceHeaderRow,",
+        "  ObjectNoteDto,",
         "  OpenOrderSliceRow,",
         "  PersonaOption,",
         "  SalesLineSliceRow,",
         "} from './types';",
-        "",
-        "// Bearer Token 严格保存在 JS 内存态（绝不落盘至 localStorage / sessionStorage）"
+        ""
       ]
     },
     "bi-web/src/bi-core/associativeEngine.ts": {
-      "hash": "46d7cbd9080e9b088700b2d7504e88515942eeb5e3a4f75d3bca5d33f0c4ae43",
-      "lineCount": 631,
-      "sizeBytes": 21777,
+      "hash": "a9f95db90b79ec4ea6df50172f8ff384da0d798f9389415e46bacef3e34d628e",
+      "lineCount": 975,
+      "sizeBytes": 31863,
       "previewHead": [
         "import type {",
         "  AssociativeItem,",
@@ -1155,16 +1174,16 @@
         "  SalesLineSliceRow,",
         "} from './types';",
         "",
-        "export type QueryRoutingMode = 'MODE_A_SLICE' | 'MODE_B_LIVE_HANA';",
+        "import type { BiLocale } from './i18n';",
         "",
-        "// 判断当前筛选条件走 Mode A (近3年本地切片) 还是 Mode B (Fastify 实时直连 HANA)",
-        "export function determineQueryRoute("
+        "export type QueryRoutingMode = 'MODE_A_SLICE' | 'MODE_B_LIVE_HANA';",
+        ""
       ]
     },
     "bi-web/src/bi-core/canvasLayoutEngine.test.ts": {
-      "hash": "a95739f952e4866ede048da334010cdabce7631370a861fde0b706205de1ed19",
-      "lineCount": 211,
-      "sizeBytes": 8367,
+      "hash": "6ebc114562783591dc1274b7c9552a29f54eca2dc977435f2276671d78187da2",
+      "lineCount": 243,
+      "sizeBytes": 9458,
       "previewHead": [
         "import test from 'node:test';",
         "import assert from 'node:assert/strict';",
@@ -1177,13 +1196,13 @@
         "  isLayoutCompatible,",
         "  mergePersistedLayout,",
         "  movePanel,",
-        "  resizePanel,"
+        "  popLayoutHistory,"
       ]
     },
     "bi-web/src/bi-core/canvasLayoutEngine.ts": {
-      "hash": "4a8e46d073527a0acc9573c376898010530bbcb078197e9bf3e39830729d44e1",
-      "lineCount": 418,
-      "sizeBytes": 12198,
+      "hash": "f08396f4f9f0629ecc2224aabb476da9bd11ed742c480d16106e70b8015a944f",
+      "lineCount": 482,
+      "sizeBytes": 14011,
       "previewHead": [
         "export interface CanvasPanelRect {",
         "  id: string;",
@@ -1199,29 +1218,143 @@
         "}"
       ]
     },
-    "bi-web/src/bi-core/selectionStore.test.ts": {
-      "hash": "25004f2927c40e55bcf5e7477d70763b0aade9444da0d381bab2014249490b93",
-      "lineCount": 308,
-      "sizeBytes": 11243,
+    "bi-web/src/bi-core/exportHelpers.ts": {
+      "hash": "9892df42f0e3395a2bbd87c09bda0427fbc26c6889a056787475dc38b6c4a210",
+      "lineCount": 112,
+      "sizeBytes": 3789,
+      "previewHead": [
+        "export interface CsvColumnDef {",
+        "  header: string;",
+        "  key: string;",
+        "}",
+        "",
+        "function escapeCsvCell(value: unknown): string {",
+        "  if (value === null || value === undefined) return '';",
+        "  const str = String(value);",
+        "  // Neutralize spreadsheet formula injection when opened in Excel",
+        "  const safeStr = /^[=+\\-@]/.test(str) ? `'${str}` : str;",
+        "  if (/[\",\\r\\n]/.test(safeStr)) {",
+        "    return `\"${safeStr.replace(/\"/g, '\"\"')}\"`;"
+      ]
+    },
+    "bi-web/src/bi-core/i18n.test.ts": {
+      "hash": "50ad03c99f82fb66a9b124cf29151a1cacbc24a9f0e8c98838a2a0cc40a20be0",
+      "lineCount": 125,
+      "sizeBytes": 4933,
       "previewHead": [
         "import test from 'node:test';",
         "import assert from 'node:assert/strict';",
         "import {",
+        "  BEIJING_TIMEZONE,",
+        "  CHICAGO_TIMEZONE,",
+        "  formatDateTimeForLocale,",
+        "  formatLiveClockForLocale,",
+        "  formatScheduleLabelForLocale,",
+        "  getLocaleTimeZone,",
+        "  getLocaleTimeZoneMeta,",
+        "  getLocalizedRoleTitle,",
+        "  parseTimestampToDate,"
+      ]
+    },
+    "bi-web/src/bi-core/i18n.ts": {
+      "hash": "075940f5ea8bcdc43b338749b24c2c1edc9b90434107e107b6b0497a227bef47",
+      "lineCount": 328,
+      "sizeBytes": 11183,
+      "previewHead": [
+        "import type { BiTabId, PersonaOption } from './types';",
+        "",
+        "export type BiLocale = 'zh' | 'en';",
+        "",
+        "export const LOCALE_STORAGE_KEY = 'smi_bi_locale';",
+        "",
+        "export const BEIJING_TIMEZONE = 'Asia/Shanghai' as const;",
+        "export const CHICAGO_TIMEZONE = 'America/Chicago' as const;",
+        "",
+        "export type LocaleTimeZone = typeof BEIJING_TIMEZONE | typeof CHICAGO_TIMEZONE;",
+        "",
+        "export interface LocaleTimeZoneMeta {"
+      ]
+    },
+    "bi-web/src/bi-core/openOrdersEngine.test.ts": {
+      "hash": "8ff148d46857da28f4bfb727c481193650f304bff5e65d589a52d7091ec0ca03",
+      "lineCount": 189,
+      "sizeBytes": 6769,
+      "previewHead": [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import type { FilterSnapshot, OpenOrderSliceRow } from './types';",
+        "import {",
+        "  buildOpenOrdersHierarchy,",
+        "  computeOpenOrderColumnOptions,",
+        "  filterOpenOrdersLocal,",
+        "  sliceOpenOrdersHierarchy,",
+        "} from './openOrdersEngine';",
+        "import { createInitialSelectionState, setActiveSheet } from './selectionStore';",
+        "",
+        "function makeSyntheticOpenOrders(count: number): OpenOrderSliceRow[] {"
+      ]
+    },
+    "bi-web/src/bi-core/openOrdersEngine.ts": {
+      "hash": "00da3ab21c6e37532951c21b8004a5bba6bd5a0dbf0ea255537b5446489ec968",
+      "lineCount": 494,
+      "sizeBytes": 13992,
+      "previewHead": [
+        "import type { DimensionKey, FilterSnapshot, OpenOrderSliceRow } from './types';",
+        "import { filterOpenOrdersSlice } from './associativeEngine';",
+        "import type { ColumnFilterOption } from '../components/ExcelColumnFilterHeader';",
+        "",
+        "export type OpenColKey =",
+        "  | 'company'",
+        "  | 'salesRep'",
+        "  | 'customer'",
+        "  | 'shipCity'",
+        "  | 'shipState'",
+        "  | 'shipDate'",
+        "  | 'orderDate'"
+      ]
+    },
+    "bi-web/src/bi-core/salesPerformance.test.ts": {
+      "hash": "49f2ecc353e96272919495941e7b30fa2dd7fbe3fde5796b55af682b6f81d18d",
+      "lineCount": 145,
+      "sizeBytes": 4738,
+      "previewHead": [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import {",
+        "  buildDimensionStateLookup,",
+        "  computeSalesSummaryBundle,",
+        "} from './associativeEngine';",
+        "import {",
+        "  areCanvasLayoutsEqual,",
+        "  buildScaledDefaultLayout,",
+        "  movePanel,",
+        "  type CanvasPanelTemplate,",
+        "} from './canvasLayoutEngine';"
+      ]
+    },
+    "bi-web/src/bi-core/selectionStore.test.ts": {
+      "hash": "f2ef5883fbd7a8cdf8b98669ce527c0a97b965b29496ec36bc4578b5184c5498",
+      "lineCount": 443,
+      "sizeBytes": 15985,
+      "previewHead": [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import {",
+        "  clearAllIncludingLocked,",
         "  clearAllUnlocked,",
         "  createInitialSelectionState,",
         "  goBackSelection,",
         "  goForwardSelection,",
         "  lockAllActiveSelections,",
-        "  setCompanySelection,",
-        "  toggleDimensionValue,",
-        "  toggleLockDimension,",
-        "  unlockAllSelections,"
+        "  resetClearState,",
+        "  setClearState,",
+        "  setCompanySelection,"
       ]
     },
     "bi-web/src/bi-core/selectionStore.ts": {
-      "hash": "2958cda96986f33686fea44aa50f9d755423381c84eedfd56af5c44dc462134a",
-      "lineCount": 484,
-      "sizeBytes": 14888,
+      "hash": "05bbc9670ad07c904647ae204a400572ae61c76f10fb836dd8b0e3ea2117628f",
+      "lineCount": 633,
+      "sizeBytes": 19193,
       "previewHead": [
         "import type {",
         "  BiTabId,",
@@ -1230,17 +1363,17 @@
         "  SalesSubView,",
         "  SelectionState,",
         "} from './types';",
+        "import type { BiLocale } from './i18n';",
         "",
         "export const DIMENSION_LABELS: Record<DimensionKey, string> = {",
         "  company: 'Company',",
-        "  year: 'Year',",
-        "  quarter: 'Quarter',"
+        "  year: 'Year',"
       ]
     },
     "bi-web/src/bi-core/types.ts": {
-      "hash": "a2fb0fa176d9e1e66bbf0c22e05e9c685049f3ff79cc7dadad787823ac2bb4f1",
-      "lineCount": 350,
-      "sizeBytes": 7656,
+      "hash": "bd3ed567c395464898b0f1f684cf9e83f69428609c39f66665b01901fa3896b4",
+      "lineCount": 420,
+      "sizeBytes": 9587,
       "previewHead": [
         "export type BiTabId =",
         "  | 'how-to'",
@@ -1257,11 +1390,11 @@
       ]
     },
     "bi-web/src/components/EChartPanel.tsx": {
-      "hash": "beaf2482a4343a68db28df1f1131e0a90abed1bc5fb93a10fbbfd9837525dd23",
-      "lineCount": 64,
-      "sizeBytes": 1669,
+      "hash": "60211edb87ba89e6aff7337cf5f008bb12cb375c74e6a712a35b518102adcb3d",
+      "lineCount": 89,
+      "sizeBytes": 2801,
       "previewHead": [
-        "import { useEffect, useRef } from 'react';",
+        "import { memo, useEffect, useRef } from 'react';",
         "import * as echarts from 'echarts';",
         "import type { EChartsOption } from 'echarts';",
         "",
@@ -1272,51 +1405,70 @@
         "  onItemClick?: (params: { name?: string; seriesName?: string; value?: unknown }) => void;",
         "}",
         "",
-        "export function EChartPanel({"
+        "export const EChartPanel = memo(function EChartPanel({"
       ]
     },
     "bi-web/src/components/ExcelColumnFilterHeader.tsx": {
-      "hash": "c9ce48ef8b643f8245b2938ec8b964f0df8eedbe87ac6c963bc59c9de04ee274",
-      "lineCount": 387,
-      "sizeBytes": 14294,
+      "hash": "2512a069b07f7f646d9ab36063c882321da54077f68286e1c18ea380aec622e4",
+      "lineCount": 448,
+      "sizeBytes": 17285,
       "previewHead": [
-        "import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';",
+        "import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';",
         "import { createPortal } from 'react-dom';",
         "import { ArrowDownAZ, ArrowUpZA, Check, Filter, Search, X } from 'lucide-react';",
         "import type { AssociativeColor, BiSkin } from '../bi-core/types';",
+        "import { useBiI18n } from '../bi-core/I18nContext';",
         "import { getAssociativeCellClass } from './skinStyles';",
         "",
         "export interface ColumnFilterOption {",
         "  value: string;",
         "  count: number;",
         "  state: AssociativeColor;",
-        "}",
-        ""
+        "}"
       ]
     },
     "bi-web/src/components/FreeformCanvas.tsx": {
-      "hash": "8c3eb72cf9f0dad9471c2e6be2be72ff638ff7dc7eab3a0779436e283218ec3d",
-      "lineCount": 849,
-      "sizeBytes": 32044,
+      "hash": "bb1fb5a3897021f5d5beadeebd73f87a27102b87ce314a94fa35c89c00172975",
+      "lineCount": 1011,
+      "sizeBytes": 34214,
       "previewHead": [
         "import {",
+        "  forwardRef,",
+        "  memo,",
         "  useCallback,",
         "  useEffect,",
+        "  useImperativeHandle,",
+        "  useLayoutEffect,",
+        "  useMemo,",
         "  useRef,",
         "  useState,",
+        "  type MouseEvent as ReactMouseEvent,",
+        "  type PointerEvent as ReactPointerEvent,"
+      ]
+    },
+    "bi-web/src/components/FreeformPanelItems.tsx": {
+      "hash": "4f11b65b0e4e6f170de261bd4c1a0cc80457a2097528e5bcd0a1f90d175487d9",
+      "lineCount": 488,
+      "sizeBytes": 18314,
+      "previewHead": [
+        "import {",
+        "  memo,",
+        "  type MouseEvent as ReactMouseEvent,",
         "  type PointerEvent as ReactPointerEvent,",
-        "  type ReactNode,",
         "} from 'react';",
         "import {",
         "  ArrowDownToLine,",
         "  GripHorizontal,",
-        "  Layers,"
+        "  Maximize2,",
+        "  Minimize2,",
+        "  Pin,",
+        "  StickyNote,"
       ]
     },
     "bi-web/src/components/LeftFilterRail.tsx": {
-      "hash": "1bc610d0d20ecfad1e5b0d7401d41da728fefc71dd0d471b15f137f76f5aedb0",
-      "lineCount": 480,
-      "sizeBytes": 17636,
+      "hash": "3abd731bf3bdd6f45dfca3606ddbf015ad7bf0cbf39ec04a35cd0b77b8aac29d",
+      "lineCount": 592,
+      "sizeBytes": 23215,
       "previewHead": [
         "import { useMemo, useState } from 'react';",
         "import Fuse from 'fuse.js';",
@@ -1332,12 +1484,72 @@
         "  AssociativeItem,"
       ]
     },
-    "bi-web/src/components/SheetTabBar.tsx": {
-      "hash": "6babaf090495515e97a534a74540352f072ce472a41bd5d322deee9fc98258ca",
-      "lineCount": 65,
-      "sizeBytes": 2174,
+    "bi-web/src/components/ObjectNotesPopover.tsx": {
+      "hash": "397df9c231c45c9d2c9aee105040a64029267bea54f52bdad1eb1db407aebc44",
+      "lineCount": 235,
+      "sizeBytes": 9093,
       "previewHead": [
+        "import React, { useEffect, useState } from 'react';",
+        "import { MessageSquarePlus, Play, StickyNote, Trash2, X } from 'lucide-react';",
+        "import type { FilterSnapshot, ObjectNoteDto } from '../bi-core/types';",
+        "import { useBiI18n } from '../bi-core/I18nContext';",
+        "import { formatDateTimeForLocale } from '../bi-core/i18n';",
+        "",
+        "interface ObjectNotesPopoverProps {",
+        "  target: {",
+        "    sheetId: string;",
+        "    panelId: string;",
+        "    panelTitle: string;",
+        "    initialMode: 'view' | 'add';"
+      ]
+    },
+    "bi-web/src/components/QlikContextMenu.tsx": {
+      "hash": "7b084ebcde88547ca964c34fc754bdea4f4d512cc67563ede205f4dcf5295a32",
+      "lineCount": 604,
+      "sizeBytes": 18491,
+      "previewHead": [
+        "import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';",
+        "import { createPortal } from 'react-dom';",
+        "import {",
+        "  ArrowLeft,",
+        "  BarChart3,",
+        "  BookmarkMinus,",
+        "  BookmarkPlus,",
+        "  Check,",
+        "  ChevronRight,",
+        "  Download,",
+        "  Eraser,",
+        "  Eye,"
+      ]
+    },
+    "bi-web/src/components/RepositoryDrawer.tsx": {
+      "hash": "c6b76ca5f83d53373d7ea7a40fae3eb1aaa10678f649a7a2d17a2fb1eb5a33fa",
+      "lineCount": 524,
+      "sizeBytes": 20220,
+      "previewHead": [
+        "import React, { useEffect, useState } from 'react';",
+        "import {",
+        "  Bookmark,",
+        "  BookmarkMinus,",
+        "  BookmarkPlus,",
+        "  Check,",
+        "  Copy,",
+        "  FolderArchive,",
+        "  LayoutGrid,",
+        "  Link2,",
+        "  Mail,",
+        "  Pin,"
+      ]
+    },
+    "bi-web/src/components/SheetTabBar.tsx": {
+      "hash": "68039b26e45fcb3ac51f4584a5afd7eeadbab35f70f510307efcd179c9b3bb45",
+      "lineCount": 69,
+      "sizeBytes": 2272,
+      "previewHead": [
+        "import { memo } from 'react';",
         "import type { BiSkin, BiTabId } from '../bi-core/types';",
+        "import { getSheetTabLabel } from '../bi-core/i18n';",
+        "import { useBiI18n } from '../bi-core/I18nContext';",
         "import { getSkinPalette } from './skinStyles';",
         "",
         "interface SheetTabBarProps {",
@@ -1345,35 +1557,51 @@
         "  allowedTabs: BiTabId[];",
         "  skin: BiSkin;",
         "  hasActiveFilters: boolean;",
-        "  onSelectSheet: (tab: BiTabId) => void;",
-        "}",
-        "",
-        "const TAB_CATALOG: Array<{ id: BiTabId; label: string; showFilterIndicator?: boolean }> = ["
+        "  onSelectSheet: (tab: BiTabId) => void;"
+      ]
+    },
+    "bi-web/src/components/SupportInfoModal.tsx": {
+      "hash": "d6a8a251b70ed46ff30c0f214d30c7e9d3e46b06ff89e9c71f90814ccd0ac1b4",
+      "lineCount": 642,
+      "sizeBytes": 24836,
+      "previewHead": [
+        "import React, { useEffect, useState } from 'react';",
+        "import {",
+        "  Check,",
+        "  Copy,",
+        "  Database,",
+        "  Filter,",
+        "  Grid,",
+        "  Info,",
+        "  Layers,",
+        "  Lock,",
+        "  RotateCcw,",
+        "  ShieldCheck,"
       ]
     },
     "bi-web/src/components/TopToolbar.tsx": {
-      "hash": "18e7618f9565d07bf00c601a6d6474c284ec635915d17e8e10e6b5bbff1c1db6",
-      "lineCount": 285,
-      "sizeBytes": 11078,
+      "hash": "cb4f0e7a5e2afab8980e558af269e65f26beb90dc41c8486fb17e9b09d2b4d30",
+      "lineCount": 319,
+      "sizeBytes": 13212,
       "previewHead": [
-        "import { useState } from 'react';",
+        "import { memo, useState } from 'react';",
         "import {",
         "  ArrowLeft,",
         "  ArrowRight,",
         "  Bookmark,",
         "  BookOpen,",
         "  Eraser,",
+        "  Languages,",
         "  Lock,",
         "  Palette,",
         "  Plus,",
-        "  ShieldCheck,",
-        "  Trash2,"
+        "  ShieldCheck,"
       ]
     },
     "bi-web/src/components/skinStyles.ts": {
-      "hash": "02f09e7f68e9329e1bb5a059dbba00b388b54d120fae91080ff40c4d85720d5e",
+      "hash": "155fd94fd6d6b7f3d2685e6ba2c0402337898ae164720c81a17c67bccef437ad",
       "lineCount": 58,
-      "sizeBytes": 2576,
+      "sizeBytes": 2604,
       "previewHead": [
         "import type { AssociativeColor, BiSkin } from '../bi-core/types';",
         "",
@@ -1390,9 +1618,9 @@
       ]
     },
     "bi-web/src/index.css": {
-      "hash": "ba63e8664ff32a8de8ca95329b54c253f8f645ec25d05918cd4d053deabf190d",
-      "lineCount": 23,
-      "sizeBytes": 578,
+      "hash": "6adf37656ecd5d29825e170925fda618066d01a6254887d5744cff2a00813865",
+      "lineCount": 59,
+      "sizeBytes": 1637,
       "previewHead": [
         "@import \"tailwindcss\";",
         "",
@@ -1427,11 +1655,12 @@
       ]
     },
     "bi-web/src/views/HowToView.tsx": {
-      "hash": "10bd5db640129132a7050005fe98a33f0f2f80a5534ff40d75674db4a28c1eb4",
-      "lineCount": 312,
-      "sizeBytes": 14340,
+      "hash": "4d6d9648455dcf8a409fc7ef8684784a892e5cd69888c97220b59fc7a3b343eb",
+      "lineCount": 576,
+      "sizeBytes": 25417,
       "previewHead": [
-        "import { useEffect, useState } from 'react';",
+        "import { memo, useEffect, useMemo, useState } from 'react';",
+        "import { Clock } from 'lucide-react';",
         "import type {",
         "  BiSkin,",
         "  BiUserProfile,",
@@ -1439,56 +1668,55 @@
         "  HanaStatusInfo,",
         "} from '../bi-core/types';",
         "import { biApi } from '../bi-core/apiClient';",
-        "import { getSkinPalette } from '../components/skinStyles';",
-        "",
-        "interface HowToViewProps {",
-        "  skin: BiSkin;"
+        "import { useBiI18n } from '../bi-core/I18nContext';",
+        "import {",
+        "  formatDateTimeForLocale,"
       ]
     },
     "bi-web/src/views/InvoiceSearchView.tsx": {
-      "hash": "4839ed876d08aa8e8b183b21415aa469a12933a11569f17de60a37a531750265",
-      "lineCount": 452,
-      "sizeBytes": 18843,
+      "hash": "fe7993034ea78d7da4a5b0d1190f5dd0c0f85580831e086d01415ce50f19a29b",
+      "lineCount": 561,
+      "sizeBytes": 23537,
       "previewHead": [
-        "import { useEffect, useState } from 'react';",
+        "import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';",
         "import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';",
         "import type {",
         "  BiSkin,",
+        "  CanvasContextBridge,",
         "  InvoiceHeaderRow,",
         "  SalesLineSliceRow,",
         "  SelectionState,",
         "} from '../bi-core/types';",
         "import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';",
         "import { formatCurrency, formatNumber } from '../bi-core/associativeEngine';",
-        "import { biApi } from '../bi-core/apiClient';",
-        "import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';"
+        "import { downloadCsv } from '../bi-core/exportHelpers';"
       ]
     },
     "bi-web/src/views/MasterDataView.tsx": {
-      "hash": "36c2d7d1a4f17441f2dd40578e45f8ccd98b286de1466e94f46be2d332c8d7b7",
-      "lineCount": 551,
-      "sizeBytes": 22571,
+      "hash": "289694bc68358c9778c14448e89fdf2cda13279075d42d7aa065e006ea3eef8c",
+      "lineCount": 654,
+      "sizeBytes": 27801,
       "previewHead": [
-        "import { useEffect, useState } from 'react';",
+        "import { memo, useCallback, useEffect, useRef, useState } from 'react';",
         "import { CheckCircle2, Database, Plus, RefreshCw } from 'lucide-react';",
         "import type { BiSkin } from '../bi-core/types';",
         "import { biApi } from '../bi-core/apiClient';",
+        "import { useBiI18n } from '../bi-core/I18nContext';",
+        "import { formatDateTimeForLocale } from '../bi-core/i18n';",
         "import { getSkinPalette } from '../components/skinStyles';",
         "",
         "interface MasterDataViewProps {",
         "  skin: BiSkin;",
         "  onMasterDataUpdated?: () => void;",
-        "}",
-        "",
-        "type MasterType = 'fiscal-calendar' | 'sales-managers' | 'rep-mappings';"
+        "}"
       ]
     },
     "bi-web/src/views/MyReportsView.tsx": {
-      "hash": "30c372dae4ab5be0810eccf4c0f30cf3b2ba80ba2bd6d6736aff10db1c671c99",
-      "lineCount": 463,
-      "sizeBytes": 16641,
+      "hash": "0131dac9ac02fda79df3912975547f78a5d8ccd543d8fc187c5dc84d1b545e41",
+      "lineCount": 635,
+      "sizeBytes": 23267,
       "previewHead": [
-        "import { useEffect, useMemo, useState } from 'react';",
+        "import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';",
         "import {",
         "  ArrowDown,",
         "  ArrowUp,",
@@ -1498,16 +1726,16 @@
         "} from 'lucide-react';",
         "import type {",
         "  BiSkin,",
-        "  DimensionKey,",
-        "  MetricKey,"
+        "  CanvasContextBridge,",
+        "  DimensionKey,"
       ]
     },
     "bi-web/src/views/OpenOrdersView.tsx": {
-      "hash": "f576165e1fcf8422302bc897047f65e9be8a1fdf6c209ef7d48d2827cffaa6a2",
-      "lineCount": 1367,
-      "sizeBytes": 51871,
+      "hash": "ac1882e126d8e2c6724c725566bfb9dcc48c5d8c5e2eb281f76eaf46bcc459fc",
+      "lineCount": 1309,
+      "sizeBytes": 54248,
       "previewHead": [
-        "import { useMemo, useState } from 'react';",
+        "import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';",
         "import {",
         "  AlertTriangle,",
         "  ChevronDown,",
@@ -1522,11 +1750,11 @@
       ]
     },
     "bi-web/src/views/SalesAnalysisView.tsx": {
-      "hash": "e1389cc89fbc627c818e3bcc8d113ff8327c9a8db7624b66d83a245d5872e2f8",
-      "lineCount": 664,
-      "sizeBytes": 24652,
+      "hash": "72a7f93186151569682954803520d458d5eb2bad115456d9b767010b3d58d055",
+      "lineCount": 1121,
+      "sizeBytes": 40857,
       "previewHead": [
-        "import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';",
+        "import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';",
         "import {",
         "  BarChart3,",
         "  Download,",
@@ -1541,41 +1769,41 @@
       ]
     },
     "bi-web/src/views/SalesSubViews.tsx": {
-      "hash": "d3797f689fd2f7ed37306bd601697d526d5af3568e96f0bb9c64aae4433bdc7f",
-      "lineCount": 1272,
-      "sizeBytes": 55855,
+      "hash": "df154821dffb9786a73e939ea1c2002f10479ce859e8ad21df8f4de6ca32c6fa",
+      "lineCount": 1563,
+      "sizeBytes": 67287,
       "previewHead": [
-        "import { useMemo, useState } from 'react';",
+        "import { memo, useCallback, useEffect, useMemo, useState } from 'react';",
         "import type { EChartsOption } from 'echarts';",
         "import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';",
         "import type {",
         "  BiSkin,",
         "  DimensionKey,",
+        "  FastChangeVizType,",
         "  OpenOrderSliceRow,",
         "  SalesLineSliceRow,",
         "  SalesSubView,",
         "} from '../bi-core/types';",
-        "import {",
-        "  formatCurrency,"
+        "import {"
       ]
     },
     "bi-web/src/views/SelectionsView.tsx": {
-      "hash": "db9370833093a04b546746b02c38953f3586f902e634395886169e2e2dec1845",
-      "lineCount": 279,
-      "sizeBytes": 9930,
+      "hash": "e464beb73c4319b011034a48a3bb6ec11851d3428dade4081443b6e92ac063a2",
+      "lineCount": 331,
+      "sizeBytes": 12533,
       "previewHead": [
-        "import { useState } from 'react';",
+        "import { memo, useMemo, useState } from 'react';",
         "import { Search } from 'lucide-react';",
         "import type {",
         "  AssociativeItem,",
         "  BiSkin,",
+        "  CanvasContextBridge,",
         "  DimensionKey,",
         "  SelectValueOptions,",
         "  SelectionState,",
         "} from '../bi-core/types';",
         "import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';",
-        "import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';",
-        "import { getAssociativeCellClass, getSkinPalette } from '../components/skinStyles';"
+        "import { useBiI18n } from '../bi-core/I18nContext';"
       ]
     },
     "bi-web/tsconfig.json": {
@@ -2783,9 +3011,9 @@
       ]
     },
     "src/index.css": {
-      "hash": "c3ae8ad046825c67d01cf77668314aace6034a4fd808747487e4a03d478f2b67",
-      "lineCount": 190,
-      "sizeBytes": 3695,
+      "hash": "5d5c28cec4ed71c78ea23d15d926b39c6c72df2e4c6dfbc9e816949dec52e61f",
+      "lineCount": 226,
+      "sizeBytes": 4754,
       "previewHead": [
         "@import \"tailwindcss\";",
         "@source \"../bi-web/src\";",
@@ -2820,9 +3048,9 @@
       ]
     },
     "src/utils/cptCatalog.ts": {
-      "hash": "cb774cd0a0198104ef650f7d5ff6665b9cf100ebfe50396a5c56608f914948f2",
+      "hash": "1e9597944fc890616eda8c02f4f1040a5369f37565cdd4e2935258146c7697c1",
       "lineCount": 181,
-      "sizeBytes": 9819,
+      "sizeBytes": 9731,
       "previewHead": [
         "import datasourceXml from '../../03_高级程序员/帆软CPT报表工程包/00_HANA数据连接配置模板_datasource.xml?raw';",
         "import cpt01Sales from '../../03_高级程序员/帆软CPT报表工程包/01_Sales_Dashboard.cpt?raw';",
@@ -2839,9 +3067,9 @@
       ]
     },
     "src/utils/cptValidation.test.ts": {
-      "hash": "128a20a9866fb9adb734ad21821b090dd0b449c61e748ef86a15f99c97316bd6",
-      "lineCount": 291,
-      "sizeBytes": 11869,
+      "hash": "e13652fa2750f8ef81c6cf62f42ca3350370862fc800f20fa29db52ec5310bf7",
+      "lineCount": 333,
+      "sizeBytes": 13959,
       "previewHead": [
         "import test from 'node:test';",
         "import assert from 'node:assert/strict';",

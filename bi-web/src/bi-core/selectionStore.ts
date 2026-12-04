@@ -572,6 +572,7 @@ export function applyBookmarkSnapshot(
 }
 
 export function setActiveSheet(state: SelectionState, sheet: BiTabId): SelectionState {
+  if (state.activeSheet === sheet && state.notice === null) return state;
   return { ...state, activeSheet: sheet, notice: null };
 }
 
