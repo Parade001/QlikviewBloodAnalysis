@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   BarChart3,
   Download,
@@ -17,6 +17,7 @@ import type {
   CanvasContextBridge,
   DimensionKey,
   FastChangeVizType,
+  FilterSnapshot,
   OpenOrderSliceRow,
   SalesLineSliceRow,
   SalesSubView,
@@ -47,6 +48,7 @@ import { SalesSubViews } from './SalesSubViews';
 interface SalesAnalysisViewProps {
   calendarMode: 'calendar' | 'fiscal';
   state: SelectionState;
+  snapshot?: FilterSnapshot;
   skin: BiSkin;
   canViewCost: boolean;
   canExportRaw: boolean;
@@ -152,9 +154,10 @@ const SALES_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
   }),
 ];
 
-export function SalesAnalysisView({
+export const SalesAnalysisView = memo(function SalesAnalysisView({
   calendarMode,
   state,
+  snapshot: snapshotProp,
   skin,
   canViewCost,
   canExportRaw,
@@ -252,10 +255,23 @@ export function SalesAnalysisView({
       ? 'ring-2 ring-emerald-400 bg-[#4ADE80]! text-slate-950! font-bold scale-[1.04] z-10 relative shadow-xs'
       : '';
 
-  const snapshot = useMemo(() => extractSnapshot(state), [state]);
+  const fallbackSnapshot = useMemo(
+    () =>
+      extractSnapshot({
+        company: state.company,
+        include: state.include,
+        exclude: state.exclude,
+      } as SelectionState),
+    [state.company, state.include, state.exclude],
+  );
+  const snapshot = snapshotProp ?? fallbackSnapshot;
   const routeInfo = useMemo(
     () => determineQueryRoute(snapshot, sliceWindowYears, state.activeSheet, locale),
     [snapshot, sliceWindowYears, state.activeSheet, locale],
+  );
+  const handleQuickFilter = useCallback(
+    (dim: DimensionKey, val: string) => onSelectValue(dim, val, false),
+    [onSelectValue],
   );
 
   // Mode B live query for historical years or full multi-year trend
@@ -645,7 +661,7 @@ export function SalesAnalysisView({
           modeBSeriesRows={effectiveMainModeB}
           fastChangeType={mainFastChangeType}
           onCycleDim={onCycleDim}
-          onQuickFilter={(dim, val) => onSelectValue(dim, val, false)}
+          onQuickFilter={handleQuickFilter}
           embedded
         />
       ),
@@ -915,4 +931,4 @@ export function SalesAnalysisView({
       />
     </div>
   );
-}
+});

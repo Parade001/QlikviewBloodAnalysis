@@ -386,7 +386,22 @@ export function buildObjectContextMenuItems(opts: {
   ];
 }
 
-export const QlikContextMenu: React.FC<QlikContextMenuProps> = ({
+function computeInitialMenuPlacement(x: number, y: number, itemCount: number) {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+  const pad = 8;
+  const estW = 268;
+  const estH = Math.min(vh - pad * 2, itemCount * 30 + 44);
+  const left = x + estW + pad > vw ? Math.max(pad, vw - estW - pad) : x;
+  const top = y + estH + pad > vh ? Math.max(pad, vh - estH - pad) : y;
+  return {
+    left,
+    top,
+    flipLeft: left + estW + 220 > vw,
+  };
+}
+
+export const QlikContextMenu: React.FC<QlikContextMenuProps> = React.memo(({
   x,
   y,
   title,
@@ -394,9 +409,16 @@ export const QlikContextMenu: React.FC<QlikContextMenuProps> = ({
   onClose,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
+  const initialPlacement = computeInitialMenuPlacement(x, y, items.length);
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
-  const [flipSubmenuLeft, setFlipSubmenuLeft] = useState(false);
+  const [flipSubmenuLeft, setFlipSubmenuLeft] = useState(initialPlacement.flipLeft);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Reset open submenu only when menu coordinates/context switch
+  useEffect(() => {
+    setOpenSubmenuId(null);
+  }, [x, y, title]);
 
   useLayoutEffect(() => {
     const el = menuRef.current;
@@ -414,23 +436,26 @@ export const QlikContextMenu: React.FC<QlikContextMenuProps> = ({
     if (top + rect.height + pad > vh) {
       top = Math.max(pad, vh - rect.height - pad);
     }
-    setPos({ left, top });
-    setFlipSubmenuLeft(left + rect.width + 220 > vw);
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+
+    const shouldFlip = left + rect.width + 220 > vw;
+    setFlipSubmenuLeft((prev) => (prev === shouldFlip ? prev : shouldFlip));
   }, [x, y, items.length]);
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose();
+        onCloseRef.current();
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
-    const handleWindowBlur = () => onClose();
+    const handleWindowBlur = () => onCloseRef.current();
 
     window.addEventListener('mousedown', handleMouseDown, true);
     window.addEventListener('keydown', handleKeyDown);
@@ -440,14 +465,14 @@ export const QlikContextMenu: React.FC<QlikContextMenuProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [onClose]);
+  }, []);
 
   const menuEl = (
     <div
       ref={menuRef}
       role="menu"
       data-testid="qlik-context-menu"
-      style={{ left: pos.left, top: pos.top, zIndex: 10000 }}
+      style={{ left: initialPlacement.left, top: initialPlacement.top, zIndex: 10000 }}
       className="fixed min-w-[248px] max-w-[300px] select-none rounded-md border border-slate-300 bg-white py-1 text-[12px] text-slate-800 shadow-[0_12px_32px_rgba(15,23,42,0.22)]"
       onContextMenu={(e) => {
         e.preventDefault();
@@ -470,9 +495,9 @@ export const QlikContextMenu: React.FC<QlikContextMenuProps> = ({
               className="relative"
               onMouseEnter={() => {
                 if (hasChildren && !item.disabled) {
-                  setOpenSubmenuId(item.id);
+                  setOpenSubmenuId((prev) => (prev === item.id ? prev : item.id));
                 } else {
-                  setOpenSubmenuId(null);
+                  setOpenSubmenuId((prev) => (prev === null ? prev : null));
                 }
               }}
             >
@@ -575,4 +600,4 @@ export const QlikContextMenu: React.FC<QlikContextMenuProps> = ({
   );
 
   return createPortal(menuEl, document.body);
-};
+});

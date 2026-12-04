@@ -64,6 +64,63 @@ export function getRowDimensionValue(row: SalesLineSliceRow, dim: DimensionKey):
   return val === undefined || val === null ? '' : String(val);
 }
 
+interface CompiledFilterRule {
+  dim: DimensionKey;
+  includeSet: Set<string> | null;
+  excludeSet: Set<string> | null;
+  companyOnly: 'SMI' | 'FFI' | null;
+}
+
+function compileSalesFilterRules(
+  snapshot: FilterSnapshot,
+  excludeDim?: DimensionKey,
+): CompiledFilterRule[] {
+  const ruleMap = new Map<DimensionKey, CompiledFilterRule>();
+
+  if (snapshot.company !== 'ALL' && excludeDim !== 'company') {
+    ruleMap.set('company', {
+      dim: 'company',
+      includeSet: null,
+      excludeSet: null,
+      companyOnly: snapshot.company,
+    });
+  }
+
+  for (const [k, vals] of Object.entries(snapshot.include)) {
+    const dim = k as DimensionKey;
+    if (dim === excludeDim || !vals || vals.length === 0) continue;
+    let rule = ruleMap.get(dim);
+    if (!rule) {
+      rule = { dim, includeSet: null, excludeSet: null, companyOnly: null };
+      ruleMap.set(dim, rule);
+    }
+    rule.includeSet = new Set(vals);
+  }
+
+  for (const [k, vals] of Object.entries(snapshot.exclude)) {
+    const dim = k as DimensionKey;
+    if (dim === excludeDim || !vals || vals.length === 0) continue;
+    let rule = ruleMap.get(dim);
+    if (!rule) {
+      rule = { dim, includeSet: null, excludeSet: null, companyOnly: null };
+      ruleMap.set(dim, rule);
+    }
+    rule.excludeSet = new Set(vals);
+  }
+
+  return Array.from(ruleMap.values());
+}
+
+function matchesCompiledRule(row: SalesLineSliceRow, rule: CompiledFilterRule): boolean {
+  if (rule.companyOnly !== null && row.company !== rule.companyOnly) return false;
+  if (rule.includeSet !== null || rule.excludeSet !== null) {
+    const val = getRowDimensionValue(row, rule.dim);
+    if (rule.includeSet !== null && !rule.includeSet.has(val)) return false;
+    if (rule.excludeSet !== null && rule.excludeSet.has(val)) return false;
+  }
+  return true;
+}
+
 export function filterSalesSlice(
   rows: SalesLineSliceRow[],
   snapshot: FilterSnapshot,
@@ -71,26 +128,29 @@ export function filterSalesSlice(
   globalSearch?: string,
 ): SalesLineSliceRow[] {
   const q = globalSearch?.trim().toLowerCase() ?? '';
-  return rows.filter((row) => {
-    if (snapshot.company !== 'ALL' && excludeDim !== 'company') {
-      if (row.company !== snapshot.company) return false;
+  const rules = compileSalesFilterRules(snapshot, excludeDim);
+  if (rules.length === 0 && !q) {
+    return rows;
+  }
+
+  const out: SalesLineSliceRow[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    let ok = true;
+    for (let r = 0; r < rules.length; r++) {
+      if (!matchesCompiledRule(row, rules[r])) {
+        ok = false;
+        break;
+      }
     }
-    for (const [k, vals] of Object.entries(snapshot.include)) {
-      const dim = k as DimensionKey;
-      if (dim === excludeDim || !vals || vals.length === 0) continue;
-      if (!vals.includes(getRowDimensionValue(row, dim))) return false;
-    }
-    for (const [k, vals] of Object.entries(snapshot.exclude)) {
-      const dim = k as DimensionKey;
-      if (dim === excludeDim || !vals || vals.length === 0) continue;
-      if (vals.includes(getRowDimensionValue(row, dim))) return false;
-    }
+    if (!ok) continue;
     if (q) {
       const hay = `${row.customer} ${row.salesRep} ${row.style} ${row.covers} ${row.styleGroup} ${row.invoiceNo} ${row.orderNo} ${row.shipCity}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (!hay.includes(q)) continue;
     }
-    return true;
-  });
+    out.push(row);
+  }
+  return out;
 }
 
 const OPEN_FILTERABLE_DIMS = new Set<DimensionKey>([
@@ -123,26 +183,56 @@ export function filterOpenOrdersSlice(
   searchText?: string,
 ): OpenOrderSliceRow[] {
   const q = searchText?.trim().toLowerCase() ?? '';
-  return rows.filter((row) => {
-    if (snapshot.company !== 'ALL' && row.company !== snapshot.company) return false;
-    for (const [k, vals] of Object.entries(snapshot.include)) {
-      const dim = k as DimensionKey;
-      if (!OPEN_FILTERABLE_DIMS.has(dim) || !vals || vals.length === 0) continue;
-      const val = String((row as unknown as Record<string, unknown>)[dim] ?? '');
-      if (!vals.includes(val)) return false;
+  const includeRules: Array<{ dim: DimensionKey; set: Set<string> }> = [];
+  for (const [k, vals] of Object.entries(snapshot.include)) {
+    const dim = k as DimensionKey;
+    if (OPEN_FILTERABLE_DIMS.has(dim) && vals && vals.length > 0) {
+      includeRules.push({ dim, set: new Set(vals) });
     }
-    for (const [k, vals] of Object.entries(snapshot.exclude)) {
-      const dim = k as DimensionKey;
-      if (!OPEN_FILTERABLE_DIMS.has(dim) || !vals || vals.length === 0) continue;
-      const val = String((row as unknown as Record<string, unknown>)[dim] ?? '');
-      if (vals.includes(val)) return false;
+  }
+  const excludeRules: Array<{ dim: DimensionKey; set: Set<string> }> = [];
+  for (const [k, vals] of Object.entries(snapshot.exclude)) {
+    const dim = k as DimensionKey;
+    if (OPEN_FILTERABLE_DIMS.has(dim) && vals && vals.length > 0) {
+      excludeRules.push({ dim, set: new Set(vals) });
     }
+  }
+  const companyFilter = snapshot.company !== 'ALL' ? snapshot.company : null;
+
+  if (!companyFilter && includeRules.length === 0 && excludeRules.length === 0 && !q) {
+    return rows;
+  }
+
+  const out: OpenOrderSliceRow[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (companyFilter && row.company !== companyFilter) continue;
+    let ok = true;
+    for (let r = 0; r < includeRules.length; r++) {
+      const rule = includeRules[r];
+      const val = String((row as unknown as Record<string, unknown>)[rule.dim] ?? '');
+      if (!rule.set.has(val)) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+    for (let r = 0; r < excludeRules.length; r++) {
+      const rule = excludeRules[r];
+      const val = String((row as unknown as Record<string, unknown>)[rule.dim] ?? '');
+      if (rule.set.has(val)) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
     if (q) {
       const hay = `${row.orderNo} ${row.customerPo} ${row.customer} ${row.salesRep} ${row.style} ${row.covers} ${row.shipCity} ${row.orderLineTag1} ${row.orderLineTag2}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (!hay.includes(q)) continue;
     }
-    return true;
-  });
+    out.push(row);
+  }
+  return out;
 }
 
 // 精准全局父子集合层级树（与 QlikView 数据模型及 HANA 维度血缘 1:1 对齐）
@@ -226,7 +316,94 @@ export function buildAssociativeList(
   return [...green, ...white, ...gray];
 }
 
-// 批量计算所有可见维度的绿-白-灰状态（避免 N+1，一次遍历或单次调用完成）
+interface SliceDimensionCacheEntry {
+  inSliceSets: Map<DimensionKey, Set<string>>;
+  sortedInSlice: Map<DimensionKey, string[]>;
+  fallbackCache: WeakMap<object, Map<DimensionKey, string[]>>;
+}
+
+const SLICE_DIM_CACHE = new WeakMap<SalesLineSliceRow[], SliceDimensionCacheEntry>();
+
+function getSliceDimensionEntry(
+  allRows: SalesLineSliceRow[],
+  dimensions: DimensionKey[],
+): SliceDimensionCacheEntry {
+  let entry = SLICE_DIM_CACHE.get(allRows);
+  if (!entry) {
+    entry = {
+      inSliceSets: new Map(),
+      sortedInSlice: new Map(),
+      fallbackCache: new WeakMap(),
+    };
+    SLICE_DIM_CACHE.set(allRows, entry);
+  }
+
+  const missingDims: DimensionKey[] = [];
+  for (let i = 0; i < dimensions.length; i++) {
+    const dim = dimensions[i];
+    if (!entry.inSliceSets.has(dim)) {
+      entry.inSliceSets.set(dim, new Set());
+      missingDims.push(dim);
+    }
+  }
+
+  if (missingDims.length > 0) {
+    for (let r = 0; r < allRows.length; r++) {
+      const row = allRows[r];
+      for (let d = 0; d < missingDims.length; d++) {
+        const dim = missingDims[d];
+        const v = getRowDimensionValue(row, dim);
+        if (v) entry.inSliceSets.get(dim)!.add(v);
+      }
+    }
+    for (let d = 0; d < missingDims.length; d++) {
+      const dim = missingDims[d];
+      const sorted = Array.from(entry.inSliceSets.get(dim)!).sort((a, b) =>
+        compareDimensionValues(dim, a, b),
+      );
+      entry.sortedInSlice.set(dim, sorted);
+    }
+  }
+
+  return entry;
+}
+
+function getSortedAllValues(
+  entry: SliceDimensionCacheEntry,
+  dim: DimensionKey,
+  dictionaryFallback?: Partial<Record<DimensionKey, string[]>>,
+): string[] {
+  const dictVals = dictionaryFallback?.[dim];
+  if (!dictVals || dictVals.length === 0) {
+    return entry.sortedInSlice.get(dim) ?? [];
+  }
+  const cacheKey = dictionaryFallback as object;
+  let perFallback = entry.fallbackCache.get(cacheKey);
+  if (!perFallback) {
+    perFallback = new Map();
+    entry.fallbackCache.set(cacheKey, perFallback);
+  }
+  const cached = perFallback.get(dim);
+  if (cached) return cached;
+
+  const inSlice = entry.inSliceSets.get(dim);
+  let hasExtra = false;
+  for (let i = 0; i < dictVals.length; i++) {
+    if (!inSlice || !inSlice.has(dictVals[i])) {
+      hasExtra = true;
+      break;
+    }
+  }
+  const sorted = hasExtra
+    ? Array.from(new Set([...(inSlice ?? []), ...dictVals])).sort((a, b) =>
+        compareDimensionValues(dim, a, b),
+      )
+    : entry.sortedInSlice.get(dim) ?? [];
+  perFallback.set(dim, sorted);
+  return sorted;
+}
+
+// 单趟 O(N) 批量计算所有可见维度的绿-白-灰状态（带 WeakMap 切片值缓存，零重复全表扫描与排序）
 export function computeLocalAssociativeMap(
   allRows: SalesLineSliceRow[],
   snapshot: FilterSnapshot,
@@ -235,6 +412,8 @@ export function computeLocalAssociativeMap(
   sliceWindowYears?: string[],
 ): Record<DimensionKey, AssociativeItem[]> {
   const result = {} as Record<DimensionKey, AssociativeItem[]>;
+  const sliceEntry = getSliceDimensionEntry(allRows, dimensions);
+
   const sliceYearSet = sliceWindowYears ? new Set(sliceWindowYears) : null;
   const sliceFiscalSet = sliceWindowYears
     ? new Set([
@@ -243,35 +422,94 @@ export function computeLocalAssociativeMap(
       ])
     : null;
 
-  for (const dim of dimensions) {
-    const allSet = new Set<string>(dictionaryFallback?.[dim] ?? []);
-    const inSliceSet = new Set<string>();
-    for (const row of allRows) {
-      const v = getRowDimensionValue(row, dim);
-      if (v) {
-        allSet.add(v);
-        inSliceSet.add(v);
+  const activeRules = compileSalesFilterRules(snapshot);
+  const possibleSets = new Map<DimensionKey, Set<string>>();
+
+  if (activeRules.length === 0) {
+    // 无任何活跃筛选时，切片内全部值天然均为 possible，直接复用缓存 Set 跳过行扫描
+    for (let d = 0; d < dimensions.length; d++) {
+      const dim = dimensions[d];
+      possibleSets.set(dim, new Set(sliceEntry.inSliceSets.get(dim)));
+    }
+  } else {
+    for (let d = 0; d < dimensions.length; d++) {
+      possibleSets.set(dimensions[d], new Set());
+    }
+
+    // 单趟遍历：统计每行不满足的活跃筛选维度数
+    // failCount === 0 -> 对全部维度均为 possible
+    // failCount === 1 -> 仅对唯一失败的那个维度 (failedDim) 为 possible
+    // failCount >= 2 -> 对任意维度均不可达，立即短路
+    const dimCount = dimensions.length;
+    const ruleCount = activeRules.length;
+    for (let r = 0; r < allRows.length; r++) {
+      const row = allRows[r];
+      let failCount = 0;
+      let failedDim: DimensionKey | null = null;
+      for (let k = 0; k < ruleCount; k++) {
+        const rule = activeRules[k];
+        if (!matchesCompiledRule(row, rule)) {
+          failCount++;
+          if (failCount === 1) {
+            failedDim = rule.dim;
+          } else {
+            break;
+          }
+        }
+      }
+
+      if (failCount === 0) {
+        for (let d = 0; d < dimCount; d++) {
+          const dim = dimensions[d];
+          const v = getRowDimensionValue(row, dim);
+          if (v) possibleSets.get(dim)!.add(v);
+        }
+      } else if (failCount === 1 && failedDim !== null) {
+        const targetSet = possibleSets.get(failedDim);
+        if (targetSet) {
+          const v = getRowDimensionValue(row, failedDim);
+          if (v) targetSet.add(v);
+        }
+      }
+    }
+  }
+
+  for (let d = 0; d < dimensions.length; d++) {
+    const dim = dimensions[d];
+    const possibleSet = possibleSets.get(dim)!;
+    const explicitExcludes = snapshot.exclude[dim];
+    const explicitExcludeSet =
+      explicitExcludes && explicitExcludes.length > 0 ? new Set(explicitExcludes) : null;
+
+    if (explicitExcludeSet) {
+      for (const ex of explicitExcludeSet) {
+        possibleSet.delete(ex);
       }
     }
 
-    const filteredOther = filterSalesSlice(allRows, snapshot, dim);
-    const explicitExcludes = new Set(snapshot.exclude[dim] ?? []);
-    const possibleSet = new Set<string>();
-    for (const row of filteredOther) {
-      const v = getRowDimensionValue(row, dim);
-      if (v && !explicitExcludes.has(v)) possibleSet.add(v);
-    }
+    const sortedAll = getSortedAllValues(sliceEntry, dim, dictionaryFallback);
+    const inSliceSet = sliceEntry.inSliceSets.get(dim);
 
     // 超出近 3 年切片的历史年度（Mode B 实时 HANA）默认保持白色可选，避免误灰
     if (dim === 'year' && sliceYearSet) {
-      for (const y of allSet) {
-        if (!sliceYearSet.has(y) && !inSliceSet.has(y) && !explicitExcludes.has(y)) {
+      for (let i = 0; i < sortedAll.length; i++) {
+        const y = sortedAll[i];
+        if (
+          !sliceYearSet.has(y) &&
+          (!inSliceSet || !inSliceSet.has(y)) &&
+          (!explicitExcludeSet || !explicitExcludeSet.has(y))
+        ) {
           possibleSet.add(y);
         }
       }
     } else if (dim === 'fiscalYear' && sliceFiscalSet) {
-      for (const fy of allSet) {
-        if (!sliceFiscalSet.has(fy) && !inSliceSet.has(fy) && !explicitExcludes.has(fy)) {
+      for (let i = 0; i < sortedAll.length; i++) {
+        const fy = sortedAll[i];
+        if (
+          !sliceFiscalSet.has(fy) &&
+          (!inSliceSet || !inSliceSet.has(fy)) &&
+          (!explicitExcludeSet || !explicitExcludeSet.has(fy))
+        ) {
           possibleSet.add(fy);
         }
       }
@@ -284,7 +522,6 @@ export function computeLocalAssociativeMap(
           : [snapshot.company]
         : snapshot.include[dim] ?? [];
 
-    const sortedAll = Array.from(allSet).sort((a, b) => compareDimensionValues(dim, a, b));
     result[dim] = buildAssociativeList(sortedAll, possibleSet, selected);
   }
 
@@ -624,20 +861,27 @@ export function detectConflictingDimensions(
   return reconciled.prunedDims;
 }
 
+const NUMBER_FORMATTER_CACHE = new Map<number, Intl.NumberFormat>();
+
+function getNumberFormatter(decimals: number): Intl.NumberFormat {
+  let fmt = NUMBER_FORMATTER_CACHE.get(decimals);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    NUMBER_FORMATTER_CACHE.set(decimals, fmt);
+  }
+  return fmt;
+}
+
 export function formatCurrency(amount: number, decimals = 2): string {
-  const abs = Math.abs(amount);
-  const formatted = abs.toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const formatted = getNumberFormatter(decimals).format(Math.abs(amount));
   return amount < 0 ? `($${formatted})` : `$${formatted}`;
 }
 
 export function formatNumber(val: number, decimals = 0): string {
-  return val.toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  return getNumberFormatter(decimals).format(val);
 }
 
 export function formatPercent(ratio: number, decimals = 1): string {

@@ -360,3 +360,83 @@ test('buildCsvString adds UTF-8 BOM, escapes quotes, and guards spreadsheet form
   assert.ok(csv.includes("'=SUM(A1:A2)"));
 });
 
+test('single-pass computeLocalAssociativeMap handles multi-dim include, exclude, company, and historical Mode B years', () => {
+  const rows: SalesLineSliceRow[] = [
+    makeMockRow({
+      company: 'FFI',
+      year: '2026',
+      quarter: 'Q1',
+      month: 'Jan',
+      coverType: 'Fabric',
+      productType: 'Stationary',
+    }),
+    makeMockRow({
+      company: 'FFI',
+      year: '2026',
+      quarter: 'Q2',
+      month: 'Apr',
+      coverType: 'Duralux',
+      productType: 'Stationary',
+    }),
+    makeMockRow({
+      company: 'SMI',
+      year: '2026',
+      quarter: 'Q1',
+      month: 'Jan',
+      coverType: 'Leather',
+      productType: 'Motion',
+    }),
+    makeMockRow({
+      company: 'SMI',
+      year: '2025',
+      quarter: 'Q3',
+      month: 'Jul',
+      coverType: 'Leather',
+      productType: 'Motion',
+    }),
+  ];
+
+  // Filter: company=FFI, quarter=Q1, exclude coverType=['Duralux']
+  const map = computeLocalAssociativeMap(
+    rows,
+    {
+      company: 'FFI',
+      include: { quarter: ['Q1'] },
+      exclude: { coverType: ['Duralux'] },
+    },
+    ['company', 'year', 'quarter', 'coverType', 'productType'],
+    { year: ['2022', '2024', '2025', '2026'] },
+    ['2024', '2025', '2026'],
+  );
+
+  // Company: FFI selected, SMI possible (since SMI has Q1 rows without Duralux)
+  assert.deepEqual(
+    map.company.map((i) => `${i.value}:${i.state}`),
+    ['FFI:selected', 'SMI:possible'],
+  );
+
+  // Quarter: Q1 selected; Q2 excluded because the only FFI Q2 row has coverType=Duralux (excluded); Q3 excluded because it's SMI
+  assert.deepEqual(
+    map.quarter.map((i) => `${i.value}:${i.state}`),
+    ['Q1:selected', 'Q2:excluded', 'Q3:excluded'],
+  );
+
+  // CoverType: Fabric possible (matches FFI + Q1); Duralux & Leather excluded
+  assert.deepEqual(
+    map.coverType.map((i) => `${i.value}:${i.state}`),
+    ['Fabric:possible', 'Duralux:excluded', 'Leather:excluded'],
+  );
+
+  // ProductType: Stationary possible; Motion excluded (SMI only)
+  assert.deepEqual(
+    map.productType.map((i) => `${i.value}:${i.state}`),
+    ['Stationary:possible', 'Motion:excluded'],
+  );
+
+  // Year: 2026 possible (matches FFI+Q1), 2022 possible (Mode B historical), 2025 excluded (SMI only)
+  assert.equal(map.year.find((i) => i.value === '2026')?.state, 'possible');
+  assert.equal(map.year.find((i) => i.value === '2022')?.state, 'possible');
+  assert.equal(map.year.find((i) => i.value === '2025')?.state, 'excluded');
+});
+
+

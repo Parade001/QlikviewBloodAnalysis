@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { BiSkin, BiTabId } from '../bi-core/types';
 import { getSheetTabLabel } from '../bi-core/i18n';
 import { useBiI18n } from '../bi-core/I18nContext';
@@ -22,7 +23,7 @@ const TAB_CATALOG: Array<{ id: BiTabId; showFilterIndicator?: boolean }> = [
   { id: 'master-data' },
 ];
 
-export function SheetTabBar({
+export const SheetTabBar = memo(function SheetTabBar({
   activeSheet,
   allowedTabs,
   skin,
@@ -64,4 +65,4 @@ export function SheetTabBar({
       })}
     </nav>
   );
-}
+});

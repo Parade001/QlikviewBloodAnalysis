@@ -130,6 +130,8 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
   const { locale, tx } = useBiI18n();
   const localeRef = useRef(locale);
   localeRef.current = locale;
+  const txRef = useRef(tx);
+  txRef.current = tx;
 
   const [skin, setSkin] = useState<BiSkin>('classic-red');
   const [state, setState] = useState<SelectionState>(() => {
@@ -147,10 +149,13 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
     }
     return initial;
   });
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [globalSearch, setGlobalSearch] = useState('');
 
   const [personas, setPersonas] = useState<PersonaOption[]>([]);
   const [bootstrap, setBootstrap] = useState<BootstrapPayload | null>(null);
+  const [savedLayouts, setSavedLayouts] = useState<Record<string, unknown>>({});
   const [bookmarks, setBookmarks] = useState<BookmarkDto[]>([]);
   const [notes, setNotes] = useState<ObjectNoteDto[]>([]);
   const [showNotes, setShowNotes] = useState(true);
@@ -199,6 +204,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       biApi.getNotes().catch(() => ({ notes: [] as ObjectNoteDto[] })),
     ]);
     setBootstrap(boot);
+    setSavedLayouts(boot.layouts ?? {});
     setBookmarks(boot.bookmarks);
     setNotes(notesRes.notes);
     setSalesSlice(salesRes.rows);
@@ -275,7 +281,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
         e.preventDefault();
-        setState((prev) => clearAllUnlocked(prev, locale));
+        setState((prev) => clearAllUnlocked(prev, localeRef.current));
       } else if (e.shiftKey && e.key === 'ArrowLeft') {
         e.preventDefault();
         setState((prev) => goBackSelection(prev));
@@ -283,7 +289,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [locale]);
+  }, []);
 
   const handleSwitchPersona = useCallback(
     async (username: string) => {
@@ -305,27 +311,36 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
     [loadWorkspaceForPersona],
   );
 
-  const snapshot = useMemo(() => extractSnapshot(state), [state]);
+  const snapshot = useMemo(
+    () =>
+      extractSnapshot({
+        company: state.company,
+        include: state.include,
+        exclude: state.exclude,
+      } as SelectionState),
+    [state.company, state.include, state.exclude],
+  );
 
+  const bootstrapDictionaries = bootstrap?.dictionaries;
   const dictionaryFallback = useMemo<Partial<Record<DimensionKey, string[]>>>(() => {
-    if (!bootstrap) return {};
+    if (!bootstrapDictionaries) return {};
     return {
-      company: bootstrap.dictionaries.companies,
-      year: bootstrap.dictionaries.years,
-      quarter: bootstrap.dictionaries.quarters,
-      month: bootstrap.dictionaries.months,
-      fiscalYear: bootstrap.dictionaries.fiscalYears,
-      fiscalQuarter: bootstrap.dictionaries.fiscalQuarters,
-      fiscalPeriod: bootstrap.dictionaries.fiscalPeriods,
-      customer: bootstrap.dictionaries.customers,
-      salesRep: bootstrap.dictionaries.salesReps,
-      rsm: bootstrap.dictionaries.rsms,
-      productType: bootstrap.dictionaries.productTypes,
-      coverType: bootstrap.dictionaries.coverTypes,
-      styleGroup: bootstrap.dictionaries.styleGroups,
-      shipState: bootstrap.dictionaries.states,
+      company: bootstrapDictionaries.companies,
+      year: bootstrapDictionaries.years,
+      quarter: bootstrapDictionaries.quarters,
+      month: bootstrapDictionaries.months,
+      fiscalYear: bootstrapDictionaries.fiscalYears,
+      fiscalQuarter: bootstrapDictionaries.fiscalQuarters,
+      fiscalPeriod: bootstrapDictionaries.fiscalPeriods,
+      customer: bootstrapDictionaries.customers,
+      salesRep: bootstrapDictionaries.salesReps,
+      rsm: bootstrapDictionaries.rsms,
+      productType: bootstrapDictionaries.productTypes,
+      coverType: bootstrapDictionaries.coverTypes,
+      styleGroup: bootstrapDictionaries.styleGroups,
+      shipState: bootstrapDictionaries.states,
     };
-  }, [bootstrap]);
+  }, [bootstrapDictionaries]);
 
   const associativeMap = useMemo(
     () =>
@@ -349,7 +364,16 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
     [openOrdersSlice, snapshot, globalSearch],
   );
 
-  const activeEntries = useMemo(() => getActiveSelectionEntries(state), [state]);
+  const activeEntries = useMemo(
+    () =>
+      getActiveSelectionEntries({
+        company: state.company,
+        include: state.include,
+        exclude: state.exclude,
+        locked: state.locked,
+      } as SelectionState),
+    [state.company, state.include, state.exclude, state.locked],
+  );
 
   const reconcileHierarchy = useCallback<HierarchyReconciler>(
     (candidate, changedDim, lockedDims) =>
@@ -381,65 +405,114 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
           isExcludedGray,
           conflictingDims: conflicts,
           reconcile: reconcileHierarchy,
-          locale,
+          locale: localeRef.current,
         });
       });
     },
-    [salesSlice, reconcileHierarchy, locale],
+    [salesSlice, reconcileHierarchy],
   );
 
   const handleSelectCompany = useCallback(
     (company: 'ALL' | 'SMI' | 'FFI') => {
-      setState((prev) => setCompanySelection(prev, company, reconcileHierarchy, locale));
+      setState((prev) => setCompanySelection(prev, company, reconcileHierarchy, localeRef.current));
     },
-    [reconcileHierarchy, locale],
+    [reconcileHierarchy],
   );
 
-  const handleCreateBookmark = useCallback(
-    async (name: string, isShared: boolean) => {
-      const res = await biApi.createBookmark({
-        name,
-        isShared,
-        stateJson: extractSnapshot(state),
-      });
-      setBookmarks((prev) => [res.bookmark, ...prev]);
-      setState((prev) => ({
-        ...prev,
-        notice: tx(`已保存书签：${res.bookmark.name}`, `Saved bookmark: ${res.bookmark.name}`),
-      }));
-    },
-    [state, tx],
-  );
+  const handleClearDim = useCallback((dim: DimensionKey) => {
+    setState((prev) => clearDimension(prev, dim, localeRef.current));
+  }, []);
+
+  const handleToggleLockDim = useCallback((dim: DimensionKey) => {
+    setState((prev) => toggleLockDimension(prev, dim));
+  }, []);
+
+  const handleClearUnlocked = useCallback(() => {
+    setState((prev) => clearAllUnlocked(prev, localeRef.current));
+  }, []);
+
+  const handleGoBack = useCallback(() => {
+    setState((prev) => goBackSelection(prev));
+  }, []);
+
+  const handleGoForward = useCallback(() => {
+    setState((prev) => goForwardSelection(prev));
+  }, []);
+
+  const handleLockAll = useCallback(() => {
+    setState((prev) => lockAllActiveSelections(prev, localeRef.current));
+  }, []);
+
+  const handleUnlockAll = useCallback(() => {
+    setState((prev) => unlockAllSelections(prev, localeRef.current));
+  }, []);
+
+  const handleToggleSkin = useCallback(() => {
+    setSkin((prev) => (prev === 'classic-red' ? 'modern-slate' : 'classic-red'));
+  }, []);
+
+  const handleSelectSheet = useCallback((tab: BiTabId) => {
+    setState((prev) => setActiveSheet(prev, tab));
+  }, []);
+
+  const handleSelectSubView = useCallback((subView: SalesSubView) => {
+    setState((prev) => setActiveSubView(prev, subView));
+  }, []);
+
+  const handleCycleDim = useCallback((total: number) => {
+    setState((prev) => cyclePeriodDimension(prev, total));
+  }, []);
+
+  const handleExcludeFiscalPeriods9to12 = useCallback(() => {
+    setState((prev) => {
+      const alreadyActive = (prev.exclude.fiscalPeriod?.length ?? 0) > 0;
+      return setDimensionExclusion(
+        prev,
+        'fiscalPeriod',
+        alreadyActive ? [] : ['09', '10', '11', '12'],
+        reconcileHierarchy,
+        localeRef.current,
+      );
+    });
+  }, [reconcileHierarchy]);
+
+  const handleCreateBookmark = useCallback(async (name: string, isShared: boolean) => {
+    const res = await biApi.createBookmark({
+      name,
+      isShared,
+      stateJson: extractSnapshot(stateRef.current),
+    });
+    setBookmarks((prev) => [res.bookmark, ...prev]);
+    setState((prev) => ({
+      ...prev,
+      notice: txRef.current(
+        `已保存书签：${res.bookmark.name}`,
+        `Saved bookmark: ${res.bookmark.name}`,
+      ),
+    }));
+  }, []);
 
   const handleDeleteBookmark = useCallback(async (bookmarkId: string) => {
     await biApi.deleteBookmark(bookmarkId);
     setBookmarks((prev) => prev.filter((b) => b.bookmarkId !== bookmarkId));
   }, []);
 
-  const handleApplyBookmark = useCallback(
-    (bm: BookmarkDto) => {
-      setState((prev) => applyBookmarkSnapshot(prev, bm.stateJson, bm.name, locale));
-    },
-    [locale],
-  );
+  const handleApplyBookmark = useCallback((bm: BookmarkDto) => {
+    setState((prev) => applyBookmarkSnapshot(prev, bm.stateJson, bm.name, localeRef.current));
+  }, []);
 
   const handleMasterDataUpdated = useCallback(() => {
-    if (!bootstrap) return;
-    void biApi.bootstrap().then((boot) => setBootstrap(boot));
-  }, [bootstrap]);
+    void biApi.bootstrap().then((boot) => {
+      setBootstrap(boot);
+      setSavedLayouts(boot.layouts ?? {});
+    });
+  }, []);
 
   const handlePersistLayout = useCallback((sheetId: string, nextLayout: CanvasLayoutMap) => {
-    setBootstrap((prev) =>
-      prev
-        ? {
-            ...prev,
-            layouts: {
-              ...prev.layouts,
-              [sheetId]: nextLayout,
-            },
-          }
-        : prev,
-    );
+    setSavedLayouts((prev) => ({
+      ...prev,
+      [sheetId]: nextLayout,
+    }));
     void biApi.saveLayout(sheetId, nextLayout as unknown as Record<string, unknown>).catch(() => {
       // Ignore transient network save errors in background
     });
@@ -447,7 +520,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
 
   const handleSetClearState = useCallback(() => {
     setState((prev) => {
-      const next = setClearState(prev, locale);
+      const next = setClearState(prev, localeRef.current);
       try {
         window.localStorage.setItem(CLEAR_STATE_STORAGE_KEY, JSON.stringify(next.clearState));
       } catch {
@@ -455,19 +528,20 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       }
       return next;
     });
-  }, [locale]);
+  }, []);
 
   const handleResetClearState = useCallback(() => {
-    setState((prev) => resetClearState(prev, locale));
+    setState((prev) => resetClearState(prev, localeRef.current));
     try {
       window.localStorage.removeItem(CLEAR_STATE_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
-  }, [locale]);
+  }, []);
 
   const handleMailBookmarkLink = useCallback(async () => {
-    const label = `${SHEET_TITLES[state.activeSheet]} Snapshot ${new Date()
+    const curState = stateRef.current;
+    const label = `${SHEET_TITLES[curState.activeSheet]} Snapshot ${new Date()
       .toISOString()
       .slice(5, 16)
       .replace('T', ' ')}`;
@@ -475,7 +549,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       const res = await biApi.createBookmark({
         name: label,
         isShared: true,
-        stateJson: extractSnapshot(state),
+        stateJson: extractSnapshot(curState),
       });
       setBookmarks((prev) => [res.bookmark, ...prev]);
       const url = new URL(window.location.href);
@@ -488,26 +562,23 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
         notice:
           err instanceof Error
             ? err.message
-            : tx('生成书签链接失败', 'Failed to generate bookmark link'),
+            : txRef.current('生成书签链接失败', 'Failed to generate bookmark link'),
       }));
     }
-  }, [state, tx]);
+  }, []);
 
-  const handleCopyBookmarkLink = useCallback(
-    (bm: BookmarkDto) => {
-      const url = new URL(window.location.href);
-      url.searchParams.set('bookmark', bm.bookmarkId);
-      void navigator.clipboard?.writeText(url.toString()).catch(() => {});
-      setState((prev) => ({
-        ...prev,
-        notice: tx(
-          `已复制书签「${bm.name}」直达链接`,
-          `Copied direct link for bookmark "${bm.name}"`,
-        ),
-      }));
-    },
-    [tx],
-  );
+  const handleCopyBookmarkLink = useCallback((bm: BookmarkDto) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('bookmark', bm.bookmarkId);
+    void navigator.clipboard?.writeText(url.toString()).catch(() => {});
+    setState((prev) => ({
+      ...prev,
+      notice: txRef.current(
+        `已复制书签「${bm.name}」直达链接`,
+        `Copied direct link for bookmark "${bm.name}"`,
+      ),
+    }));
+  }, []);
 
   const handleCreateNote = useCallback(
     async (payload: {
@@ -521,29 +592,26 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
         sheetId: payload.sheetId,
         panelId: payload.panelId,
         content: payload.content,
-        stateJson: payload.attachCurrentFilter ? extractSnapshot(state) : null,
+        stateJson: payload.attachCurrentFilter ? extractSnapshot(stateRef.current) : null,
         isShared: payload.isShared,
       });
       setNotes((prev) => [res.note, ...prev]);
       setState((prev) => ({
         ...prev,
-        notice: tx('已保存对象批注', 'Saved object note'),
+        notice: txRef.current('已保存对象批注', 'Saved object note'),
       }));
     },
-    [state, tx],
+    [],
   );
 
-  const handleDeleteNote = useCallback(
-    async (noteId: string) => {
-      await biApi.deleteNote(noteId);
-      setNotes((prev) => prev.filter((n) => n.noteId !== noteId));
-      setState((prev) => ({
-        ...prev,
-        notice: tx('已删除批注', 'Deleted note'),
-      }));
-    },
-    [tx],
-  );
+  const handleDeleteNote = useCallback(async (noteId: string) => {
+    await biApi.deleteNote(noteId);
+    setNotes((prev) => prev.filter((n) => n.noteId !== noteId));
+    setState((prev) => ({
+      ...prev,
+      notice: txRef.current('已删除批注', 'Deleted note'),
+    }));
+  }, []);
 
   const handleReportDetachedChange = useCallback((key: string, detached: boolean) => {
     setDetachedRegistry((prev) => {
@@ -568,23 +636,26 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       showNotes,
       notes,
       onOpenProperties: (sheetMeta) => setPropertiesTarget(sheetMeta),
-      onClearUnlocked: () => setState((prev) => clearAllUnlocked(prev, locale)),
-      onClearAllIncludingLocked: () => setState((prev) => clearAllIncludingLocked(prev, locale)),
+      onClearUnlocked: handleClearUnlocked,
+      onClearAllIncludingLocked: () =>
+        setState((prev) => clearAllIncludingLocked(prev, localeRef.current)),
       onSetClearState: handleSetClearState,
       onResetClearState: handleResetClearState,
-      onGoBack: () => setState((prev) => goBackSelection(prev)),
-      onLockAll: () => setState((prev) => lockAllActiveSelections(prev, locale)),
-      onUnlockAll: () => setState((prev) => unlockAllSelections(prev, locale)),
+      onGoBack: handleGoBack,
+      onLockAll: handleLockAll,
+      onUnlockAll: handleUnlockAll,
       onOpenSelectionsQuickView: () => setSelectionsQuickOpen(true),
       onToggleShowNotes: () => {
-        const next = !showNotes;
-        setShowNotes(next);
-        setState((s) => ({
-          ...s,
-          notice: next
-            ? tx('已显示所有对象批注徽标 (Show Notes)', 'Showing all object note badges')
-            : tx('已隐藏所有对象批注徽标 (Hide Notes)', 'Hiding all object note badges'),
-        }));
+        setShowNotes((prevShow) => {
+          const next = !prevShow;
+          setState((s) => ({
+            ...s,
+            notice: next
+              ? txRef.current('已显示所有对象批注徽标 (Show Notes)', 'Showing all object note badges')
+              : txRef.current('已隐藏所有对象批注徽标 (Hide Notes)', 'Hiding all object note badges'),
+          }));
+          return next;
+        });
       },
       onOpenRepository: () => setRepositoryOpen(true),
       onOpenAddBookmark: () => setBookmarkModalMode('add'),
@@ -593,7 +664,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       onOpenSupportInfo: () => setSupportInfoOpen(true),
       onOpenNotesForPanel: (panelId, panelTitle, mode) =>
         setNotesTarget({
-          sheetId: state.activeSheet,
+          sheetId: stateRef.current.activeSheet,
           panelId,
           panelTitle,
           initialMode: mode,
@@ -610,10 +681,12 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
       activeEntries.length,
       showNotes,
       notes,
-      locale,
-      tx,
+      handleClearUnlocked,
       handleSetClearState,
       handleResetClearState,
+      handleGoBack,
+      handleLockAll,
+      handleUnlockAll,
       handleMailBookmarkLink,
     ],
   );
@@ -623,8 +696,8 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
     skin,
     associativeMap,
     onSelectValue: handleSelectValue,
-    onClearDim: (dim) => setState((prev) => clearDimension(prev, dim, locale)),
-    onToggleLockDim: (dim) => setState((prev) => toggleLockDimension(prev, dim)),
+    onClearDim: handleClearDim,
+    onToggleLockDim: handleToggleLockDim,
   });
 
   if (loading) {
@@ -678,15 +751,13 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
         user={user}
         personas={personas}
         bookmarks={bookmarks}
-        onClear={() => setState((prev) => clearAllUnlocked(prev, locale))}
-        onBack={() => setState((prev) => goBackSelection(prev))}
-        onForward={() => setState((prev) => goForwardSelection(prev))}
-        onLockAll={() => setState((prev) => lockAllActiveSelections(prev, locale))}
-        onUnlockAll={() => setState((prev) => unlockAllSelections(prev, locale))}
-        onToggleSkin={() =>
-          setSkin((prev) => (prev === 'classic-red' ? 'modern-slate' : 'classic-red'))
-        }
-        onSwitchPersona={(username) => void handleSwitchPersona(username)}
+        onClear={handleClearUnlocked}
+        onBack={handleGoBack}
+        onForward={handleGoForward}
+        onLockAll={handleLockAll}
+        onUnlockAll={handleUnlockAll}
+        onToggleSkin={handleToggleSkin}
+        onSwitchPersona={handleSwitchPersona}
         onApplyBookmark={handleApplyBookmark}
         onCreateBookmark={handleCreateBookmark}
         onDeleteBookmark={handleDeleteBookmark}
@@ -699,7 +770,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
         allowedTabs={user.tabs}
         skin={skin}
         hasActiveFilters={activeEntries.length > 0}
-        onSelectSheet={(tab: BiTabId) => setState((prev) => setActiveSheet(prev, tab))}
+        onSelectSheet={handleSelectSheet}
       />
 
       {/* Conflict / Lock Notification Banner */}
@@ -752,7 +823,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
               state={state}
               skin={skin}
               associativeMap={associativeMap}
-              persistedLayout={bootstrap.layouts.selections}
+              persistedLayout={savedLayouts.selections}
               onPersistLayout={handlePersistLayout}
               onSelectValue={handleSelectValue}
               onSelectCompany={handleSelectCompany}
@@ -764,6 +835,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
             <SalesAnalysisView
               calendarMode={state.activeSheet === 'fiscal-sales' ? 'fiscal' : 'calendar'}
               state={state}
+              snapshot={snapshot}
               skin={skin}
               canViewCost={user.canViewCost}
               canExportRaw={user.canExportRaw}
@@ -777,30 +849,15 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
               globalSearch={globalSearch}
               leftFilterPanels={leftFilterPanels}
               persistedLayout={
-                bootstrap.layouts[state.activeSheet === 'fiscal-sales' ? 'fiscal-sales' : 'sales']
+                savedLayouts[state.activeSheet === 'fiscal-sales' ? 'fiscal-sales' : 'sales']
               }
               onPersistLayout={handlePersistLayout}
               onGlobalSearchChange={setGlobalSearch}
               onSelectCompany={handleSelectCompany}
               onSelectValue={handleSelectValue}
-              onExcludeFiscalPeriods9to12={() =>
-                setState((prev) => {
-                  const alreadyActive = (prev.exclude.fiscalPeriod?.length ?? 0) > 0;
-                  return setDimensionExclusion(
-                    prev,
-                    'fiscalPeriod',
-                    alreadyActive ? [] : ['09', '10', '11', '12'],
-                    reconcileHierarchy,
-                    locale,
-                  );
-                })
-              }
-              onSelectSubView={(subView: SalesSubView) =>
-                setState((prev) => setActiveSubView(prev, subView))
-              }
-              onCycleDim={(total: number) =>
-                setState((prev) => cyclePeriodDimension(prev, total))
-              }
+              onExcludeFiscalPeriods9to12={handleExcludeFiscalPeriods9to12}
+              onSelectSubView={handleSelectSubView}
+              onCycleDim={handleCycleDim}
               contextBridge={canvasContextBridge}
               attachAllVersion={attachAllVersion}
               onReportDetachedChange={handleReportDetachedChange}
@@ -816,11 +873,11 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
               canExportRaw={user.canExportRaw}
               company={state.company}
               leftFilterPanels={leftFilterPanels}
-              persistedLayout={bootstrap.layouts['open-orders']}
+              persistedLayout={savedLayouts['open-orders']}
               onPersistLayout={handlePersistLayout}
               onSelectCompany={handleSelectCompany}
               onSelectValue={handleSelectValue}
-              onClearDim={(dim) => setState((prev) => clearDimension(prev, dim, locale))}
+              onClearDim={handleClearDim}
               contextBridge={canvasContextBridge}
               attachAllVersion={attachAllVersion}
               onReportDetachedChange={handleReportDetachedChange}
@@ -833,7 +890,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
               state={state}
               canViewCost={user.canViewCost}
               canExportRaw={user.canExportRaw}
-              persistedLayout={bootstrap.layouts['invoice-search']}
+              persistedLayout={savedLayouts['invoice-search']}
               onPersistLayout={handlePersistLayout}
               onSelectCompany={handleSelectCompany}
               contextBridge={canvasContextBridge}
@@ -847,7 +904,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
               canViewCost={user.canViewCost}
               canExportRaw={user.canExportRaw}
               leftFilterPanels={leftFilterPanels}
-              persistedLayout={bootstrap.layouts['my-reports']}
+              persistedLayout={savedLayouts['my-reports']}
               onPersistLayout={handlePersistLayout}
               contextBridge={canvasContextBridge}
               attachAllVersion={attachAllVersion}
@@ -864,90 +921,104 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
         </main>
       </div>
 
-      {/* QlikView Right-Click Dialogs & Drawers */}
-      <SupportInfoModal
-        open={supportInfoOpen}
-        bootstrap={bootstrap}
-        salesRowCount={salesSlice.length}
-        openOrdersRowCount={openOrdersSlice.length}
-        detachedCount={detachedRegistry.length}
-        notesCount={notes.length}
-        activeSheet={activeSheetTitle}
-        onClose={() => setSupportInfoOpen(false)}
-      />
+      {/* QlikView Right-Click Dialogs & Drawers (mounted on demand to avoid wasted renders) */}
+      {supportInfoOpen && (
+        <SupportInfoModal
+          open={supportInfoOpen}
+          bootstrap={bootstrap}
+          salesRowCount={salesSlice.length}
+          openOrdersRowCount={openOrdersSlice.length}
+          detachedCount={detachedRegistry.length}
+          notesCount={notes.length}
+          activeSheet={activeSheetTitle}
+          onClose={() => setSupportInfoOpen(false)}
+        />
+      )}
 
-      <SheetPropertiesModal
-        open={Boolean(propertiesTarget)}
-        sheetMeta={propertiesTarget}
-        skin={skin}
-        onChangeSkin={setSkin}
-        onClose={() => setPropertiesTarget(null)}
-      />
+      {Boolean(propertiesTarget) && (
+        <SheetPropertiesModal
+          open={Boolean(propertiesTarget)}
+          sheetMeta={propertiesTarget}
+          skin={skin}
+          onChangeSkin={setSkin}
+          onClose={() => setPropertiesTarget(null)}
+        />
+      )}
 
-      <SelectionsQuickViewModal
-        open={selectionsQuickOpen}
-        entries={activeEntries}
-        hasClearState={Boolean(state.clearState)}
-        onToggleLock={(dim) => setState((prev) => toggleLockDimension(prev, dim))}
-        onClearDim={(dim) => setState((prev) => clearDimension(prev, dim, locale))}
-        onClearUnlocked={() => setState((prev) => clearAllUnlocked(prev, locale))}
-        onClearAll={() => setState((prev) => clearAllIncludingLocked(prev, locale))}
-        onJumpToSelectionsTab={() => setState((prev) => setActiveSheet(prev, 'selections'))}
-        onClose={() => setSelectionsQuickOpen(false)}
-      />
+      {selectionsQuickOpen && (
+        <SelectionsQuickViewModal
+          open={selectionsQuickOpen}
+          entries={activeEntries}
+          hasClearState={Boolean(state.clearState)}
+          onToggleLock={handleToggleLockDim}
+          onClearDim={handleClearDim}
+          onClearUnlocked={handleClearUnlocked}
+          onClearAll={() =>
+            setState((prev) => clearAllIncludingLocked(prev, localeRef.current))
+          }
+          onJumpToSelectionsTab={() => handleSelectSheet('selections')}
+          onClose={() => setSelectionsQuickOpen(false)}
+        />
+      )}
 
-      <RepositoryDrawer
-        open={repositoryOpen}
-        bookmarks={bookmarks}
-        savedLayoutSheetIds={Object.keys(bootstrap.layouts ?? {})}
-        notes={notes}
-        detachedPanelKeys={detachedRegistry}
-        currentUsername={user.username}
-        canEditMasterData={user.canEditMasterData}
-        onApplyBookmark={handleApplyBookmark}
-        onDeleteBookmark={(id) => void handleDeleteBookmark(id)}
-        onCopyBookmarkLink={handleCopyBookmarkLink}
-        onAttachAllPanels={() => {
-          setAttachAllVersion((v) => v + 1);
-          setDetachedRegistry([]);
-          setState((prev) => ({
-            ...prev,
-            notice: tx(
-              '已恢复全部已冻结卡片的筛选联动 (Attach All)',
-              'Re-attached all frozen cards to live filters (Attach All)',
-            ),
-          }));
-        }}
-        onOpenAddBookmark={() => {
-          setRepositoryOpen(false);
-          setBookmarkModalMode('add');
-        }}
-        onClose={() => setRepositoryOpen(false)}
-      />
+      {repositoryOpen && (
+        <RepositoryDrawer
+          open={repositoryOpen}
+          bookmarks={bookmarks}
+          savedLayoutSheetIds={Object.keys(savedLayouts)}
+          notes={notes}
+          detachedPanelKeys={detachedRegistry}
+          currentUsername={user.username}
+          canEditMasterData={user.canEditMasterData}
+          onApplyBookmark={handleApplyBookmark}
+          onDeleteBookmark={(id) => void handleDeleteBookmark(id)}
+          onCopyBookmarkLink={handleCopyBookmarkLink}
+          onAttachAllPanels={() => {
+            setAttachAllVersion((v) => v + 1);
+            setDetachedRegistry([]);
+            setState((prev) => ({
+              ...prev,
+              notice: txRef.current(
+                '已恢复全部已冻结卡片的筛选联动 (Attach All)',
+                'Re-attached all frozen cards to live filters (Attach All)',
+              ),
+            }));
+          }}
+          onOpenAddBookmark={() => {
+            setRepositoryOpen(false);
+            setBookmarkModalMode('add');
+          }}
+          onClose={() => setRepositoryOpen(false)}
+        />
+      )}
 
-      <BookmarkActionModal
-        mode={bookmarkModalMode}
-        bookmarks={bookmarks}
-        currentUsername={user.username}
-        canEditMasterData={user.canEditMasterData}
-        mailLinkInfo={mailLinkInfo}
-        onCreateBookmark={handleCreateBookmark}
-        onDeleteBookmark={handleDeleteBookmark}
-        onClose={() => setBookmarkModalMode(null)}
-      />
+      {bookmarkModalMode !== null && (
+        <BookmarkActionModal
+          mode={bookmarkModalMode}
+          bookmarks={bookmarks}
+          currentUsername={user.username}
+          canEditMasterData={user.canEditMasterData}
+          mailLinkInfo={mailLinkInfo}
+          onCreateBookmark={handleCreateBookmark}
+          onDeleteBookmark={handleDeleteBookmark}
+          onClose={() => setBookmarkModalMode(null)}
+        />
+      )}
 
-      <ObjectNotesPopover
-        target={notesTarget}
-        notes={notes}
-        currentUsername={user.username}
-        canEditMasterData={user.canEditMasterData}
-        onCreateNote={handleCreateNote}
-        onDeleteNote={handleDeleteNote}
-        onReplaySnapshot={(snap, label) =>
-          setState((prev) => applyBookmarkSnapshot(prev, snap, label, locale))
-        }
-        onClose={() => setNotesTarget(null)}
-      />
+      {notesTarget !== null && (
+        <ObjectNotesPopover
+          target={notesTarget}
+          notes={notes}
+          currentUsername={user.username}
+          canEditMasterData={user.canEditMasterData}
+          onCreateNote={handleCreateNote}
+          onDeleteNote={handleDeleteNote}
+          onReplaySnapshot={(snap, label) =>
+            setState((prev) => applyBookmarkSnapshot(prev, snap, label, localeRef.current))
+          }
+          onClose={() => setNotesTarget(null)}
+        />
+      )}
 
       {/* Quiet Footer */}
       <footer className="border-t border-slate-200 bg-white px-3 py-1.5 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">

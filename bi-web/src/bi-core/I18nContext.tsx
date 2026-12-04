@@ -39,21 +39,17 @@ export function BiI18nProvider({
 
   const setLocale = useCallback((next: BiLocale) => {
     setLocaleState(next);
-    persistStoredLocale(next);
   }, []);
 
   const toggleLocale = useCallback(() => {
-    setLocaleState((prev) => {
-      const next: BiLocale = prev === 'zh' ? 'en' : 'zh';
-      persistStoredLocale(next);
-      return next;
-    });
+    setLocaleState((prev) => (prev === 'zh' ? 'en' : 'zh'));
   }, []);
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN';
-    }
+    const timer = window.setTimeout(() => {
+      persistStoredLocale(locale);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [locale]);
 
   const tx = useCallback(

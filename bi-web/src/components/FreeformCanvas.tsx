@@ -1,6 +1,9 @@
 import {
+  forwardRef,
+  memo,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -96,7 +99,184 @@ interface FreeformCanvasProps {
   contextBridge?: CanvasContextBridge;
 }
 
-export function FreeformCanvas({
+type ContextMenuTarget =
+  | { kind: 'canvas'; x: number; y: number }
+  | { kind: 'object'; x: number; y: number; panelId: string };
+
+interface CanvasContextMenuHostHandle {
+  open: (target: ContextMenuTarget) => void;
+  close: () => void;
+}
+
+interface CanvasContextMenuHostProps {
+  sheetId: string;
+  locked: boolean;
+  gridSnap: boolean;
+  layoutHistoryCount: number;
+  panels: FreeformPanelDef[];
+  layout: CanvasLayoutMap;
+  noteCountsByPanel: Map<string, number>;
+  contextBridge?: CanvasContextBridge;
+  onToggleLock: () => void;
+  onToggleGridSnap: () => void;
+  onResetLayout: () => void;
+  onCascadeLayout: () => void;
+  onUndoLayout: () => void;
+  onMinimizePanel: (panelId: string) => void;
+}
+
+/**
+ * Isolated context-menu state host: opening, switching, hovering, or closing the QlikView
+ * right-click menu re-renders ONLY this lightweight portal component — zero re-renders of
+ * FreeformCanvas or any of its 18+ charts, tables, and filter cards.
+ */
+const CanvasContextMenuHost = forwardRef<CanvasContextMenuHostHandle, CanvasContextMenuHostProps>(
+  function CanvasContextMenuHost(props, ref) {
+    const { locale, tx } = useBiI18n();
+    const [contextMenu, setContextMenu] = useState<ContextMenuTarget | null>(null);
+    const propsRef = useRef(props);
+    propsRef.current = props;
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        open: (target) => setContextMenu(target),
+        close: () => setContextMenu(null),
+      }),
+      [],
+    );
+
+    const handleClose = useCallback(() => {
+      setContextMenu(null);
+    }, []);
+
+    const activeContextMenu = useMemo(() => {
+      const p = propsRef.current;
+      const contextBridge = p.contextBridge;
+      if (!contextMenu || !contextBridge) return null;
+
+      if (contextMenu.kind === 'canvas') {
+        const items = buildCanvasContextMenuItems({
+          locale,
+          canGoBack: contextBridge.canGoBack,
+          canUndoLayout: p.layoutHistoryCount > 0,
+          hasClearState: contextBridge.hasClearState,
+          hasActiveSelections: contextBridge.hasActiveSelections,
+          hasLockedSelections: contextBridge.hasLockedSelections,
+          showNotes: contextBridge.showNotes,
+          onProperties: () =>
+            contextBridge.onOpenProperties({
+              sheetId: p.sheetId,
+              sheetTitle: contextBridge.sheetTitle,
+              locked: p.locked,
+              gridSnap: p.gridSnap,
+              onToggleLock: p.onToggleLock,
+              onToggleGridSnap: p.onToggleGridSnap,
+              onResetLayout: p.onResetLayout,
+              onCascadeLayout: p.onCascadeLayout,
+            }),
+          onClear: contextBridge.onClearUnlocked,
+          onClearAllSelections: contextBridge.onClearAllIncludingLocked,
+          onSetClearState: contextBridge.onSetClearState,
+          onResetClearState: contextBridge.onResetClearState,
+          onBack: contextBridge.onGoBack,
+          onUndoLayout: p.onUndoLayout,
+          onLockAll: contextBridge.onLockAll,
+          onUnlockAll: contextBridge.onUnlockAll,
+          onSelections: contextBridge.onOpenSelectionsQuickView,
+          onToggleNotes: contextBridge.onToggleShowNotes,
+          onRepository: contextBridge.onOpenRepository,
+          onAddBookmark: contextBridge.onOpenAddBookmark,
+          onRemoveBookmark: contextBridge.onOpenRemoveBookmark,
+          onMailBookmarkLink: contextBridge.onMailBookmarkLink,
+          onSupportInfo: contextBridge.onOpenSupportInfo,
+        });
+
+        return {
+          title: `Sheet Menu · ${contextBridge.sheetTitle}`,
+          items,
+        };
+      }
+
+      const panel = p.panels.find((item) => item.id === contextMenu.panelId);
+      if (!panel) return null;
+      const rect = p.layout[panel.id];
+      const caps = panel.contextCapabilities;
+      const panelTitle = caps?.panelTitle ?? panel.title;
+      const noteCount = p.noteCountsByPanel.get(panel.id) ?? 0;
+
+      const handleDefaultExport = () => {
+        if (caps?.exportCsvOrImage) {
+          void caps.exportCsvOrImage();
+          return;
+        }
+        const ok = exportPanelChartPng(panel.id, `${p.sheetId}_${panel.id}`);
+        if (ok) {
+          contextBridge.onNotify(
+            tx(`已导出图表高清 PNG：${panelTitle}`, `Exported chart PNG: ${panelTitle}`),
+          );
+        } else {
+          contextBridge.onNotify(
+            tx(
+              '当前对象不含可导出的图表画布或数据表',
+              'This object has no exportable chart canvas or data table',
+            ),
+          );
+        }
+      };
+
+      const items = buildObjectContextMenuItems({
+        locale,
+        noteCount,
+        detachable: Boolean(caps?.detachable && caps?.onToggleDetach),
+        isDetached: Boolean(caps?.isDetached),
+        isMinimized: Boolean(rect?.minimized),
+        canExportExcel: Boolean(caps?.exportExcel),
+        canExportCsvOrImage: Boolean(caps?.exportCsvOrImage) || panel.variant !== 'button-tile',
+        exportLabel: caps?.exportLabel ?? 'CSV / PNG',
+        fastChange: caps?.fastChange,
+        onAddNote: () => contextBridge.onOpenNotesForPanel(panel.id, panelTitle, 'add'),
+        onViewNotes: () => contextBridge.onOpenNotesForPanel(panel.id, panelTitle, 'view'),
+        onToggleDetach: () => caps?.onToggleDetach?.(),
+        onClearAllSelections: contextBridge.onClearAllIncludingLocked,
+        onPrint: () => {
+          const ok = printPanelById(panel.id);
+          if (!ok) {
+            contextBridge.onNotify(
+              tx('无法定位打印对象', 'Unable to locate target object to print'),
+            );
+          }
+        },
+        onSendToExcel: () => {
+          if (caps?.exportExcel) {
+            void caps.exportExcel();
+          }
+        },
+        onExport: handleDefaultExport,
+        onMinimize: () => p.onMinimizePanel(panel.id),
+      });
+
+      return {
+        title: `Object · ${panelTitle}`,
+        items,
+      };
+    }, [contextMenu, locale, tx]);
+
+    if (!contextMenu || !activeContextMenu) return null;
+
+    return (
+      <QlikContextMenu
+        x={contextMenu.x}
+        y={contextMenu.y}
+        title={activeContextMenu.title}
+        items={activeContextMenu.items}
+        onClose={handleClose}
+      />
+    );
+  },
+);
+
+export const FreeformCanvas = memo(function FreeformCanvas({
   sheetId,
   skin,
   templates,
@@ -108,9 +288,10 @@ export function FreeformCanvas({
   anchoredDock,
   contextBridge,
 }: FreeformCanvasProps) {
-  const { locale, tx } = useBiI18n();
+  const { tx } = useBiI18n();
   const palette = getSkinPalette(skin);
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const contextMenuHostRef = useRef<CanvasContextMenuHostHandle | null>(null);
   const [canvasWidth, setCanvasWidth] = useState<number>(baseWidth);
   const [isDesktop, setIsDesktop] = useState<boolean>(
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
@@ -122,11 +303,6 @@ export function FreeformCanvas({
     mergePersistedLayout(templates, persistedLayout, baseWidth, baseWidth),
   );
   const [layoutHistory, setLayoutHistory] = useState<CanvasLayoutMap[]>([]);
-  const [contextMenu, setContextMenu] = useState<
-    | { kind: 'canvas'; x: number; y: number }
-    | { kind: 'object'; x: number; y: number; panelId: string }
-    | null
-  >(null);
 
   const hasCustomizedRef = useRef(isLayoutCompatible(templates, persistedLayout));
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -172,7 +348,7 @@ export function FreeformCanvas({
       hasCustomizedRef.current = isLayoutCompatible(templates, persistedLayout);
       setLayout(mergePersistedLayout(templates, persistedLayout, canvasWidth, baseWidth));
       setLayoutHistory([]);
-      setContextMenu(null);
+      contextMenuHostRef.current?.close();
     }
   }, [sheetId, persistedLayout, templates, canvasWidth, baseWidth]);
 
@@ -204,9 +380,10 @@ export function FreeformCanvas({
       markCustom = true,
       recordUndo = false,
     ) => {
-      if (markCustom) hasCustomizedRef.current = true;
       const prev = layoutRef.current;
       const next = updater(prev);
+      if (next === prev) return;
+      if (markCustom) hasCustomizedRef.current = true;
       layoutRef.current = next;
       if (recordUndo) {
         const nextHist = pushLayoutHistory(layoutHistoryRef.current, prev, 20);
@@ -246,7 +423,7 @@ export function FreeformCanvas({
   } | null>(null);
 
   const startDrag = (id: string, e: ReactPointerEvent<HTMLElement>) => {
-    if (locked || !isDesktop) return;
+    if (e.button !== 0 || locked || !isDesktop) return;
     const targetEl = e.target as HTMLElement;
     if (targetEl.closest('button, input, select, a, label')) return;
 
@@ -275,6 +452,7 @@ export function FreeformCanvas({
     panel: FreeformPanelDef,
     e: ReactPointerEvent<HTMLElement>,
   ) => {
+    if (e.button !== 0) return;
     const targetEl = e.target as HTMLElement;
     if (targetEl.closest('[data-tile-control="true"]')) return;
 
@@ -308,7 +486,7 @@ export function FreeformCanvas({
     mode: 'resize-se' | 'resize-sw' | 'resize-e' | 'resize-w' | 'resize-s',
     e: ReactPointerEvent<HTMLElement>,
   ) => {
-    if (locked || !isDesktop) return;
+    if (e.button !== 0 || locked || !isDesktop) return;
     const rect = layout[id];
     if (!rect || rect.maximized || rect.minimized) return;
 
@@ -408,7 +586,6 @@ export function FreeformCanvas({
     if (active.mode === 'tile-drag' && !active.moved) {
       preDragSnapshotRef.current = null;
       active.onTileClick?.();
-      updateLayout((prev) => bringPanelToFront(prev, active.id), false);
       return;
     }
 
@@ -437,18 +614,24 @@ export function FreeformCanvas({
     schedulePersist(fresh);
   };
 
-  const handleCanvasContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (!contextBridge) return;
-    e.preventDefault();
-    setContextMenu({ kind: 'canvas', x: e.clientX, y: e.clientY });
-  };
+  const handleCanvasContextMenu = useCallback(
+    (e: ReactMouseEvent<HTMLDivElement>) => {
+      if (!contextBridge) return;
+      e.preventDefault();
+      contextMenuHostRef.current?.open({ kind: 'canvas', x: e.clientX, y: e.clientY });
+    },
+    [contextBridge],
+  );
 
-  const handleObjectContextMenu = (panelId: string, e: ReactMouseEvent<HTMLElement>) => {
-    if (!contextBridge) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setContextMenu({ kind: 'object', x: e.clientX, y: e.clientY, panelId });
-  };
+  const handleObjectContextMenu = useCallback(
+    (panelId: string, e: ReactMouseEvent<HTMLElement>) => {
+      if (!contextBridge) return;
+      e.preventDefault();
+      e.stopPropagation();
+      contextMenuHostRef.current?.open({ kind: 'object', x: e.clientX, y: e.clientY, panelId });
+    },
+    [contextBridge],
+  );
 
   const noteCountsByPanel = useMemo(() => {
     const map = new Map<string, number>();
@@ -461,127 +644,12 @@ export function FreeformCanvas({
     return map;
   }, [contextBridge, sheetId]);
 
-  const activeContextMenu = useMemo(() => {
-    if (!contextMenu || !contextBridge) return null;
-
-    if (contextMenu.kind === 'canvas') {
-      const items = buildCanvasContextMenuItems({
-        locale,
-        canGoBack: contextBridge.canGoBack,
-        canUndoLayout: layoutHistory.length > 0,
-        hasClearState: contextBridge.hasClearState,
-        hasActiveSelections: contextBridge.hasActiveSelections,
-        hasLockedSelections: contextBridge.hasLockedSelections,
-        showNotes: contextBridge.showNotes,
-        onProperties: () =>
-          contextBridge.onOpenProperties({
-            sheetId,
-            sheetTitle: contextBridge.sheetTitle,
-            locked,
-            gridSnap,
-            onToggleLock: () => setLocked((prev) => !prev),
-            onToggleGridSnap: () => setGridSnap((prev) => !prev),
-            onResetLayout: handleReset,
-            onCascadeLayout: handleCascade,
-          }),
-        onClear: contextBridge.onClearUnlocked,
-        onClearAllSelections: contextBridge.onClearAllIncludingLocked,
-        onSetClearState: contextBridge.onSetClearState,
-        onResetClearState: contextBridge.onResetClearState,
-        onBack: contextBridge.onGoBack,
-        onUndoLayout: handleUndoLayout,
-        onLockAll: contextBridge.onLockAll,
-        onUnlockAll: contextBridge.onUnlockAll,
-        onSelections: contextBridge.onOpenSelectionsQuickView,
-        onToggleNotes: contextBridge.onToggleShowNotes,
-        onRepository: contextBridge.onOpenRepository,
-        onAddBookmark: contextBridge.onOpenAddBookmark,
-        onRemoveBookmark: contextBridge.onOpenRemoveBookmark,
-        onMailBookmarkLink: contextBridge.onMailBookmarkLink,
-        onSupportInfo: contextBridge.onOpenSupportInfo,
-      });
-
-      return {
-        title: `Sheet Menu · ${contextBridge.sheetTitle}`,
-        items,
-      };
-    }
-
-    const panel = panels.find((p) => p.id === contextMenu.panelId);
-    if (!panel) return null;
-    const rect = layout[panel.id];
-    const caps = panel.contextCapabilities;
-    const panelTitle = caps?.panelTitle ?? panel.title;
-    const noteCount = noteCountsByPanel.get(panel.id) ?? 0;
-
-    const handleDefaultExport = () => {
-      if (caps?.exportCsvOrImage) {
-        void caps.exportCsvOrImage();
-        return;
-      }
-      const ok = exportPanelChartPng(panel.id, `${sheetId}_${panel.id}`);
-      if (ok) {
-        contextBridge.onNotify(
-          tx(`已导出图表高清 PNG：${panelTitle}`, `Exported chart PNG: ${panelTitle}`),
-        );
-      } else {
-        contextBridge.onNotify(
-          tx(
-            '当前对象不含可导出的图表画布或数据表',
-            'This object has no exportable chart canvas or data table',
-          ),
-        );
-      }
-    };
-
-    const items = buildObjectContextMenuItems({
-      locale,
-      noteCount,
-      detachable: Boolean(caps?.detachable && caps?.onToggleDetach),
-      isDetached: Boolean(caps?.isDetached),
-      isMinimized: Boolean(rect?.minimized),
-      canExportExcel: Boolean(caps?.exportExcel),
-      canExportCsvOrImage: Boolean(caps?.exportCsvOrImage) || panel.variant !== 'button-tile',
-      exportLabel: caps?.exportLabel ?? 'CSV / PNG',
-      fastChange: caps?.fastChange,
-      onAddNote: () => contextBridge.onOpenNotesForPanel(panel.id, panelTitle, 'add'),
-      onViewNotes: () => contextBridge.onOpenNotesForPanel(panel.id, panelTitle, 'view'),
-      onToggleDetach: () => caps?.onToggleDetach?.(),
-      onClearAllSelections: contextBridge.onClearAllIncludingLocked,
-      onPrint: () => {
-        const ok = printPanelById(panel.id);
-        if (!ok) {
-          contextBridge.onNotify(tx('无法定位打印对象', 'Unable to locate target object to print'));
-        }
-      },
-      onSendToExcel: () => {
-        if (caps?.exportExcel) {
-          void caps.exportExcel();
-        }
-      },
-      onExport: handleDefaultExport,
-      onMinimize: () => updateLayout((prev) => togglePanelMinimized(prev, panel.id), true, true),
-    });
-
-    return {
-      title: `Object · ${panelTitle}`,
-      items,
-    };
-  }, [
-    contextMenu,
-    contextBridge,
-    locale,
-    tx,
-    layoutHistory.length,
-    sheetId,
-    locked,
-    gridSnap,
-    panels,
-    layout,
-    noteCountsByPanel,
-    handleUndoLayout,
-    updateLayout,
-  ]);
+  const handleMinimizePanel = useCallback(
+    (panelId: string) => {
+      updateLayout((prev) => togglePanelMinimized(prev, panelId), true, true);
+    },
+    [updateLayout],
+  );
 
   const dockRect = anchoredDock
     ? computeAnchoredDockRect(layout[anchoredDock.anchorPanelId], canvasWidth, {
@@ -745,7 +813,7 @@ export function FreeformCanvas({
                 data-minimized={isMin ? 'true' : 'false'}
                 data-z-index={rect.zIndex}
                 style={tileBoxStyle}
-                className={`group/tile absolute flex items-center rounded-xs overflow-hidden select-none transition-shadow ${
+                className={`group/tile absolute flex items-center rounded-xs overflow-hidden select-none [contain:layout_style] transition-shadow ${
                   panel.tileClassName ?? palette.subViewBtnIdle
                 } ${
                   isDragging
@@ -923,12 +991,13 @@ export function FreeformCanvas({
               data-detached={isDetached ? 'true' : 'false'}
               style={boxStyle}
               onContextMenu={(e) => handleObjectContextMenu(panel.id, e)}
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
                 if (!isDragging) {
                   updateLayout((prev) => bringPanelToFront(prev, panel.id), false);
                 }
               }}
-              className={`absolute flex flex-col overflow-hidden ${palette.panelBorder} ${
+              className={`absolute flex flex-col overflow-hidden [contain:layout_style] ${palette.panelBorder} ${
                 isDetached ? 'ring-2 ring-amber-400/90' : ''
               } ${
                 isDragging
@@ -1159,16 +1228,24 @@ export function FreeformCanvas({
         <div className="max-w-[820px] mx-auto pt-1">{anchoredDock.content}</div>
       )}
 
-      {/* Dual-Layer QlikView Right-Click Context Menu Portal */}
-      {contextMenu && activeContextMenu && (
-        <QlikContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          title={activeContextMenu.title}
-          items={activeContextMenu.items}
-          onClose={() => setContextMenu(null)}
-        />
-      )}
+      {/* Isolated Dual-Layer QlikView Right-Click Context Menu Portal */}
+      <CanvasContextMenuHost
+        ref={contextMenuHostRef}
+        sheetId={sheetId}
+        locked={locked}
+        gridSnap={gridSnap}
+        layoutHistoryCount={layoutHistory.length}
+        panels={panels}
+        layout={layout}
+        noteCountsByPanel={noteCountsByPanel}
+        contextBridge={contextBridge}
+        onToggleLock={() => setLocked((prev) => !prev)}
+        onToggleGridSnap={() => setGridSnap((prev) => !prev)}
+        onResetLayout={handleReset}
+        onCascadeLayout={handleCascade}
+        onUndoLayout={handleUndoLayout}
+        onMinimizePanel={handleMinimizePanel}
+      />
     </div>
   );
-}
+});

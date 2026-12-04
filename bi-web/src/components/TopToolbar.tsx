@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,7 +43,7 @@ interface TopToolbarProps {
   onOpenDocsPortal?: () => void;
 }
 
-export function TopToolbar({
+export const TopToolbar = memo(function TopToolbar({
   canBack,
   canForward,
   hasLocked,
@@ -315,4 +315,4 @@ export function TopToolbar({
       </div>
     </header>
   );
-}
+});

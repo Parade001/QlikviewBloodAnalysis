@@ -138,7 +138,15 @@ export function MyReportsView({
     }
   }, [canViewCost]);
 
-  const snapshot = useMemo(() => extractSnapshot(state), [state]);
+  const snapshot = useMemo(
+    () =>
+      extractSnapshot({
+        company: state.company,
+        include: state.include,
+        exclude: state.exclude,
+      } as SelectionState),
+    [state.company, state.include, state.exclude],
+  );
   const includesOpenMetric = useMemo(
     () => selectedMetrics.some((m) => m === 'openQty' || m === 'openDollars' || m === 'openSeats'),
     [selectedMetrics],

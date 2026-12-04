@@ -236,7 +236,15 @@ export function OpenOrdersView({
   }, [attachAllVersion]);
 
   const effectiveSourceRows = detachedRows ?? rows;
-  const snapshot = useMemo(() => extractSnapshot(state), [state]);
+  const snapshot = useMemo(
+    () =>
+      extractSnapshot({
+        company: state.company,
+        include: state.include,
+        exclude: state.exclude,
+      } as SelectionState),
+    [state.company, state.include, state.exclude],
+  );
 
   const applyLocalAndSearchFilters = (
     source: OpenOrderSliceRow[],

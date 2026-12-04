@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import type {
@@ -48,7 +48,9 @@ const PERIOD_CYCLIC_DIMS: Array<{ key: DimensionKey; label: string }> = [
   { key: 'customerGroup', label: 'Customer Group' },
 ];
 
-export function SalesSubViews({
+const EMPTY_OPTION: EChartsOption = {};
+
+export const SalesSubViews = memo(function SalesSubViews({
   subView,
   skin,
   canViewCost,
@@ -95,8 +97,36 @@ export function SalesSubViews({
     });
   };
 
-  // 1) Sales Analysis (Top 15 + Others Pie Chart, Best Sellers, Best Sellers Graph, Sales by Year/Qtr)
+  const handlePieClick = useCallback(
+    (p: { name?: string }) => {
+      if (p.name && p.name !== 'Others') {
+        onQuickFilter('customer', p.name);
+      }
+    },
+    [onQuickFilter],
+  );
+
+  const handleBestSellerClick = useCallback(
+    (p: { name?: string }) => {
+      if (p.name) onQuickFilter('style', p.name);
+    },
+    [onQuickFilter],
+  );
+
+  const handleSalesOverTimeClick = useCallback(
+    (p: { name?: string }) => {
+      if (p.name && MONTHS_ORDER.includes(p.name)) {
+        onQuickFilter('month', p.name);
+      }
+    },
+    [onQuickFilter],
+  );
+
+  // 1) Sales Analysis (Lazy: only compute active inner tab)
   const customerTop15 = useMemo(() => {
+    if (subView !== 'sales-analysis' || innerSalesTab !== 'pie') {
+      return { items: [] as Array<{ name: string; value: number }>, total: 0 };
+    }
     const map = new Map<string, number>();
     let total = 0;
     for (const r of filteredSales) {
@@ -110,9 +140,23 @@ export function SalesSubViews({
       top.push({ name: 'Others', value: Math.round(othersSum * 100) / 100 });
     }
     return { items: top, total: Math.round(total * 100) / 100 };
-  }, [filteredSales]);
+  }, [subView, innerSalesTab, filteredSales]);
 
   const bestSellers = useMemo(() => {
+    if (
+      subView !== 'sales-analysis' ||
+      (innerSalesTab !== 'best-table' && innerSalesTab !== 'best-graph')
+    ) {
+      return [] as Array<{
+        style: string;
+        productType: string;
+        coverType: string;
+        qty: number;
+        sales: number;
+        cost: number;
+        margin: number;
+      }>;
+    }
     const map = new Map<string, { style: string; productType: string; coverType: string; qty: number; sales: number; cost: number; margin: number }>();
     for (const r of filteredSales) {
       const key = `${r.style}||${r.coverType}`;
@@ -127,9 +171,12 @@ export function SalesSubViews({
       entry.margin += r.grossMarginAmt ?? 0;
     }
     return Array.from(map.values()).sort((a, b) => b.sales - a.sales).slice(0, 15);
-  }, [filteredSales]);
+  }, [subView, innerSalesTab, filteredSales]);
 
   const salesByYearQtr = useMemo(() => {
+    if (subView !== 'sales-analysis' || innerSalesTab !== 'year-qtr') {
+      return [] as Array<{ year: string; Q1: number; Q2: number; Q3: number; Q4: number; total: number }>;
+    }
     const map = new Map<string, { year: string; Q1: number; Q2: number; Q3: number; Q4: number; total: number }>();
     for (const r of filteredSales) {
       let row = map.get(r.year);
@@ -141,55 +188,66 @@ export function SalesSubViews({
       row.total += r.netSaleAmt;
     }
     return Array.from(map.values()).sort((a, b) => b.year.localeCompare(a.year));
-  }, [filteredSales]);
+  }, [subView, innerSalesTab, filteredSales]);
 
-  const pieOption = useMemo<EChartsOption>(() => ({
-    color: PIE_COLORS,
-    tooltip: {
-      trigger: 'item',
-      formatter: (p: unknown) => {
-        const param = p as { name: string; value: number; percent: number };
-        return `<div style="font-size:12px"><strong>${param.name}</strong><br/>Net Sales: ${formatCurrency(param.value)} (${param.percent}%)</div>`;
+  const pieOption = useMemo<EChartsOption>(() => {
+    if (subView !== 'sales-analysis' || innerSalesTab !== 'pie') return EMPTY_OPTION;
+    return {
+      animationDuration: 180,
+      animationDurationUpdate: 120,
+      color: PIE_COLORS,
+      tooltip: {
+        trigger: 'item',
+        formatter: (p: unknown) => {
+          const param = p as { name: string; value: number; percent: number };
+          return `<div style="font-size:12px"><strong>${param.name}</strong><br/>Net Sales: ${formatCurrency(param.value)} (${param.percent}%)</div>`;
+        },
       },
-    },
-    series: [
-      {
-        name: 'Net Sales by Customer',
-        type: 'pie',
-        radius: ['0%', '78%'],
-        center: ['50%', '52%'],
-        label: { show: false },
-        itemStyle: { borderColor: '#ffffff', borderWidth: 1 },
-        data: customerTop15.items,
-      },
-    ],
-  }), [customerTop15]);
+      series: [
+        {
+          name: 'Net Sales by Customer',
+          type: 'pie',
+          radius: ['0%', '78%'],
+          center: ['50%', '52%'],
+          label: { show: false },
+          itemStyle: { borderColor: '#ffffff', borderWidth: 1 },
+          data: customerTop15.items,
+        },
+      ],
+    };
+  }, [subView, innerSalesTab, customerTop15]);
 
-  const bestSellersChartOption = useMemo<EChartsOption>(() => ({
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { left: 90, right: 24, top: 20, bottom: 30 },
-    xAxis: {
-      type: 'value',
-      axisLabel: { fontSize: 11, formatter: (v: number) => `$${(v / 1000).toFixed(0)}k` },
-    },
-    yAxis: {
-      type: 'category',
-      inverse: true,
-      data: bestSellers.slice(0, 10).map((b) => b.style),
-      axisLabel: { fontSize: 11 },
-    },
-    series: [
-      {
-        name: 'Net Sales',
-        type: 'bar',
-        data: bestSellers.slice(0, 10).map((b) => Math.round(b.sales)),
-        itemStyle: { color: skin === 'classic-red' ? '#DC0000' : '#1D4ED8' },
+  const bestSellersChartOption = useMemo<EChartsOption>(() => {
+    if (subView !== 'sales-analysis' || innerSalesTab !== 'best-graph') return EMPTY_OPTION;
+    return {
+      animationDuration: 180,
+      animationDurationUpdate: 120,
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 90, right: 24, top: 20, bottom: 30 },
+      xAxis: {
+        type: 'value',
+        axisLabel: { fontSize: 11, formatter: (v: number) => `$${(v / 1000).toFixed(0)}k` },
       },
-    ],
-  }), [bestSellers, skin]);
+      yAxis: {
+        type: 'category',
+        inverse: true,
+        data: bestSellers.slice(0, 10).map((b) => b.style),
+        axisLabel: { fontSize: 11 },
+      },
+      series: [
+        {
+          name: 'Net Sales',
+          type: 'bar',
+          data: bestSellers.slice(0, 10).map((b) => Math.round(b.sales)),
+          itemStyle: { color: skin === 'classic-red' ? '#DC0000' : '#1D4ED8' },
+        },
+      ],
+    };
+  }, [subView, innerSalesTab, bestSellers, skin]);
 
   // 2) Customer / Style / Cover 3-level Ship + Open Pivot
   const customerStyleCoverTree = useMemo(() => {
+    if (subView !== 'customer-style-cover') return [];
     interface CoverNode {
       covers: string;
       shipQty: number;
@@ -256,10 +314,11 @@ export function SalesSubViews({
     return Array.from(custMap.values())
       .sort((a, b) => b.shipDollars - a.shipDollars)
       .slice(0, 12);
-  }, [filteredSales, filteredOpen]);
+  }, [subView, filteredSales, filteredOpen]);
 
   // 3) Sales Over Time (Multi-Year Monthly Line Chart, seamlessly combining Mode B if loaded)
   const salesOverTimeOption = useMemo<EChartsOption>(() => {
+    if (subView !== 'sales-over-time') return EMPTY_OPTION;
     const yearMonthMap = new Map<string, Map<string, number>>();
 
     if (modeBSeriesRows && modeBSeriesRows.length > 0) {
@@ -284,6 +343,8 @@ export function SalesSubViews({
     const lineColors = ['#2563EB', '#D97706', '#16A34A', '#DC2626', '#7C3AED', '#0891B2', '#475569', '#EA580C'];
 
     return {
+      animationDuration: 180,
+      animationDurationUpdate: 120,
       color: lineColors,
       tooltip: {
         trigger: 'axis',
@@ -319,13 +380,24 @@ export function SalesSubViews({
         }),
       })),
     };
-  }, [filteredSales, modeBSeriesRows]);
+  }, [subView, filteredSales, modeBSeriesRows]);
 
   // 4) Rep Product Mix (with Overall AUP & Gross Margin % when canViewCost=true)
   const repProductMix = useMemo(() => {
-    const overallSales = filteredSales.reduce((acc, r) => acc + r.netSaleAmt, 0);
-    const overallQty = filteredSales.reduce((acc, r) => acc + r.qtyShipped, 0);
-    const overallAup = overallQty !== 0 ? overallSales / overallQty : 0;
+    if (subView !== 'rep-product-mix') {
+      return {
+        groups: [] as Array<{
+          rep: string;
+          types: Array<{ productType: string; qty: number; sales: number; margin: number }>;
+          totalQty: number;
+          totalSales: number;
+          totalMargin: number;
+        }>,
+        overallAup: 0,
+      };
+    }
+    let overallSales = 0;
+    let overallQty = 0;
 
     interface PtRow {
       productType: string;
@@ -343,8 +415,13 @@ export function SalesSubViews({
 
     const repMap = new Map<string, Map<string, PtRow>>();
     for (const r of filteredSales) {
-      if (!repMap.has(r.salesRep)) repMap.set(r.salesRep, new Map());
-      const ptMap = repMap.get(r.salesRep)!;
+      overallSales += r.netSaleAmt;
+      overallQty += r.qtyShipped;
+      let ptMap = repMap.get(r.salesRep);
+      if (!ptMap) {
+        ptMap = new Map();
+        repMap.set(r.salesRep, ptMap);
+      }
       let item = ptMap.get(r.productType);
       if (!item) {
         item = { productType: r.productType, qty: 0, sales: 0, margin: 0 };
@@ -355,6 +432,7 @@ export function SalesSubViews({
       item.margin += r.grossMarginAmt ?? 0;
     }
 
+    const overallAup = overallQty !== 0 ? overallSales / overallQty : 0;
     const groups: RepGroup[] = Array.from(repMap.entries())
       .map(([rep, ptMap]) => {
         const types = Array.from(ptMap.values()).sort((a, b) => b.sales - a.sales);
@@ -366,10 +444,16 @@ export function SalesSubViews({
       .sort((a, b) => a.rep.localeCompare(b.rep));
 
     return { groups, overallAup };
-  }, [filteredSales]);
+  }, [subView, filteredSales]);
 
   // 5) Sales % by Cover Type
   const coverTypeShare = useMemo(() => {
+    if (subView !== 'cover-type-share') {
+      return {
+        total: 0,
+        rows: [] as Array<{ coverType: string; sales: number; qty: number; pct: number }>,
+      };
+    }
     const map = new Map<string, { coverType: string; sales: number; qty: number }>();
     let total = 0;
     for (const r of filteredSales) {
@@ -385,10 +469,16 @@ export function SalesSubViews({
         .map((r) => ({ ...r, pct: total !== 0 ? r.sales / total : 0 }))
         .sort((a, b) => b.sales - a.sales),
     };
-  }, [filteredSales]);
+  }, [subView, filteredSales]);
 
   // 6) Top 10 Groups (Rep Name / Group / Covers / Ship + Open Qty)
   const top10Groups = useMemo(() => {
+    if (subView !== 'top-10-groups') {
+      return {
+        rows: [] as Array<{ rep: string; group: string; covers: string; qty: number }>,
+        totalQty: 0,
+      };
+    }
     const map = new Map<string, { rep: string; group: string; covers: string; qty: number }>();
     for (const r of filteredSales) {
       const k = `${r.salesRep}||${r.styleGroup}||${r.covers}`;
@@ -405,37 +495,62 @@ export function SalesSubViews({
     const rows = Array.from(map.values()).sort((a, b) => b.qty - a.qty);
     const totalQty = rows.reduce((acc, r) => acc + r.qty, 0);
     return { rows: rows.slice(0, 30), totalQty };
-  }, [filteredSales, filteredOpen]);
+  }, [subView, filteredSales, filteredOpen]);
 
-  // 7) Placements (2D Cross-tab Rep Name x Group with expandable GroupCollection)
+  // 7) Placements (2D Cross-tab Rep Name x Group with expandable GroupCollection — single-pass O(N))
   const placementsMatrix = useMemo(() => {
-    const groups = Array.from(new Set(filteredSales.map((r) => r.styleGroup))).sort().slice(0, 6);
-    const reps = Array.from(new Set(filteredSales.map((r) => r.salesRep))).sort();
-    const groupCollections = new Map<string, string[]>();
-    for (const g of groups) {
-      const cols = Array.from(
-        new Set(filteredSales.filter((r) => r.styleGroup === g).map((r) => r.collection)),
-      ).sort();
-      groupCollections.set(g, cols);
+    if (subView !== 'placements') {
+      return {
+        groups: [] as string[],
+        reps: [] as string[],
+        groupCollections: new Map<string, string[]>(),
+        cellStats: new Map<string, { qty: number; customers: Set<string> }>(),
+      };
     }
-
+    const groupSet = new Set<string>();
+    const repSet = new Set<string>();
+    const groupCollectionSets = new Map<string, Set<string>>();
     const cellStats = new Map<string, { qty: number; customers: Set<string> }>();
+
     for (const r of filteredSales) {
+      groupSet.add(r.styleGroup);
+      repSet.add(r.salesRep);
+
+      let colSet = groupCollectionSets.get(r.styleGroup);
+      if (!colSet) {
+        colSet = new Set();
+        groupCollectionSets.set(r.styleGroup, colSet);
+      }
+      colSet.add(r.collection);
+
       const kGroup = `${r.salesRep}||${r.styleGroup}`;
-      const curG = cellStats.get(kGroup) ?? { qty: 0, customers: new Set<string>() };
+      let curG = cellStats.get(kGroup);
+      if (!curG) {
+        curG = { qty: 0, customers: new Set<string>() };
+        cellStats.set(kGroup, curG);
+      }
       curG.qty += r.qtyShipped;
       curG.customers.add(r.customerKey);
-      cellStats.set(kGroup, curG);
 
       const kCol = `${r.salesRep}||${r.styleGroup}||${r.collection}`;
-      const curC = cellStats.get(kCol) ?? { qty: 0, customers: new Set<string>() };
+      let curC = cellStats.get(kCol);
+      if (!curC) {
+        curC = { qty: 0, customers: new Set<string>() };
+        cellStats.set(kCol, curC);
+      }
       curC.qty += r.qtyShipped;
       curC.customers.add(r.customerKey);
-      cellStats.set(kCol, curC);
+    }
+
+    const groups = Array.from(groupSet).sort().slice(0, 6);
+    const reps = Array.from(repSet).sort();
+    const groupCollections = new Map<string, string[]>();
+    for (const g of groups) {
+      groupCollections.set(g, Array.from(groupCollectionSets.get(g) ?? []).sort());
     }
 
     return { groups, reps, groupCollections, cellStats };
-  }, [filteredSales]);
+  }, [subView, filteredSales]);
 
   // 8) Period Comparison (YTD vs Previous YTD with cyclic dimension switcher)
   const periodComparison = useMemo(() => {
@@ -456,23 +571,28 @@ export function SalesSubViews({
       prevYtdQty: number;
     }
 
+    const zeroTotals = {
+      currMthSales: 0,
+      prevMthSales: 0,
+      currYtdSales: 0,
+      prevYtdSales: 0,
+      currMthQty: 0,
+      prevMthQty: 0,
+      currYtdQty: 0,
+      prevYtdQty: 0,
+    };
+
+    if (subView !== 'period-comparison') {
+      return { dimDef, rows: [] as CompRow[], totals: zeroTotals, currentYear, prevYear, focusMonth };
+    }
+
     const map = new Map<string, CompRow>();
     for (const r of allScopedSales) {
       if (r.year !== currentYear && r.year !== prevYear) continue;
       const label = String((r as unknown as Record<string, unknown>)[dimDef.key] ?? 'Unknown');
       let entry = map.get(label);
       if (!entry) {
-        entry = {
-          label,
-          currMthSales: 0,
-          prevMthSales: 0,
-          currYtdSales: 0,
-          prevYtdSales: 0,
-          currMthQty: 0,
-          prevMthQty: 0,
-          currYtdQty: 0,
-          prevYtdQty: 0,
-        };
+        entry = { label, ...zeroTotals };
         map.set(label, entry);
       }
 
@@ -505,20 +625,11 @@ export function SalesSubViews({
         currYtdQty: acc.currYtdQty + r.currYtdQty,
         prevYtdQty: acc.prevYtdQty + r.prevYtdQty,
       }),
-      {
-        currMthSales: 0,
-        prevMthSales: 0,
-        currYtdSales: 0,
-        prevYtdSales: 0,
-        currMthQty: 0,
-        prevMthQty: 0,
-        currYtdQty: 0,
-        prevYtdQty: 0,
-      },
+      { ...zeroTotals },
     );
 
     return { dimDef, rows, totals, currentYear, prevYear, focusMonth };
-  }, [allScopedSales, cyclicDimIndex]);
+  }, [subView, allScopedSales, cyclicDimIndex]);
 
   if (subView === 'sales-analysis') {
     return (
@@ -567,11 +678,7 @@ export function SalesSubViews({
                 <EChartPanel
                   option={pieOption}
                   height={330}
-                  onItemClick={(p) => {
-                    if (p.name && p.name !== 'Others') {
-                      onQuickFilter('customer', p.name);
-                    }
-                  }}
+                  onItemClick={handlePieClick}
                 />
               </div>
               <div className="xl:col-span-6 overflow-x-auto">
@@ -664,9 +771,7 @@ export function SalesSubViews({
             <EChartPanel
               option={bestSellersChartOption}
               height={340}
-              onItemClick={(p) => {
-                if (p.name) onQuickFilter('style', p.name);
-              }}
+              onItemClick={handleBestSellerClick}
             />
           </div>
         )}
@@ -865,11 +970,7 @@ export function SalesSubViews({
           <EChartPanel
             option={salesOverTimeOption}
             height={embedded ? '100%' : 360}
-            onItemClick={(p) => {
-              if (p.name && MONTHS_ORDER.includes(p.name)) {
-                onQuickFilter('month', p.name);
-              }
-            }}
+            onItemClick={handleSalesOverTimeClick}
           />
         </div>
       </div>
@@ -1305,7 +1406,7 @@ export function SalesSubViews({
       </div>
     </div>
   );
-}
+});
 
 function FragmentGroup({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

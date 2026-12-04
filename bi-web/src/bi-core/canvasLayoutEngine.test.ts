@@ -35,6 +35,10 @@ test('bringPanelToFront and sendPanelToBack manage z-index layering cleanly', ()
   layout = bringPanelToFront(layout, 'chart');
   assert.ok(layout.chart.zIndex > layout.table.zIndex);
 
+  // Calling bringPanelToFront on an already-top panel returns the exact same object reference (no-op)
+  const sameRef = bringPanelToFront(layout, 'chart');
+  assert.equal(sameRef, layout);
+
   layout = sendPanelToBack(layout, 'chart');
   assert.equal(layout.chart.zIndex, 1);
   assert.ok(layout.kpi.zIndex > 1);
