@@ -11,6 +11,8 @@ export default defineConfig({
       '/api/v1/bi': {
         target: 'http://127.0.0.1:3001',
         changeOrigin: true,
+        timeout: 300000,
+        proxyTimeout: 300000,
       },
     },
   },

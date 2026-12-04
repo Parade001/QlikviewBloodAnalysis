@@ -405,10 +405,14 @@ export class HanaSnapshotService {
     const runner = (async () => {
       const started = Date.now();
       const windowYears = this.getWindowYears();
-      const numericYears = windowYears.map((y) => Number(y));
-      const placeholders = numericYears.map(() => '?').join(', ');
+      // 按年份倒序分年串行拉取（优先保障最新年份完整，单次 SQL 扫描量降至 1/N，大幅降低 HANA 内存峰值与超时风险）
+      const yearsDesc = windowYears.map((y) => Number(y)).sort((a, b) => b - a);
       const maxRows = env.HANA_SNAPSHOT_MAX_ROWS;
-      const pullTimeoutMs = Math.max(env.HANA_QUERY_TIMEOUT_MS, 60000);
+      const pullTimeoutMs = Math.max(env.HANA_QUERY_TIMEOUT_MS, env.HANA_SNAPSHOT_TIMEOUT_MS);
+      const breatheBetweenChunks = async () => {
+        if (env.NODE_ENV === 'test') return;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      };
 
       try {
         // 先跑 1 次轻量真握手确认 HANA 存活，避免对假死库发大查询
@@ -417,8 +421,8 @@ export class HanaSnapshotService {
           throw new Error(ping.error ?? 'SAP HANA 握手未通过，跳过本次拉取并保留旧快照');
         }
 
-        // 1/3 串行拉取近 N 年出货明细宽表
-        const salesSql = `
+        // 1/3 按年份分片串行拉取近 N 年出货明细宽表（走长超时 snapshotPool，避免 15s socket recv 超时）
+        const salesSqlByYear = `
 SELECT "COMPANY_CODE", "COMPANY_NAME", "INVOICE_NO", "INVOICE_LINE_NO", "ORDER_NO",
        "INVOICE_DATE", "ORDER_DATE", "REQUEST_DATE",
        "CALENDAR_YEAR", "CALENDAR_QUARTER", "CALENDAR_MONTH", "MONTH_SHORT_NAME", "YEAR_MONTH",
@@ -435,17 +439,24 @@ SELECT "COMPANY_CODE", "COMPANY_NAME", "INVOICE_NO", "INVOICE_LINE_NO", "ORDER_N
        "SHIPPED_ITEM_VOLUME", "MATERIAL_COST", "LABOR_COST", "OTHER_COST", "SGA_COST",
        "TOTAL_COST", "GROSS_MARGIN_AMT", "IS_CREDIT_MEMO", "IS_ZERO_DOLLAR_LINE"
 FROM "ADS"."V_FR_SALES_LINE_DETAIL"
-WHERE "CALENDAR_YEAR" IN (${placeholders})
+WHERE "CALENDAR_YEAR" = ?
 LIMIT ?`;
 
-        const rawSales = await this.pool.queryRead<Record<string, unknown>>(
-          salesSql,
-          [...numericYears, maxRows],
-          { timeoutMs: pullTimeoutMs },
-        );
+        const rawSales: Record<string, unknown>[] = [];
+        for (const year of yearsDesc) {
+          const remaining = maxRows - rawSales.length;
+          if (remaining <= 0) break;
+          const chunk = await this.pool.querySnapshot<Record<string, unknown>>(
+            salesSqlByYear,
+            [year, remaining],
+            { timeoutMs: pullTimeoutMs },
+          );
+          rawSales.push(...chunk);
+          await breatheBetweenChunks();
+        }
 
-        // 2/3 串行拉取近 N 年零扇出发票抬头宽表
-        const headersSql = `
+        // 2/3 按年份分片串行拉取近 N 年零扇出发票抬头宽表
+        const headersSqlByYear = `
 SELECT "COMPANY_CODE", "INVOICE_NO", "ORDER_NO", "INVOICE_YEAR",
        "INVOICE_DATE", "ORDER_DATE", "REQUEST_DATE", "FISCAL_YEAR",
        "CUSTOMER_KEY", "CUSTOMER_CODE", "CUSTOMER_NAME", "SALES_REP_NAME", "SALES_MANAGER_NAME",
@@ -454,14 +465,21 @@ SELECT "COMPANY_CODE", "INVOICE_NO", "ORDER_NO", "INVOICE_YEAR",
        "DETAIL_LINE_COUNT", "TOTAL_QTY_SHIPPED", "DETAIL_NET_SALE_AMT",
        "DETAIL_TOTAL_COST", "DETAIL_GROSS_MARGIN_AMT"
 FROM "ADS"."V_FR_INVOICE_SEARCH"
-WHERE "INVOICE_YEAR" IN (${placeholders})
+WHERE "INVOICE_YEAR" = ?
 LIMIT ?`;
 
-        const rawHeaders = await this.pool.queryRead<Record<string, unknown>>(
-          headersSql,
-          [...numericYears, maxRows],
-          { timeoutMs: pullTimeoutMs },
-        );
+        const rawHeaders: Record<string, unknown>[] = [];
+        for (const year of yearsDesc) {
+          const remaining = maxRows - rawHeaders.length;
+          if (remaining <= 0) break;
+          const chunk = await this.pool.querySnapshot<Record<string, unknown>>(
+            headersSqlByYear,
+            [year, remaining],
+            { timeoutMs: pullTimeoutMs },
+          );
+          rawHeaders.push(...chunk);
+          await breatheBetweenChunks();
+        }
 
         // 3/3 串行拉取当前在手未出货订单快照
         const openSql = `
@@ -477,7 +495,7 @@ SELECT "OPEN_ORDER_ROW_ID", "SNAPSHOT_DATE", "COMPANY_CODE", "ORDER_NO", "ORDER_
 FROM "ADS"."V_FR_OPEN_ORDERS_DETAIL"
 LIMIT ?`;
 
-        const rawOpen = await this.pool.queryRead<Record<string, unknown>>(
+        const rawOpen = await this.pool.querySnapshot<Record<string, unknown>>(
           openSql,
           [maxRows],
           { timeoutMs: pullTimeoutMs },

@@ -23,7 +23,10 @@ const ADMIN_USER: BiUserContext = {
   tabs: ['how-to', 'sales', 'fiscal-sales', 'open-orders', 'invoice-search'],
 };
 
-function createMockHanaPool(opts?: { failAfterCalls?: number }): HanaPoolLike {
+function createMockHanaPool(opts?: {
+  failAfterCalls?: number;
+  queriedSalesYears?: number[];
+}): HanaPoolLike {
   let callIndex = 0;
   return {
     getConnection(cb) {
@@ -33,12 +36,18 @@ function createMockHanaPool(opts?: { failAfterCalls?: number }): HanaPoolLike {
         return;
       }
       cb(null, {
-        exec<T>(sql: string, _params: unknown[], execCb: (err?: Error | null, rows?: T[]) => void) {
+        exec<T>(sql: string, params: unknown[], execCb: (err?: Error | null, rows?: T[]) => void) {
           if (/FROM DUMMY/i.test(sql)) {
             execCb(null, [{ OK: 1, HANA_NOW: '2026-12-02 03:00:05' } as unknown as T]);
             return;
           }
           if (/V_FR_SALES_LINE_DETAIL/i.test(sql)) {
+            const queriedYear = Number(params[0]);
+            opts?.queriedSalesYears?.push(queriedYear);
+            if (queriedYear !== 2026) {
+              execCb(null, []);
+              return;
+            }
             execCb(null, [
               {
                 COMPANY_CODE: 'FFI',
@@ -82,6 +91,11 @@ function createMockHanaPool(opts?: { failAfterCalls?: number }): HanaPoolLike {
             return;
           }
           if (/V_FR_INVOICE_SEARCH/i.test(sql)) {
+            const queriedYear = Number(params[0]);
+            if (queriedYear !== 2026) {
+              execCb(null, []);
+              return;
+            }
             execCb(null, [
               {
                 COMPANY_CODE: 'FFI',
@@ -162,7 +176,10 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
 
   try {
     const testPool = new HanaDualPoolManager();
-    testPool.attachMockPoolsForTest(createMockHanaPool());
+    const queriedSalesYears: number[] = [];
+    const readProbePool = createMockHanaPool();
+    const dedicatedSnapPool = createMockHanaPool({ queriedSalesYears });
+    testPool.attachMockPoolsForTest(readProbePool, undefined, dedicatedSnapPool);
     const svc = new HanaSnapshotService({ sliceDir: tmpDir, pool: testPool });
 
     const syncRes = await svc.syncFromHana('unit-test-overnight');
@@ -170,6 +187,7 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
     assert.equal(syncRes.meta?.rowCounts.salesLines, 1);
     assert.equal(syncRes.meta?.rowCounts.invoiceHeaders, 1);
     assert.equal(syncRes.meta?.rowCounts.openOrders, 1);
+    assert.deepEqual(queriedSalesYears, [2026, 2025, 2024]);
     assert.equal(biDataEngine.dataOrigin, 'hana-snapshot');
     assert.equal(biDataEngine.salesLines[0]?.invoiceNo, 'INV-90001');
 

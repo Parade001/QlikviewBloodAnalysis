@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-04 07:28:18",
+  "capturedAt": "2026-12-04 07:51:55",
   "fileCount": 177,
   "files": {
     ".githooks/pre-commit": {
@@ -611,9 +611,9 @@
       ]
     },
     "bi-gateway-fastify/src/config/env.ts": {
-      "hash": "ae5455c7794a2b40f96cc016c4c7b4184c051281e4d25bd0fa11f08756662f74",
-      "lineCount": 88,
-      "sizeBytes": 4138,
+      "hash": "a83b05f0ef9809eba00e9ea108da1e1ad128cacb60db5268fe6fc180ab8dc5ee",
+      "lineCount": 89,
+      "sizeBytes": 4230,
       "previewHead": [
         "import crypto from 'node:crypto';",
         "import path from 'node:path';",
@@ -649,9 +649,9 @@
       ]
     },
     "bi-gateway-fastify/src/plugins/hanaPool.test.ts": {
-      "hash": "184452e4f5a3379b5339127aabdc6eb3c7f7c07b3f221b7b03ad04a3d8639ac0",
-      "lineCount": 174,
-      "sizeBytes": 5577,
+      "hash": "2adf44b4ffb6faf9af0d14ee924c40e1c1868d09c20b51a00f3da0e8ed6edfd9",
+      "lineCount": 218,
+      "sizeBytes": 6964,
       "previewHead": [
         "import assert from 'node:assert/strict';",
         "import test from 'node:test';",
@@ -668,9 +668,9 @@
       ]
     },
     "bi-gateway-fastify/src/plugins/hanaPool.ts": {
-      "hash": "a239237fc418a7f15c1fb21b1ec4495f82646d4975e5d75897928e4967838203",
-      "lineCount": 552,
-      "sizeBytes": 16980,
+      "hash": "5bf0395241f1e54d6f7069aa43a5338afa6125a175370d4b661eee768713cde2",
+      "lineCount": 600,
+      "sizeBytes": 18704,
       "previewHead": [
         "import { env } from '../config/env';",
         "",
@@ -915,9 +915,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/hanaSnapshotService.test.ts": {
-      "hash": "87d98c29b37e8f7449017023a85f269e19622b49f8dbdc396a96b078fb22e33c",
-      "lineCount": 236,
-      "sizeBytes": 9039,
+      "hash": "a8546287ae5dde851afdb90219e12e2d312e4707622bdcbc0744ce4bfbf408e1",
+      "lineCount": 254,
+      "sizeBytes": 9696,
       "previewHead": [
         "import assert from 'node:assert/strict';",
         "import fs from 'node:fs/promises';",
@@ -934,9 +934,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/hanaSnapshotService.ts": {
-      "hash": "bfddcb2e59c626538dda3871253226ceb6d2e88aea737f872626dbba207662db",
-      "lineCount": 599,
-      "sizeBytes": 23582,
+      "hash": "e9247c96a48c1fc1027af795109bbfba781d48b4372914d3a65ce4c2e2c721bb",
+      "lineCount": 617,
+      "sizeBytes": 24527,
       "previewHead": [
         "import fs from 'node:fs/promises';",
         "import path from 'node:path';",
@@ -1826,9 +1826,9 @@
       ]
     },
     "bi-web/vite.config.ts": {
-      "hash": "215af4703b4e6a32468002715298aa3721dc5be5cf7f50c67a04f4dac22d10d3",
-      "lineCount": 18,
-      "sizeBytes": 370,
+      "hash": "82321b9da701ae222eefe2a6a068f47deb0b1ea5320fadc30b8e190edddd5118",
+      "lineCount": 20,
+      "sizeBytes": 425,
       "previewHead": [
         "import { defineConfig } from 'vite';",
         "import react from '@vitejs/plugin-react';",

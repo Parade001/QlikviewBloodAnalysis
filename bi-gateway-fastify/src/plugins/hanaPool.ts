@@ -86,6 +86,7 @@ export class HanaCircuitOpenError extends Error {
 export class HanaDualPoolManager {
   private clientModule: HanaClientModule | null = null;
   private readPool: HanaPoolLike | null = null;
+  private snapshotPool: HanaPoolLike | null = null;
   private writePool: HanaPoolLike | null = null;
   private initAttempted = false;
   private lastError: string | null = null;
@@ -151,6 +152,27 @@ export class HanaDualPoolManager {
         },
       );
 
+      // 独立快照拉取连接池：单连接上限 + 0 空闲常驻 + 独立长 socket 超时（默认 180s），
+      // 避免大表拉取被交互只读池 15s communicationTimeout 误杀（[89012] Socket recv timeout），且拉完立即释放不占连接
+      const snapshotSocketTimeoutMs = Math.max(
+        env.HANA_QUERY_TIMEOUT_MS,
+        env.HANA_SNAPSHOT_TIMEOUT_MS,
+      );
+      this.snapshotPool = this.clientModule.createPool(
+        {
+          ...baseParams,
+          communicationTimeout: snapshotSocketTimeoutMs,
+          uid: env.HANA_RO_USER,
+          pwd: env.HANA_RO_PASSWORD,
+        },
+        {
+          maxConnectedOrPooled: 1,
+          poolCapacity: 0,
+          maxPooledIdleTime: 15,
+          pingCheck: true,
+        },
+      );
+
       if (env.IS_HANA_WRITE_CONFIGURED) {
         this.writePool = this.clientModule.createPool(
           {
@@ -176,6 +198,7 @@ export class HanaDualPoolManager {
           ? error.message
           : 'Unable to initialize @sap/hana-client pool';
       this.readPool = null;
+      this.snapshotPool = null;
       this.writePool = null;
       this.verified = false;
     }
@@ -183,9 +206,14 @@ export class HanaDualPoolManager {
     return this.getStatus();
   }
 
-  // 供单元测试注入自定义连接池验证 getConnection(callback)、并发限流与熔断逻辑
-  attachMockPoolsForTest(readPool: HanaPoolLike, writePool?: HanaPoolLike): void {
+  // 供单元测试注入自定义连接池验证 getConnection(callback)、并发限流、长超时快照池与熔断逻辑
+  attachMockPoolsForTest(
+    readPool: HanaPoolLike,
+    writePool?: HanaPoolLike,
+    snapshotPool?: HanaPoolLike,
+  ): void {
     this.readPool = readPool;
+    this.snapshotPool = snapshotPool ?? null;
     this.writePool = writePool ?? null;
     this.initAttempted = true;
     this.lastError = null;
@@ -375,6 +403,24 @@ export class HanaDualPoolManager {
     return this.executeOnPool<T>(this.readPool, sql, params, options);
   }
 
+  // 专用于大表落盘快照拉取：走独立长 communicationTimeout 连接池（默认 180s），不阻塞交互池
+  async querySnapshot<T = Record<string, unknown>>(
+    sql: string,
+    params: unknown[] = [],
+    options?: { timeoutMs?: number; bypassCircuitBreaker?: boolean },
+  ): Promise<T[]> {
+    const targetPool = this.snapshotPool ?? this.readPool;
+    if (!targetPool) {
+      throw new Error('SAP HANA snapshotPool is not connected');
+    }
+    const timeoutMs =
+      options?.timeoutMs ?? Math.max(env.HANA_QUERY_TIMEOUT_MS, env.HANA_SNAPSHOT_TIMEOUT_MS);
+    return this.executeOnPool<T>(targetPool, sql, params, {
+      ...options,
+      timeoutMs,
+    });
+  }
+
   async executeWrite<T = Record<string, unknown>>(
     sql: string,
     params: unknown[] = [],
@@ -539,8 +585,10 @@ export class HanaDualPoolManager {
 
   async close(): Promise<void> {
     this.readPool?.clear();
+    this.snapshotPool?.clear();
     this.writePool?.clear();
     this.readPool = null;
+    this.snapshotPool = null;
     this.writePool = null;
     this.verified = false;
     this.waitQueue = [];

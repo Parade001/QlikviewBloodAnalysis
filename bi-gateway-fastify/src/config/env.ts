@@ -54,6 +54,7 @@ const envSchema = z.object({
   HANA_SNAPSHOT_CRON_MINUTE: z.coerce.number().int().min(0).max(59).default(0),
   HANA_SNAPSHOT_YEARS: z.coerce.number().int().min(1).max(5).default(3),
   HANA_SNAPSHOT_MAX_ROWS: z.coerce.number().int().min(1000).max(500000).default(200000),
+  HANA_SNAPSHOT_TIMEOUT_MS: z.coerce.number().int().min(15000).max(600000).default(180000),
   HANA_SNAPSHOT_SYNC_ON_BOOT: z.string().default('true'),
   HANA_FALLBACK_TO_SNAPSHOT: z.string().default('true'),
 });

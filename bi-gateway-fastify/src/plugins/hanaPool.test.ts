@@ -171,3 +171,47 @@ test('circuit breaker opens after consecutive failures and recovers via verifyCo
   assert.equal(manager.getStatus().circuitState, 'CLOSED');
   assert.equal(manager.getStatus().consecutiveFailures, 0);
 });
+
+test('querySnapshot routes bulk pulls to dedicated snapshotPool instead of interactive readPool', async () => {
+  const manager = new HanaDualPoolManager();
+  let readCalls = 0;
+  let snapshotCalls = 0;
+
+  const readPool: HanaPoolLike = {
+    getConnection(cb) {
+      readCalls += 1;
+      cb(null, {
+        exec<T>(_sql: string, _params: unknown[], execCb: (err?: Error | null, rows?: T[]) => void) {
+          execCb(null, [{ SRC: 'read' } as unknown as T]);
+        },
+        disconnect() {},
+      });
+    },
+    clear() {},
+  };
+
+  const snapshotPool: HanaPoolLike = {
+    getConnection(cb) {
+      snapshotCalls += 1;
+      cb(null, {
+        exec<T>(_sql: string, _params: unknown[], execCb: (err?: Error | null, rows?: T[]) => void) {
+          execCb(null, [{ SRC: 'snapshot' } as unknown as T]);
+        },
+        disconnect() {},
+      });
+    },
+    clear() {},
+  };
+
+  manager.attachMockPoolsForTest(readPool, undefined, snapshotPool);
+  const snapRows = await manager.querySnapshot<{ SRC: string }>(
+    'SELECT * FROM "ADS"."V_FR_SALES_LINE_DETAIL" WHERE "CALENDAR_YEAR" = ? LIMIT ?',
+    [2026, 1000],
+  );
+  const readRows = await manager.queryRead<{ SRC: string }>('SELECT 1 FROM DUMMY', []);
+
+  assert.deepEqual(snapRows, [{ SRC: 'snapshot' }]);
+  assert.deepEqual(readRows, [{ SRC: 'read' }]);
+  assert.equal(snapshotCalls, 1);
+  assert.equal(readCalls, 1);
+});
