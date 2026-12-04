@@ -1,4 +1,6 @@
 import type { BiSkin, BiTabId } from '../bi-core/types';
+import { getSheetTabLabel } from '../bi-core/i18n';
+import { useBiI18n } from '../bi-core/I18nContext';
 import { getSkinPalette } from './skinStyles';
 
 interface SheetTabBarProps {
@@ -9,15 +11,15 @@ interface SheetTabBarProps {
   onSelectSheet: (tab: BiTabId) => void;
 }
 
-const TAB_CATALOG: Array<{ id: BiTabId; label: string; showFilterIndicator?: boolean }> = [
-  { id: 'how-to', label: 'How To' },
-  { id: 'selections', label: 'Selections', showFilterIndicator: true },
-  { id: 'sales', label: 'Sales', showFilterIndicator: true },
-  { id: 'fiscal-sales', label: 'Fiscal Sales', showFilterIndicator: true },
-  { id: 'open-orders', label: 'Open Orders', showFilterIndicator: true },
-  { id: 'invoice-search', label: 'Invoice Search', showFilterIndicator: true },
-  { id: 'my-reports', label: 'My Reports', showFilterIndicator: true },
-  { id: 'master-data', label: 'Master Data (Admin)' },
+const TAB_CATALOG: Array<{ id: BiTabId; showFilterIndicator?: boolean }> = [
+  { id: 'how-to' },
+  { id: 'selections', showFilterIndicator: true },
+  { id: 'sales', showFilterIndicator: true },
+  { id: 'fiscal-sales', showFilterIndicator: true },
+  { id: 'open-orders', showFilterIndicator: true },
+  { id: 'invoice-search', showFilterIndicator: true },
+  { id: 'my-reports', showFilterIndicator: true },
+  { id: 'master-data' },
 ];
 
 export function SheetTabBar({
@@ -27,12 +29,13 @@ export function SheetTabBar({
   hasActiveFilters,
   onSelectSheet,
 }: SheetTabBarProps) {
+  const { locale, tx } = useBiI18n();
   const palette = getSkinPalette(skin);
   const visibleTabs = TAB_CATALOG.filter((tab) => allowedTabs.includes(tab.id));
 
   return (
     <nav
-      aria-label="BI 主页签导航"
+      aria-label={tx('BI 主页签导航', 'BI Main Sheet Navigation')}
       className="flex items-end gap-1 overflow-x-auto bg-slate-100 border-b border-slate-300 px-3 pt-1.5"
     >
       {visibleTabs.map((tab) => {
@@ -48,11 +51,11 @@ export function SheetTabBar({
               active ? palette.tabActive : palette.tabIdle
             }`}
           >
-            <span>{tab.label}</span>
+            <span>{getSheetTabLabel(tab.id, locale)}</span>
             {tab.showFilterIndicator && hasActiveFilters && (
               <span
                 className="inline-block h-2 w-2 bg-[#22C55E]"
-                title="已应用筛选条件"
+                title={tx('已应用筛选条件', 'Active filters applied')}
                 aria-hidden="true"
               />
             )}

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { MessageSquarePlus, Play, StickyNote, Trash2, X } from 'lucide-react';
 import type { FilterSnapshot, ObjectNoteDto } from '../bi-core/types';
+import { useBiI18n } from '../bi-core/I18nContext';
+import { formatDateTimeForLocale } from '../bi-core/i18n';
 
 interface ObjectNotesPopoverProps {
   target: {
@@ -34,6 +36,7 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
   onReplaySnapshot,
   onClose,
 }) => {
+  const { locale, tx } = useBiI18n();
   const [content, setContent] = useState('');
   const [attachCurrentFilter, setAttachCurrentFilter] = useState(true);
   const [isShared, setIsShared] = useState(true);
@@ -96,14 +99,17 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
                 Notes · {target.panelTitle}
               </h3>
               <p className="text-[11px] text-slate-500">
-                对象标识：{target.sheetId} / {target.panelId} · 共 {panelNotes.length} 条批注
+                {tx(
+                  `对象标识：${target.sheetId} / ${target.panelId} · 共 ${panelNotes.length} 条批注`,
+                  `Object: ${target.sheetId} / ${target.panelId} · ${panelNotes.length} note(s)`,
+                )}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={tx('关闭', 'Close')}
             className="rounded p-1 text-slate-500 hover:bg-amber-100 hover:text-slate-900"
           >
             <X className="h-4 w-4" />
@@ -114,7 +120,10 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
         <div className="flex-1 space-y-2.5 overflow-y-auto p-4 text-xs">
           {panelNotes.length === 0 ? (
             <div className="rounded-md border border-dashed border-slate-200 bg-slate-50 py-6 text-center text-slate-500">
-              当前图表暂无协同批注，可在下方添加第一条分析备注。
+              {tx(
+                '当前图表暂无协同批注，可在下方添加第一条分析备注。',
+                'No collaborative notes yet for this object. Add the first analytical note below.',
+              )}
             </div>
           ) : (
             panelNotes.map((note) => {
@@ -129,14 +138,16 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
                       {note.authorDisplayName ?? note.author}
                     </span>
                     <div className="flex items-center gap-2">
-                      <span>{note.isShared ? '共享' : '私密'}</span>
-                      <span className="font-mono">{note.createdAt.slice(0, 16).replace('T', ' ')}</span>
+                      <span>{note.isShared ? tx('共享', 'Shared') : tx('私密', 'Private')}</span>
+                      <span className="font-mono">
+                        {formatDateTimeForLocale(note.createdAt, locale)}
+                      </span>
                       {canDelete && (
                         <button
                           type="button"
                           onClick={() => void onDeleteNote(note.noteId)}
                           className="rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                          title="删除批注"
+                          title={tx('删除批注', 'Delete note')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -151,13 +162,16 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          onReplaySnapshot(note.stateJson!, `批注视角 (${target.panelTitle})`);
+                          onReplaySnapshot(
+                            note.stateJson!,
+                            tx(`批注视角 (${target.panelTitle})`, `Note View (${target.panelTitle})`),
+                          );
                           onClose();
                         }}
                         className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
                       >
                         <Play className="h-3 w-3" />
-                        回放批注时的筛选视角
+                        {tx('回放批注时的筛选视角', 'Replay attached filter snapshot')}
                       </button>
                     </div>
                   )}
@@ -171,7 +185,7 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
         <form onSubmit={handleSubmit} className="border-t border-slate-200 bg-slate-50 p-4 text-xs">
           <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-700">
             <MessageSquarePlus className="h-3.5 w-3.5 text-blue-700" />
-            添加新批注
+            {tx('添加新批注', 'Add New Note')}
           </div>
           <textarea
             rows={3}
@@ -180,7 +194,10 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
             maxLength={2000}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="输入业务洞察、异常核查结论或待跟进事项..."
+            placeholder={tx(
+              '输入业务洞察、异常核查结论或待跟进事项...',
+              'Enter business insights, anomaly findings, or follow-up items...',
+            )}
             className="w-full rounded border border-slate-300 bg-white p-2 text-xs focus:border-blue-500 focus:outline-none"
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -191,7 +208,7 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
                   checked={attachCurrentFilter}
                   onChange={(e) => setAttachCurrentFilter(e.target.checked)}
                 />
-                附带当前筛选快照
+                {tx('附带当前筛选快照', 'Attach current filter snapshot')}
               </label>
               <label className="flex items-center gap-1.5">
                 <input
@@ -199,7 +216,7 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
                   checked={isShared}
                   onChange={(e) => setIsShared(e.target.checked)}
                 />
-                团队共享
+                {tx('团队共享', 'Share with team')}
               </label>
             </div>
             <button
@@ -207,7 +224,7 @@ export const ObjectNotesPopover: React.FC<ObjectNotesPopoverProps> = ({
               disabled={submitting || !content.trim()}
               className="rounded bg-blue-700 px-3.5 py-1.5 font-medium text-white hover:bg-blue-800 disabled:opacity-50"
             >
-              {submitting ? '提交中...' : '保存批注'}
+              {submitting ? tx('提交中...', 'Saving...') : tx('保存批注', 'Save Note')}
             </button>
           </div>
         </form>

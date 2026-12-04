@@ -9,6 +9,7 @@ import type {
   SelectionState,
 } from '../bi-core/types';
 import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
+import { useBiI18n } from '../bi-core/I18nContext';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import { getAssociativeCellClass, getSkinPalette } from '../components/skinStyles';
 
@@ -83,6 +84,7 @@ function ListBoxBody({
   ) => void;
 }) {
   const [query, setQuery] = useState('');
+  const { tx } = useBiI18n();
   const visible = query.trim()
     ? items.filter((i) => i.value.toLowerCase().includes(query.trim().toLowerCase()))
     : items;
@@ -95,8 +97,8 @@ function ListBoxBody({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`筛选 ${title}...`}
-          aria-label={`筛选 ${title}`}
+          placeholder={tx(`筛选 ${title}...`, `Filter ${title}...`)}
+          aria-label={tx(`筛选 ${title}`, `Filter ${title}`)}
           className="w-full bg-transparent py-1 pl-6 pr-2 text-[11px] focus:bg-white focus:outline-none"
         />
       </div>
@@ -135,6 +137,7 @@ export function SelectionsView({
   contextBridge,
 }: SelectionsViewProps) {
   const palette = getSkinPalette(skin);
+  const { tx } = useBiI18n();
 
   const makeListPanel = (
     id: string,
@@ -166,13 +169,13 @@ export function SelectionsView({
   };
 
   const canvasPanels: FreeformPanelDef[] = [
-    makeListPanel('sel-customer', 'Customer Name', 'customer', '子级: Rep'),
-    makeListPanel('sel-rep', 'Rep Name', 'salesRep', '子级: RSM'),
-    makeListPanel('sel-rsm', 'Director (RSM)', 'rsm', '父级'),
+    makeListPanel('sel-customer', 'Customer Name', 'customer', tx('子级: Rep', 'Child of: Rep')),
+    makeListPanel('sel-rep', 'Rep Name', 'salesRep', tx('子级: RSM', 'Child of: RSM')),
+    makeListPanel('sel-rsm', 'Director (RSM)', 'rsm', tx('父级', 'Parent')),
     {
       id: 'sel-company',
       title: 'Company',
-      headerRight: <span className="text-[10px] opacity-90">根父级</span>,
+      headerRight: <span className="text-[10px] opacity-90">{tx('根父级', 'Root')}</span>,
       content: (
         <div className="divide-y divide-slate-100">
           {(
@@ -204,15 +207,15 @@ export function SelectionsView({
         </div>
       ),
     },
-    makeListPanel('sel-prod-type', 'Product Type', 'productType', '子级: Company'),
-    makeListPanel('sel-group', 'Group', 'styleGroup', '子级: Prod'),
-    makeListPanel('sel-style', 'Style', 'style', '子级: Collection'),
-    makeListPanel('sel-cover-type', 'Cover Type', 'coverType', '父级'),
-    makeListPanel('sel-covers', 'Covers', 'covers', '子级: Sub Cat'),
+    makeListPanel('sel-prod-type', 'Product Type', 'productType', tx('子级: Company', 'Child of: Company')),
+    makeListPanel('sel-group', 'Group', 'styleGroup', tx('子级: Prod', 'Child of: Prod')),
+    makeListPanel('sel-style', 'Style', 'style', tx('子级: Collection', 'Child of: Collection')),
+    makeListPanel('sel-cover-type', 'Cover Type', 'coverType', tx('父级', 'Parent')),
+    makeListPanel('sel-covers', 'Covers', 'covers', tx('子级: Sub Cat', 'Child of: Sub Cat')),
     {
       id: 'sel-options',
-      title: 'Options (功能选配)',
-      headerRight: <span className="text-[10px] opacity-90">13 项</span>,
+      title: tx('Options (功能选配)', 'Options'),
+      headerRight: <span className="text-[10px] opacity-90">{tx('13 项', '13 items')}</span>,
       content: (
         <div className="divide-y divide-slate-100">
           {OPTION_FLAGS.map((opt) => {
@@ -250,19 +253,22 @@ export function SelectionsView({
         </div>
       ),
     },
-    makeListPanel('sel-cover-sub', 'Cover Type Sub Cat', 'coverSubType', '子级: Cover'),
-    makeListPanel('sel-collection', 'Collection', 'collection', '子级: Group'),
-    makeListPanel('sel-state', 'Ship State', 'shipState', '父级: 区域'),
+    makeListPanel('sel-cover-sub', 'Cover Type Sub Cat', 'coverSubType', tx('子级: Cover', 'Child of: Cover')),
+    makeListPanel('sel-collection', 'Collection', 'collection', tx('子级: Group', 'Child of: Group')),
+    makeListPanel('sel-state', 'Ship State', 'shipState', tx('父级: 区域', 'Parent: Region')),
   ];
 
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 pb-2">
         <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
-          Selections — 多维绿-白-灰关联选择器
+          {tx('Selections — 多维绿-白-灰关联选择器', 'Selections — Associative Multi-Dimension Selector')}
         </h1>
         <div className="text-xs text-slate-500">
-          绿 = 已选置顶 · 白 = 关联可选 · 灰 = 冲突沉底（切换父级自动核对并裁剪不兼容子级集合）
+          {tx(
+            '绿 = 已选置顶 · 白 = 关联可选 · 灰 = 冲突沉底（切换父级自动核对并裁剪不兼容子级集合）',
+            'Green = Selected (pinned) · White = Possible · Gray = Excluded (changing a parent automatically prunes incompatible child selections)',
+          )}
         </div>
       </div>
 

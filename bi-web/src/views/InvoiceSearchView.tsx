@@ -11,6 +11,7 @@ import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayo
 import { formatCurrency, formatNumber } from '../bi-core/associativeEngine';
 import { downloadCsv } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
+import { useBiI18n } from '../bi-core/I18nContext';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import { getSkinPalette } from '../components/skinStyles';
 
@@ -41,6 +42,7 @@ export function InvoiceSearchView({
   contextBridge,
 }: InvoiceSearchViewProps) {
   const palette = getSkinPalette(skin);
+  const { tx } = useBiI18n();
   const [searchText, setSearchText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -188,7 +190,12 @@ export function InvoiceSearchView({
       title: 'Master: Invoice Header (V_FR_INVOICE_SEARCH)',
       headerRight: (
         <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {loadingHeaders ? '查询中...' : `共 ${formatNumber(total)} 张发票 · 第 ${page}/${totalPages} 页`}
+          {loadingHeaders
+            ? tx('查询中...', 'Querying...')
+            : tx(
+                `共 ${formatNumber(total)} 张发票 · 第 ${page}/${totalPages} 页`,
+                `${formatNumber(total)} invoices · Page ${page}/${totalPages}`,
+              )}
         </span>
       ),
       contextCapabilities: {
@@ -210,7 +217,9 @@ export function InvoiceSearchView({
             ],
             headers as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify('已导出当前页发票抬头 CSV');
+          contextBridge?.onNotify(
+            tx('已导出当前页发票抬头 CSV', 'Exported current page invoice headers CSV'),
+          );
         },
       },
       bodyClassName: 'flex flex-col',
@@ -288,7 +297,7 @@ export function InvoiceSearchView({
                 {!loadingHeaders && headers.length === 0 && (
                   <tr>
                     <td colSpan={canViewCost ? 14 : 13} className="px-4 py-8 text-center text-slate-400">
-                      未找到匹配的发票记录
+                      {tx('未找到匹配的发票记录', 'No matching invoices found')}
                     </td>
                   </tr>
                 )}
@@ -298,7 +307,10 @@ export function InvoiceSearchView({
 
           <div className="shrink-0 flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
             <span>
-              点击任意抬头行加载下方行明细 · 当前权限：{canViewCost ? '含 Cost/Margin' : '已物理脱敏 Cost/Margin'}
+              {tx(
+                `点击任意抬头行加载下方行明细 · 当前权限：${canViewCost ? '含 Cost/Margin' : '已物理脱敏 Cost/Margin'}`,
+                `Click any header row to load line details below · Access: ${canViewCost ? 'Cost/Margin visible' : 'Cost/Margin stripped'}`,
+              )}
             </span>
             <div className="inline-flex items-center gap-1.5">
               <button
@@ -308,7 +320,7 @@ export function InvoiceSearchView({
                 className="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                上一页
+                {tx('上一页', 'Prev')}
               </button>
               <span className="font-mono tabular-nums px-1">
                 {page} / {totalPages}
@@ -319,7 +331,7 @@ export function InvoiceSearchView({
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-40"
               >
-                下一页
+                {tx('下一页', 'Next')}
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -336,7 +348,7 @@ export function InvoiceSearchView({
       }`,
       headerRight: (
         <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {loadingLines ? '加载行明细...' : `${lines.length} lines`}
+          {loadingLines ? tx('加载行明细...', 'Loading lines...') : `${lines.length} lines`}
         </span>
       ),
       contextCapabilities: {
@@ -357,7 +369,7 @@ export function InvoiceSearchView({
             ],
             lines as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify('已导出发票行明细 CSV');
+          contextBridge?.onNotify(tx('已导出发票行明细 CSV', 'Exported invoice line details CSV'));
         },
       },
       content: (
@@ -416,7 +428,9 @@ export function InvoiceSearchView({
             {!loadingLines && lines.length === 0 && (
               <tr>
                 <td colSpan={canViewCost ? 13 : 11} className="px-4 py-6 text-center text-slate-400">
-                  {selectedHeader ? '该发票无明细行' : '请在上方主表中选择一张发票'}
+                  {selectedHeader
+                    ? tx('该发票无明细行', 'No line items for this invoice')
+                    : tx('请在上方主表中选择一张发票', 'Select an invoice header above')}
                 </td>
               </tr>
             )}
@@ -431,10 +445,13 @@ export function InvoiceSearchView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className={`text-xl font-bold tracking-tight ${palette.headingText}`}>
-            Invoice Search (Mode B 实时穿透)
+            {tx('Invoice Search (Mode B 实时穿透)', 'Invoice Search (Mode B Live Drill-Through)')}
           </h1>
           <div className="text-[11px] text-slate-500">
-            主子表完全独立窗口，可自由拖拽并排、调整高度或叠放对比，彻底杜绝运费/燃油费扇出膨胀
+            {tx(
+              '主子表完全独立窗口，可自由拖拽并排、调整高度或叠放对比，彻底杜绝运费/燃油费扇出膨胀',
+              'Header and detail panels are decoupled draggable windows, eliminating freight and fuel surcharge fan-out.',
+            )}
           </div>
         </div>
 
@@ -445,8 +462,11 @@ export function InvoiceSearchView({
               type="search"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="跨字段模糊搜 Invoice# / Order# / PO# / Customer / Load#..."
-              aria-label="搜索发票号、订单号、PO或客户"
+              placeholder={tx(
+                '跨字段模糊搜 Invoice# / Order# / PO# / Customer / Load#...',
+                'Search Invoice# / Order# / PO# / Customer / Load#...',
+              )}
+              aria-label={tx('搜索发票号、订单号、PO或客户', 'Search invoice, order, PO, or customer')}
               className="w-full rounded border border-slate-300 bg-white py-1.5 pl-8 pr-2 text-xs focus:border-blue-600 focus:outline-none"
             />
           </div>
@@ -477,7 +497,7 @@ export function InvoiceSearchView({
               className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap shrink-0"
             >
               <Download className="h-3.5 w-3.5 text-slate-600" />
-              {exporting ? '导出中...' : '导出当前页'}
+              {exporting ? tx('导出中...', 'Exporting...') : tx('导出当前页', 'Export Page')}
             </button>
           )}
         </div>

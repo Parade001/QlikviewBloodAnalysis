@@ -6,6 +6,8 @@ import type {
   SalesLineSliceRow,
 } from './types';
 
+import type { BiLocale } from './i18n';
+
 export type QueryRoutingMode = 'MODE_A_SLICE' | 'MODE_B_LIVE_HANA';
 
 // 判断当前筛选条件走 Mode A (近3年本地切片) 还是 Mode B (Fastify 实时直连 HANA)
@@ -13,11 +15,15 @@ export function determineQueryRoute(
   snapshot: FilterSnapshot,
   sliceWindowYears: string[],
   activeSheet: string,
+  locale: BiLocale = 'zh',
 ): { mode: QueryRoutingMode; reason: string } {
+  const isEn = locale === 'en';
   if (activeSheet === 'invoice-search') {
     return {
       mode: 'MODE_B_LIVE_HANA',
-      reason: 'Invoice Search 强制走 Mode B 实时穿透 V_FR_INVOICE_SEARCH',
+      reason: isEn
+        ? 'Invoice Search routes directly via Mode B live query (V_FR_INVOICE_SEARCH)'
+        : 'Invoice Search 强制走 Mode B 实时穿透 V_FR_INVOICE_SEARCH',
     };
   }
 
@@ -25,22 +31,31 @@ export function determineQueryRoute(
   if (selectedYears.some((y) => !sliceWindowYears.includes(y))) {
     return {
       mode: 'MODE_B_LIVE_HANA',
-      reason: `所选年份包含超出近 3 年切片窗口的历史年度（${selectedYears.join(', ')}），自动切换 Mode B 实时查 HANA`,
+      reason: isEn
+        ? `Selected years (${selectedYears.join(', ')}) exceed the 3-year local slice; routed to Mode B Live HANA`
+        : `所选年份包含超出近 3 年切片窗口的历史年度（${selectedYears.join(', ')}），自动切换 Mode B 实时查 HANA`,
     };
   }
 
   const selectedFiscalYears = snapshot.include.fiscalYear ?? [];
-  const sliceFiscalSet = new Set([...sliceWindowYears, String(Number(sliceWindowYears[sliceWindowYears.length - 1] ?? 2026) + 1)]);
+  const sliceFiscalSet = new Set([
+    ...sliceWindowYears,
+    String(Number(sliceWindowYears[sliceWindowYears.length - 1] ?? 2026) + 1),
+  ]);
   if (selectedFiscalYears.some((fy) => !sliceFiscalSet.has(fy))) {
     return {
       mode: 'MODE_B_LIVE_HANA',
-      reason: `所选财年超出近 3 年切片窗口，自动切换 Mode B 实时查 HANA`,
+      reason: isEn
+        ? 'Selected fiscal years exceed the 3-year local slice; routed to Mode B Live HANA'
+        : '所选财年超出近 3 年切片窗口，自动切换 Mode B 实时查 HANA',
     };
   }
 
   return {
     mode: 'MODE_A_SLICE',
-    reason: `近 3 年窗口（${sliceWindowYears.join('/')}）命中本地切片，15-40ms 毫秒级绿-白-灰关联`,
+    reason: isEn
+      ? `3-year local slice hit (${sliceWindowYears.join('/')}) · 15–40ms associative filtering`
+      : `近 3 年窗口（${sliceWindowYears.join('/')}）命中本地切片，15-40ms 毫秒级绿-白-灰关联`,
   };
 }
 

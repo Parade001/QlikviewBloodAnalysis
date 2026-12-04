@@ -33,6 +33,7 @@ import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayo
 import { extractSnapshot } from '../bi-core/selectionStore';
 import { downloadCsv, exportPanelChartPng } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
+import { useBiI18n } from '../bi-core/I18nContext';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import {
   BrandWordmark,
@@ -91,15 +92,33 @@ const SUB_VIEW_BUTTONS: Array<{
   { id: 'top-10-groups', label: 'Top 10 Groups', icon: Trophy },
 ];
 
-const SUB_VIEW_TITLES: Record<SalesSubView, string> = {
-  'sales-analysis': 'Sales Analysis',
-  'customer-style-cover': 'Customer / Style / Cover（三层小计 · Ship + Open 零扇出 CTE）',
-  'sales-over-time': 'Sales Over Time（多年度月度销售趋势）',
-  'rep-product-mix': 'Rep Product Mix（业务员品类结构 & Overall AUP）',
-  'cover-type-share': 'Sales % by Cover Type',
-  'top-10-groups': 'Top 10 Groups (Ship + Open Qty)',
-  placements: 'Placements（二维交叉矩阵）',
-  'period-comparison': 'Period Comparison（同比对比 & 循环维度）',
+const SUB_VIEW_TITLES: Record<SalesSubView, { zh: string; en: string }> = {
+  'sales-analysis': { zh: 'Sales Analysis', en: 'Sales Analysis' },
+  'customer-style-cover': {
+    zh: 'Customer / Style / Cover（三层小计 · Ship + Open 零扇出 CTE）',
+    en: 'Customer / Style / Cover (3-Level Subtotals · Zero Fan-Out CTE)',
+  },
+  'sales-over-time': {
+    zh: 'Sales Over Time（多年度月度销售趋势）',
+    en: 'Sales Over Time (Multi-Year Monthly Trend)',
+  },
+  'rep-product-mix': {
+    zh: 'Rep Product Mix（业务员品类结构 & Overall AUP）',
+    en: 'Rep Product Mix (Rep Category Mix & Overall AUP)',
+  },
+  'cover-type-share': { zh: 'Sales % by Cover Type', en: 'Sales % by Cover Type' },
+  'top-10-groups': {
+    zh: 'Top 10 Groups (Ship + Open Qty)',
+    en: 'Top 10 Groups (Ship + Open Qty)',
+  },
+  placements: {
+    zh: 'Placements（二维交叉矩阵）',
+    en: 'Placements (2D Cross Matrix)',
+  },
+  'period-comparison': {
+    zh: 'Period Comparison（同比对比 & 循环维度）',
+    en: 'Period Comparison (YoY & Cyclic Dimension)',
+  },
 };
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
@@ -161,6 +180,7 @@ export function SalesAnalysisView({
   onReportDetachedChange,
 }: SalesAnalysisViewProps) {
   const palette = getSkinPalette(skin);
+  const { locale, tx } = useBiI18n();
   const [modeBSeriesRows, setModeBSeriesRows] = useState<Record<string, unknown>[] | null>(null);
   const [exporting, setExporting] = useState(false);
   const [flashingTileKey, setFlashingTileKey] = useState<string | null>(null);
@@ -234,8 +254,8 @@ export function SalesAnalysisView({
 
   const snapshot = useMemo(() => extractSnapshot(state), [state]);
   const routeInfo = useMemo(
-    () => determineQueryRoute(snapshot, sliceWindowYears, state.activeSheet),
-    [snapshot, sliceWindowYears, state.activeSheet],
+    () => determineQueryRoute(snapshot, sliceWindowYears, state.activeSheet, locale),
+    [snapshot, sliceWindowYears, state.activeSheet, locale],
   );
 
   // Mode B live query for historical years or full multi-year trend
@@ -368,7 +388,9 @@ export function SalesAnalysisView({
     if (detachedMain) {
       setDetachedMain(null);
       onReportDetachedChange?.(`${sheetId}:main-visual`, false);
-      contextBridge?.onNotify('已恢复主视图的全局筛选联动 (Attach)');
+      contextBridge?.onNotify(
+        tx('已恢复主视图的全局筛选联动 (Attach)', 'Re-attached main visual to global filters (Attach)'),
+      );
     } else {
       setDetachedMain({
         filteredSales: [...filteredSales],
@@ -376,7 +398,12 @@ export function SalesAnalysisView({
         modeBSeriesRows: modeBSeriesRows ? [...modeBSeriesRows] : null,
       });
       onReportDetachedChange?.(`${sheetId}:main-visual`, true);
-      contextBridge?.onNotify('已冻结主视图当前快照 (Detached)，可继续切换其它筛选并排对比');
+      contextBridge?.onNotify(
+        tx(
+          '已冻结主视图当前快照 (Detached)，可继续切换其它筛选并排对比',
+          'Detached main visual snapshot (Detached) for side-by-side filter comparison',
+        ),
+      );
     }
   };
 
@@ -384,11 +411,15 @@ export function SalesAnalysisView({
     if (detachedKpi) {
       setDetachedKpi(null);
       onReportDetachedChange?.(`${sheetId}:sales-kpi`, false);
-      contextBridge?.onNotify('已恢复 Sales KPI 卡片联动 (Attach)');
+      contextBridge?.onNotify(
+        tx('已恢复 Sales KPI 卡片联动 (Attach)', 'Re-attached Sales KPI card (Attach)'),
+      );
     } else {
       setDetachedKpi({ ...kpiStats });
       onReportDetachedChange?.(`${sheetId}:sales-kpi`, true);
-      contextBridge?.onNotify('已冻结 Sales KPI 卡片快照 (Detached)');
+      contextBridge?.onNotify(
+        tx('已冻结 Sales KPI 卡片快照 (Detached)', 'Detached Sales KPI card snapshot (Detached)'),
+      );
     }
   };
 
@@ -396,14 +427,18 @@ export function SalesAnalysisView({
     if (detachedByYear) {
       setDetachedByYear(null);
       onReportDetachedChange?.(`${sheetId}:sales-by-year`, false);
-      contextBridge?.onNotify('已恢复 Sales by Year 联动 (Attach)');
+      contextBridge?.onNotify(
+        tx('已恢复 Sales by Year 联动 (Attach)', 'Re-attached Sales by Year card (Attach)'),
+      );
     } else {
       setDetachedByYear({
         total: salesByYearRows.total,
         rows: salesByYearRows.rows.map((r) => ({ ...r })),
       });
       onReportDetachedChange?.(`${sheetId}:sales-by-year`, true);
-      contextBridge?.onNotify('已冻结 Sales by Year 快照 (Detached)');
+      contextBridge?.onNotify(
+        tx('已冻结 Sales by Year 快照 (Detached)', 'Detached Sales by Year snapshot (Detached)'),
+      );
     }
   };
 
@@ -413,8 +448,11 @@ export function SalesAnalysisView({
       id: 'year-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year',
       headerRight: (
-        <span className="text-[9px] opacity-80 whitespace-nowrap" title="单击单选替换 · Ctrl/⌘+点击可多选">
-          单选
+        <span
+          className="text-[9px] opacity-80 whitespace-nowrap"
+          title={tx('单击单选替换 · Ctrl/⌘+点击可多选', 'Click to single-select · Ctrl/⌘+Click for multi-select')}
+        >
+          {tx('单选', 'Single')}
         </span>
       ),
       content: (
@@ -426,7 +464,10 @@ export function SalesAnalysisView({
                 key={yr}
                 type="button"
                 onClick={(e) => handleSingleSelectTimeClick(e, yearDim, yr, st === 'excluded')}
-                title="单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选"
+                title={tx(
+                  '单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选',
+                  'Click to single-select · Ctrl/⌘+Click to multi-select',
+                )}
                 className={`px-2 py-1 text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
@@ -443,8 +484,11 @@ export function SalesAnalysisView({
       id: 'quarter-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Quarter' : 'Quarter',
       headerRight: (
-        <span className="text-[9px] opacity-80 whitespace-nowrap" title="单击单选替换 · Ctrl/⌘+点击可多选">
-          单选
+        <span
+          className="text-[9px] opacity-80 whitespace-nowrap"
+          title={tx('单击单选替换 · Ctrl/⌘+点击可多选', 'Click to single-select · Ctrl/⌘+Click for multi-select')}
+        >
+          {tx('单选', 'Single')}
         </span>
       ),
       content: (
@@ -456,7 +500,10 @@ export function SalesAnalysisView({
                 key={q}
                 type="button"
                 onClick={(e) => handleSingleSelectTimeClick(e, quarterDim, q, st === 'excluded')}
-                title="单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选"
+                title={tx(
+                  '单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选',
+                  'Click to single-select · Ctrl/⌘+Click to multi-select',
+                )}
                 className={`py-1 text-center text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
@@ -478,13 +525,21 @@ export function SalesAnalysisView({
             type="button"
             onClick={onExcludeFiscalPeriods9to12}
             className="text-[10px] underline hover:opacity-90 whitespace-nowrap"
-            title="模拟 QlikView 常用反选：NOT 09, 10, 11, 12（再次点击取消）"
+            title={tx(
+              '模拟 QlikView 常用反选：NOT 09, 10, 11, 12（再次点击取消）',
+              'QlikView-style exclusion: NOT 09, 10, 11, 12 (click again to clear)',
+            )}
           >
-            {(state.exclude.fiscalPeriod?.length ?? 0) > 0 ? '取消 NOT 09-12' : 'NOT 09-12'}
+            {(state.exclude.fiscalPeriod?.length ?? 0) > 0
+              ? tx('取消 NOT 09-12', 'Clear NOT 09-12')
+              : 'NOT 09-12'}
           </button>
         ) : (
-          <span className="text-[9px] opacity-80 whitespace-nowrap" title="单击单选替换 · Ctrl/⌘+点击可多选">
-            单选
+          <span
+            className="text-[9px] opacity-80 whitespace-nowrap"
+            title={tx('单击单选替换 · Ctrl/⌘+点击可多选', 'Click to single-select · Ctrl/⌘+Click for multi-select')}
+          >
+            {tx('单选', 'Single')}
           </span>
         ),
       content: (
@@ -505,7 +560,10 @@ export function SalesAnalysisView({
                 key={p}
                 type="button"
                 onClick={(e) => handleSingleSelectTimeClick(e, periodDim, p, st === 'excluded')}
-                title="单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选"
+                title={tx(
+                  '单击单选切换（含高亮过渡）· Ctrl/⌘+点击多选',
+                  'Click to single-select · Ctrl/⌘+Click to multi-select',
+                )}
                 className={`py-1 text-center text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
@@ -520,14 +578,14 @@ export function SalesAnalysisView({
     },
     {
       id: 'main-visual',
-      title: SUB_VIEW_TITLES[state.activeSubView],
+      title: SUB_VIEW_TITLES[state.activeSubView][locale],
       headerRight: (
         <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
           {formatNumber(effectiveMainSales.length)} lines
         </span>
       ),
       contextCapabilities: {
-        panelTitle: SUB_VIEW_TITLES[state.activeSubView],
+        panelTitle: SUB_VIEW_TITLES[state.activeSubView][locale],
         detachable: true,
         isDetached: Boolean(detachedMain),
         onToggleDetach: toggleDetachMain,
@@ -536,7 +594,9 @@ export function SalesAnalysisView({
         exportCsvOrImage: () => {
           const exportedPng = exportPanelChartPng('main-visual', `${sheetId}_${state.activeSubView}`);
           if (exportedPng) {
-            contextBridge?.onNotify('已导出主图表高清 PNG 图片');
+            contextBridge?.onNotify(
+              tx('已导出主图表高清 PNG 图片', 'Exported main chart PNG image'),
+            );
             return;
           }
           downloadCsv(
@@ -554,7 +614,7 @@ export function SalesAnalysisView({
             ],
             effectiveMainSales.slice(0, 5000) as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify('已导出 UTF-8 CSV 明细文件');
+          contextBridge?.onNotify(tx('已导出 UTF-8 CSV 明细文件', 'Exported UTF-8 CSV details'));
         },
         fastChange:
           state.activeSubView === 'sales-analysis'
@@ -563,7 +623,12 @@ export function SalesAnalysisView({
                 allowedTypes: ['pie', 'bar', 'table', 'pivot'],
                 onChange: (next) => {
                   setMainFastChangeType(next);
-                  contextBridge?.onNotify(`已通过 Fast Change 切换视图类型：${next.toUpperCase()}`);
+                  contextBridge?.onNotify(
+                    tx(
+                      `已通过 Fast Change 切换视图类型：${next.toUpperCase()}`,
+                      `Switched view via Fast Change: ${next.toUpperCase()}`,
+                    ),
+                  );
                 },
               }
             : undefined,
@@ -609,7 +674,9 @@ export function SalesAnalysisView({
               ...(canViewCost ? [{ metric: 'Gross Margin %', value: effectiveKpi.marginPct }] : []),
             ],
           );
-          contextBridge?.onNotify('已导出 Sales KPI 汇总 CSV');
+          contextBridge?.onNotify(
+            tx('已导出 Sales KPI 汇总 CSV', 'Exported Sales KPI summary CSV'),
+          );
         },
       },
       content: (
@@ -672,7 +739,9 @@ export function SalesAnalysisView({
             ],
             effectiveByYear.rows as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify('已导出年度销售汇总 CSV');
+          contextBridge?.onNotify(
+            tx('已导出年度销售汇总 CSV', 'Exported Sales by Year CSV'),
+          );
         },
       },
       content: (
@@ -725,7 +794,7 @@ export function SalesAnalysisView({
               onClick={(e) =>
                 handleSingleSelectTimeClick(e, 'yearMonth', item.value, item.state === 'excluded')
               }
-              title="单击单选切换 · Ctrl/⌘+点击多选"
+              title={tx('单击单选切换 · Ctrl/⌘+点击多选', 'Click to single-select · Ctrl/⌘+Click to multi-select')}
               className={`px-1.5 py-1 text-[10px] font-mono text-center truncate transition-all duration-200 ${getAssociativeCellClass(
                 item.state,
                 skin,
@@ -763,7 +832,10 @@ export function SalesAnalysisView({
               {calendarMode === 'fiscal' ? 'Fiscal Calendar - Sales Analysis' : 'Sales Analysis'}
             </h1>
             <div className="text-[11px] text-slate-500 truncate">
-              {routeInfo.mode === 'MODE_B_LIVE_HANA' ? 'Mode B (Fastify 实时聚合)' : 'Mode A (近 3 年切片关联)'} · {routeInfo.reason}
+              {routeInfo.mode === 'MODE_B_LIVE_HANA'
+                ? tx('Mode B (Fastify 实时聚合)', 'Mode B (Fastify Live Aggregation)')
+                : tx('Mode A (近 3 年切片关联)', 'Mode A (3-Year Associative Slice)')}{' '}
+              · {routeInfo.reason}
             </div>
           </div>
         </div>
@@ -809,8 +881,8 @@ export function SalesAnalysisView({
               type="search"
               value={globalSearch}
               onChange={(e) => onGlobalSearchChange(e.target.value)}
-              placeholder="Search customer / style..."
-              aria-label="全局检索销售数据"
+              placeholder={tx('搜索客户 / 款式...', 'Search customer / style...')}
+              aria-label={tx('全局检索销售数据', 'Global sales search')}
               className="w-full rounded border border-slate-300 bg-white py-1.5 pl-8 pr-2 text-xs focus:border-blue-600 focus:outline-none"
             />
           </div>
@@ -823,7 +895,7 @@ export function SalesAnalysisView({
               className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40 transition-colors whitespace-nowrap shrink-0"
             >
               <Download className="h-3.5 w-3.5 text-slate-600" />
-              {exporting ? '导出中...' : '流式 Excel'}
+              {exporting ? tx('导出中...', 'Exporting...') : tx('流式 Excel', 'Export Excel')}
             </button>
           )}
         </div>

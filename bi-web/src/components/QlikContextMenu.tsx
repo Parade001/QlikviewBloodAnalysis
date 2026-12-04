@@ -34,6 +34,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import type { FastChangeVizType } from '../bi-core/types';
+import type { BiLocale } from '../bi-core/i18n';
 
 export interface QlikContextMenuAction {
   id: string;
@@ -59,16 +60,37 @@ export interface QlikContextMenuProps {
 
 const FAST_CHANGE_META: Record<
   FastChangeVizType,
-  { label: string; icon: React.ReactNode }
+  { zh: string; en: string; icon: React.ReactNode }
 > = {
-  table: { label: 'Straight Table (明细表)', icon: <Table2 className="h-3.5 w-3.5" /> },
-  pivot: { label: 'Pivot Table (透视表)', icon: <Table2 className="h-3.5 w-3.5" /> },
-  bar: { label: 'Bar Chart (柱状图)', icon: <BarChart3 className="h-3.5 w-3.5" /> },
-  line: { label: 'Line Chart (折线图)', icon: <LineChart className="h-3.5 w-3.5" /> },
-  pie: { label: 'Pie Chart (饼图)', icon: <PieChart className="h-3.5 w-3.5" /> },
+  table: {
+    zh: 'Straight Table (明细表)',
+    en: 'Straight Table',
+    icon: <Table2 className="h-3.5 w-3.5" />,
+  },
+  pivot: {
+    zh: 'Pivot Table (透视表)',
+    en: 'Pivot Table',
+    icon: <Table2 className="h-3.5 w-3.5" />,
+  },
+  bar: {
+    zh: 'Bar Chart (柱状图)',
+    en: 'Bar Chart',
+    icon: <BarChart3 className="h-3.5 w-3.5" />,
+  },
+  line: {
+    zh: 'Line Chart (折线图)',
+    en: 'Line Chart',
+    icon: <LineChart className="h-3.5 w-3.5" />,
+  },
+  pie: {
+    zh: 'Pie Chart (饼图)',
+    en: 'Pie Chart',
+    icon: <PieChart className="h-3.5 w-3.5" />,
+  },
 };
 
 export function buildCanvasContextMenuItems(opts: {
+  locale?: BiLocale;
   canGoBack: boolean;
   canUndoLayout: boolean;
   hasClearState: boolean;
@@ -92,11 +114,12 @@ export function buildCanvasContextMenuItems(opts: {
   onMailBookmarkLink: () => void;
   onSupportInfo: () => void;
 }): QlikContextMenuAction[] {
+  const isEn = opts.locale === 'en';
   return [
     {
       id: 'properties',
       label: 'Properties',
-      subLabel: '工作表属性',
+      subLabel: isEn ? 'Sheet' : '工作表属性',
       icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
       onClick: opts.onProperties,
       dividerAfter: true,
@@ -104,7 +127,13 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'clear',
       label: 'Clear',
-      subLabel: opts.hasClearState ? '恢复基准' : '清除未锁定',
+      subLabel: opts.hasClearState
+        ? isEn
+          ? 'Restore baseline'
+          : '恢复基准'
+        : isEn
+          ? 'Unlocked'
+          : '清除未锁定',
       shortcut: 'Ctrl+Shift+C',
       icon: <Eraser className="h-3.5 w-3.5" />,
       onClick: opts.onClear,
@@ -112,7 +141,7 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'clear-all',
       label: 'Clear All Selections',
-      subLabel: '强制清空含锁定',
+      subLabel: isEn ? 'Include locked' : '强制清空含锁定',
       icon: <Trash2 className="h-3.5 w-3.5" />,
       danger: true,
       onClick: opts.onClearAllSelections,
@@ -120,14 +149,14 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'set-clear-state',
       label: 'Set Clear State',
-      subLabel: '设为清除基准',
+      subLabel: isEn ? 'Save baseline' : '设为清除基准',
       icon: <Save className="h-3.5 w-3.5" />,
       onClick: opts.onSetClearState,
     },
     {
       id: 'reset-clear-state',
       label: 'Reset Clear State',
-      subLabel: '重置基准',
+      subLabel: isEn ? 'Reset baseline' : '重置基准',
       icon: <RotateCcw className="h-3.5 w-3.5" />,
       disabled: !opts.hasClearState,
       onClick: opts.onResetClearState,
@@ -143,7 +172,7 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'undo-layout',
       label: 'Undo Layout',
-      subLabel: '撤销布局',
+      subLabel: isEn ? 'Layout' : '撤销布局',
       icon: <Undo2 className="h-3.5 w-3.5" />,
       disabled: !opts.canUndoLayout,
       onClick: opts.onUndoLayout,
@@ -166,7 +195,7 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'selections',
       label: 'Selections',
-      subLabel: '当前筛选器',
+      subLabel: isEn ? 'Active filters' : '当前筛选器',
       icon: <Filter className="h-3.5 w-3.5" />,
       onClick: opts.onSelections,
       dividerAfter: true,
@@ -174,7 +203,13 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'toggle-notes',
       label: 'Show/Hide Notes',
-      subLabel: opts.showNotes ? '已显示' : '已隐藏',
+      subLabel: opts.showNotes
+        ? isEn
+          ? 'Visible'
+          : '已显示'
+        : isEn
+          ? 'Hidden'
+          : '已隐藏',
       checked: opts.showNotes,
       icon: opts.showNotes ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />,
       onClick: opts.onToggleNotes,
@@ -182,28 +217,28 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'repository',
       label: 'Repository',
-      subLabel: '工作区资源库',
+      subLabel: isEn ? 'Workspace' : '工作区资源库',
       icon: <FolderArchive className="h-3.5 w-3.5" />,
       onClick: opts.onRepository,
     },
     {
       id: 'add-bookmark',
       label: 'Add Bookmark',
-      subLabel: '添加书签',
+      subLabel: isEn ? undefined : '添加书签',
       icon: <BookmarkPlus className="h-3.5 w-3.5" />,
       onClick: opts.onAddBookmark,
     },
     {
       id: 'remove-bookmark',
       label: 'Remove Bookmark',
-      subLabel: '删除书签',
+      subLabel: isEn ? undefined : '删除书签',
       icon: <BookmarkMinus className="h-3.5 w-3.5" />,
       onClick: opts.onRemoveBookmark,
     },
     {
       id: 'mail-bookmark',
       label: 'Mail with Bookmark as a Link',
-      subLabel: '分享链接',
+      subLabel: isEn ? 'Share link' : '分享链接',
       icon: <Mail className="h-3.5 w-3.5" />,
       onClick: opts.onMailBookmarkLink,
       dividerAfter: true,
@@ -211,7 +246,7 @@ export function buildCanvasContextMenuItems(opts: {
     {
       id: 'support-info',
       label: 'Document Support Information',
-      subLabel: '系统诊断',
+      subLabel: isEn ? 'Diagnostics' : '系统诊断',
       icon: <Info className="h-3.5 w-3.5" />,
       onClick: opts.onSupportInfo,
     },
@@ -219,6 +254,7 @@ export function buildCanvasContextMenuItems(opts: {
 }
 
 export function buildObjectContextMenuItems(opts: {
+  locale?: BiLocale;
   noteCount: number;
   detachable: boolean;
   isDetached: boolean;
@@ -240,10 +276,11 @@ export function buildObjectContextMenuItems(opts: {
   onExport: () => void;
   onMinimize: () => void;
 }): QlikContextMenuAction[] {
+  const isEn = opts.locale === 'en';
   const fastChangeChildren: QlikContextMenuAction[] = opts.fastChange
     ? opts.fastChange.allowedTypes.map((vizType) => ({
         id: `fast-change-${vizType}`,
-        label: FAST_CHANGE_META[vizType].label,
+        label: isEn ? FAST_CHANGE_META[vizType].en : FAST_CHANGE_META[vizType].zh,
         icon: FAST_CHANGE_META[vizType].icon,
         checked: opts.fastChange?.currentType === vizType,
         onClick: () => opts.fastChange?.onChange(vizType),
@@ -254,12 +291,13 @@ export function buildObjectContextMenuItems(opts: {
     {
       id: 'notes',
       label: 'Notes',
-      subLabel: opts.noteCount > 0 ? `${opts.noteCount} 条` : undefined,
+      subLabel:
+        opts.noteCount > 0 ? (isEn ? `${opts.noteCount}` : `${opts.noteCount} 条`) : undefined,
       icon: <StickyNote className="h-3.5 w-3.5" />,
       children: [
         {
           id: 'notes-add',
-          label: 'Add Note (添加批注)',
+          label: isEn ? 'Add Note' : 'Add Note (添加批注)',
           icon: <MessageSquarePlus className="h-3.5 w-3.5" />,
           onClick: opts.onAddNote,
         },
@@ -274,7 +312,13 @@ export function buildObjectContextMenuItems(opts: {
     {
       id: 'detach',
       label: opts.isDetached ? 'Attach' : 'Detach',
-      subLabel: opts.isDetached ? '恢复联动' : '冻结对比',
+      subLabel: opts.isDetached
+        ? isEn
+          ? 'Re-link'
+          : '恢复联动'
+        : isEn
+          ? 'Freeze'
+          : '冻结对比',
       icon: opts.isDetached ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />,
       disabled: !opts.detachable,
       onClick: opts.onToggleDetach,
@@ -282,7 +326,7 @@ export function buildObjectContextMenuItems(opts: {
     {
       id: 'clear-all-obj',
       label: 'Clear All Selections',
-      subLabel: '强制清空',
+      subLabel: isEn ? 'Force clear' : '强制清空',
       icon: <Trash2 className="h-3.5 w-3.5" />,
       danger: true,
       onClick: opts.onClearAllSelections,
@@ -291,7 +335,7 @@ export function buildObjectContextMenuItems(opts: {
     {
       id: 'print',
       label: 'Print',
-      subLabel: '单卡片打印',
+      subLabel: isEn ? 'Card print' : '单卡片打印',
       icon: <Printer className="h-3.5 w-3.5" />,
       onClick: opts.onPrint,
     },
@@ -315,7 +359,13 @@ export function buildObjectContextMenuItems(opts: {
     {
       id: 'fast-change',
       label: 'Fast Change',
-      subLabel: opts.fastChange ? '切换视图' : '仅图表/汇总',
+      subLabel: opts.fastChange
+        ? isEn
+          ? 'Switch view'
+          : '切换视图'
+        : isEn
+          ? 'Charts only'
+          : '仅图表/汇总',
       icon: <BarChart3 className="h-3.5 w-3.5" />,
       disabled: !opts.fastChange || fastChangeChildren.length === 0,
       children: fastChangeChildren.length > 0 ? fastChangeChildren : undefined,
@@ -323,7 +373,13 @@ export function buildObjectContextMenuItems(opts: {
     {
       id: 'minimize',
       label: opts.isMinimized ? 'Restore' : 'Minimize',
-      subLabel: opts.isMinimized ? '展开卡片' : '折叠最小化',
+      subLabel: opts.isMinimized
+        ? isEn
+          ? 'Expand'
+          : '展开卡片'
+        : isEn
+          ? 'Collapse'
+          : '折叠最小化',
       icon: <Minimize2 className="h-3.5 w-3.5" />,
       onClick: opts.onMinimize,
     },

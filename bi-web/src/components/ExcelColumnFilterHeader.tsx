@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownAZ, ArrowUpZA, Check, Filter, Search, X } from 'lucide-react';
 import type { AssociativeColor, BiSkin } from '../bi-core/types';
+import { useBiI18n } from '../bi-core/I18nContext';
 import { getAssociativeCellClass } from './skinStyles';
 
 export interface ColumnFilterOption {
@@ -39,6 +40,7 @@ export function ExcelColumnFilterHeader({
   onClear,
   onSortChange,
 }: ExcelColumnFilterHeaderProps) {
+  const { tx } = useBiI18n();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [pos, setPos] = useState<{ top: number; left: number; width: number }>({
@@ -156,7 +158,10 @@ export function ExcelColumnFilterHeader({
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={`点击筛选 / 排序「${label}」${isGlobalSynced ? '（与全局 Selections 联动）' : ''}`}
+        title={tx(
+          `点击筛选 / 排序「${label}」${isGlobalSynced ? '（与全局 Selections 联动）' : ''}`,
+          `Filter / Sort "${label}"${isGlobalSynced ? ' (Synced with global Selections)' : ''}`,
+        )}
         className={`group flex w-full items-center gap-1 ${alignClass} rounded-xs px-1 py-0.5 text-left transition-colors ${
           isActive
             ? 'bg-emerald-100/90 text-emerald-950 font-semibold'
@@ -168,12 +173,12 @@ export function ExcelColumnFilterHeader({
         <span className="truncate leading-tight">{label}</span>
         <span className="inline-flex items-center gap-0.5 shrink-0">
           {sortDirection === 'asc' && (
-            <span className="text-[9px] font-bold text-blue-700" aria-label="升序">
+            <span className="text-[9px] font-bold text-blue-700" aria-label={tx('升序', 'Ascending')}>
               ↑
             </span>
           )}
           {sortDirection === 'desc' && (
-            <span className="text-[9px] font-bold text-blue-700" aria-label="降序">
+            <span className="text-[9px] font-bold text-blue-700" aria-label={tx('降序', 'Descending')}>
               ↓
             </span>
           )}
@@ -201,7 +206,7 @@ export function ExcelColumnFilterHeader({
           <div
             ref={popoverRef}
             role="dialog"
-            aria-label={`${label} 表头筛选`}
+            aria-label={tx(`${label} 表头筛选`, `${label} column filter`)}
             style={{
               position: 'fixed',
               top: pos.top,
@@ -216,13 +221,15 @@ export function ExcelColumnFilterHeader({
               <div className="min-w-0">
                 <div className="font-semibold text-slate-900 truncate">{label}</div>
                 <div className="text-[10px] text-slate-500">
-                  {isGlobalSynced ? '全局联动筛选 · 绿/白/灰' : '表头列筛选 · 类 Excel'}
+                  {isGlobalSynced
+                    ? tx('全局联动筛选 · 绿/白/灰', 'Global Synced · Green/White/Gray')
+                    : tx('表头列筛选 · 类 Excel', 'Excel-style Column Filter')}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="关闭筛选框"
+                aria-label={tx('关闭筛选框', 'Close filter popover')}
                 className="rounded p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
               >
                 <X className="h-3.5 w-3.5" />
@@ -238,15 +245,15 @@ export function ExcelColumnFilterHeader({
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={`搜索 ${label}...`}
-                  aria-label={`搜索 ${label}`}
+                  placeholder={tx(`搜索 ${label}...`, `Search ${label}...`)}
+                  aria-label={tx(`搜索 ${label}`, `Search ${label}`)}
                   className="w-full rounded border border-slate-300 bg-white py-1 pl-7 pr-6 text-[11px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    aria-label="清空搜索词"
+                    aria-label={tx('清空搜索词', 'Clear search')}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                   >
                     <X className="h-3 w-3" />
@@ -271,7 +278,7 @@ export function ExcelColumnFilterHeader({
                         }`}
                       >
                         <ArrowDownAZ className="h-3 w-3" />
-                        升序
+                        {tx('升序', 'Asc')}
                       </button>
                       <button
                         type="button"
@@ -285,7 +292,7 @@ export function ExcelColumnFilterHeader({
                         }`}
                       >
                         <ArrowUpZA className="h-3 w-3" />
-                        降序
+                        {tx('降序', 'Desc')}
                       </button>
                     </>
                   )}
@@ -300,7 +307,7 @@ export function ExcelColumnFilterHeader({
                       }}
                       className="text-blue-700 hover:underline font-medium"
                     >
-                      全选命中
+                      {tx('全选命中', 'Select Matches')}
                     </button>
                   )}
                   <button
@@ -311,7 +318,7 @@ export function ExcelColumnFilterHeader({
                     }}
                     className="text-red-700 hover:underline disabled:text-slate-300 disabled:no-underline font-medium"
                   >
-                    清除筛选
+                    {tx('清除筛选', 'Clear')}
                   </button>
                 </div>
               </div>
@@ -348,7 +355,7 @@ export function ExcelColumnFilterHeader({
                       >
                         <Check className="h-2.5 w-2.5" />
                       </span>
-                      <span className="truncate">{opt.value || '(空白)'}</span>
+                      <span className="truncate">{opt.value || tx('(空白)', '(Blank)')}</span>
                     </span>
                     <span className="font-mono text-[10px] opacity-70 tabular-nums shrink-0">
                       {opt.count}
@@ -359,7 +366,7 @@ export function ExcelColumnFilterHeader({
 
               {filteredOptions.length === 0 && (
                 <div className="px-3 py-5 text-center text-[11px] text-slate-400">
-                  无匹配值
+                  {tx('无匹配值', 'No matching values')}
                 </div>
               )}
             </div>
@@ -367,7 +374,8 @@ export function ExcelColumnFilterHeader({
             {/* Footer Status */}
             <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] text-slate-500 tabular-nums">
               <span>
-                已选 <strong className="text-slate-800">{activeCount}</strong> · 可选{' '}
+                {tx('已选', 'Selected')} <strong className="text-slate-800">{activeCount}</strong> ·{' '}
+                {tx('可选', 'Possible')}{' '}
                 <strong className="text-slate-800">{possibleCount}</strong> / {options.length}
               </span>
               <button
@@ -375,7 +383,7 @@ export function ExcelColumnFilterHeader({
                 onClick={() => setOpen(false)}
                 className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-slate-700"
               >
-                完成
+                {tx('完成', 'Done')}
               </button>
             </div>
           </div>,

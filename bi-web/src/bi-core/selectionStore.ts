@@ -5,6 +5,7 @@ import type {
   SalesSubView,
   SelectionState,
 } from './types';
+import type { BiLocale } from './i18n';
 
 export const DIMENSION_LABELS: Record<DimensionKey, string> = {
   company: 'Company',
@@ -47,6 +48,10 @@ export const DIMENSION_LABELS: Record<DimensionKey, string> = {
   nextLevel: 'NextLevel',
   wirelessCharge: 'Wireless Charge',
 };
+
+function joinDimNames(dims: DimensionKey[], locale: BiLocale): string {
+  return dims.map((d) => DIMENSION_LABELS[d]).join(locale === 'en' ? ', ' : '、');
+}
 
 export function cloneSnapshot(snap: FilterSnapshot): FilterSnapshot {
   const include: Partial<Record<DimensionKey, string[]>> = {};
@@ -91,7 +96,7 @@ function pushHistory(state: SelectionState, nextSnap: FilterSnapshot, notice: st
   const cleanSnap = cloneSnapshot(nextSnap);
   const trimmedHistory = state.history.slice(0, state.pointer + 1);
   trimmedHistory.push(cleanSnap);
-  // 最多保留 40 步历史栈
+  // Keep up to 40 history steps
   const capped = trimmedHistory.length > 40 ? trimmedHistory.slice(trimmedHistory.length - 40) : trimmedHistory;
   return {
     ...state,
@@ -127,11 +132,15 @@ export function setCompanySelection(
   state: SelectionState,
   company: 'ALL' | 'SMI' | 'FFI',
   reconcile?: HierarchyReconciler,
+  locale: BiLocale = 'zh',
 ): SelectionState {
+  const isEn = locale === 'en';
   if (state.locked.includes('company') && state.company !== company) {
     return {
       ...state,
-      notice: 'Company 维度已锁定，请先解锁后再切换公司',
+      notice: isEn
+        ? 'Company dimension is locked. Unlock it before switching companies.'
+        : 'Company 维度已锁定，请先解锁后再切换公司',
       flashingLockedDims: ['company'],
     };
   }
@@ -142,19 +151,22 @@ export function setCompanySelection(
 
   if (reconcile && company !== 'ALL') {
     const result = reconcile(candidate, 'company', state.locked);
+    const companyLabel = company === 'FFI' ? 'Fusion' : 'Southern Motion';
     if (result.blockedByLockedDims.length > 0) {
-      const names = result.blockedByLockedDims.map((d) => DIMENSION_LABELS[d]).join('、');
+      const names = joinDimNames(result.blockedByLockedDims, locale);
       return {
         ...state,
-        notice: `无法切换 Company 为「${company === 'FFI' ? 'Fusion' : 'Southern Motion'}」：与已锁定子级维度（${names}）冲突，请先解锁`,
+        notice: isEn
+          ? `Cannot switch Company to "${companyLabel}": conflicts with locked child dimensions (${names}). Please unlock first.`
+          : `无法切换 Company 为「${companyLabel}」：与已锁定子级维度（${names}）冲突，请先解锁`,
         flashingLockedDims: result.blockedByLockedDims,
       };
     }
     const prunedNotice =
       result.prunedDims.length > 0
-        ? `切换 Company 为 ${company === 'FFI' ? 'Fusion' : 'Southern Motion'}，已联动清除不兼容子级筛选（${result.prunedDims
-            .map((d) => DIMENSION_LABELS[d])
-            .join('、')}）`
+        ? isEn
+          ? `Switched Company to ${companyLabel} and cleared incompatible child filters (${joinDimNames(result.prunedDims, locale)}).`
+          : `切换 Company 为 ${companyLabel}，已联动清除不兼容子级筛选（${joinDimNames(result.prunedDims, locale)}）`
         : null;
     return pushHistory(state, result.snapshot, prunedNotice);
   }
@@ -168,6 +180,7 @@ export interface ToggleValueOptions {
   isExcludedGray?: boolean;
   conflictingDims?: DimensionKey[];
   reconcile?: HierarchyReconciler;
+  locale?: BiLocale;
 }
 
 export function toggleDimensionValue(
@@ -176,6 +189,9 @@ export function toggleDimensionValue(
   value: string,
   options: ToggleValueOptions = {},
 ): SelectionState {
+  const locale: BiLocale = options.locale ?? 'zh';
+  const isEn = locale === 'en';
+
   if (dim === 'company') {
     const nextCompany =
       value === 'SMI' || value === 'FFI'
@@ -183,33 +199,34 @@ export function toggleDimensionValue(
           ? 'ALL'
           : value
         : 'ALL';
-    return setCompanySelection(state, nextCompany, options.reconcile);
+    return setCompanySelection(state, nextCompany, options.reconcile, locale);
   }
 
-  // 若维度本身被锁定，阻止修改并闪烁锁定图标
   if (state.locked.includes(dim)) {
     return {
       ...state,
-      notice: `${DIMENSION_LABELS[dim]} 已锁定，请先解锁再修改筛选`,
+      notice: isEn
+        ? `${DIMENSION_LABELS[dim]} is locked. Unlock it before modifying filters.`
+        : `${DIMENSION_LABELS[dim]} 已锁定，请先解锁再修改筛选`,
       flashingLockedDims: [dim],
     };
   }
 
   const next = extractSnapshot(state);
 
-  // 点击灰色（Excluded）项时的 QlikView 冲突自动解除逻辑
   if (options.isExcludedGray && options.conflictingDims && options.conflictingDims.length > 0) {
     const lockedConflicts = options.conflictingDims.filter((d) => state.locked.includes(d));
     if (lockedConflicts.length > 0) {
-      const names = lockedConflicts.map((d) => DIMENSION_LABELS[d]).join('、');
+      const names = joinDimNames(lockedConflicts, locale);
       return {
         ...state,
-        notice: `无法选择「${value}」：与已锁定维度（${names}）冲突，请先解锁`,
+        notice: isEn
+          ? `Cannot select "${value}": conflicts with locked dimensions (${names}). Please unlock first.`
+          : `无法选择「${value}」：与已锁定维度（${names}）冲突，请先解锁`,
         flashingLockedDims: lockedConflicts,
       };
     }
 
-    // 自动清空未锁定的冲突维度
     const clearedNames: string[] = [];
     for (const conflictDim of options.conflictingDims) {
       if (conflictDim === 'company') {
@@ -226,15 +243,15 @@ export function toggleDimensionValue(
     return pushHistory(
       state,
       next,
-      `已自动清除冲突筛选（${clearedNames.join('、')}）并选中 ${DIMENSION_LABELS[dim]}: ${value}`,
+      isEn
+        ? `Cleared conflicting filters (${clearedNames.join(', ')}) and selected ${DIMENSION_LABELS[dim]}: ${value}`
+        : `已自动清除冲突筛选（${clearedNames.join('、')}）并选中 ${DIMENSION_LABELS[dim]}: ${value}`,
     );
   }
 
-  // 常规白/绿点击切换
   const current = next.include[dim] ?? [];
   const exists = current.includes(value);
 
-  // 若该值在 exclude 中，先移出 exclude
   if (next.exclude[dim]?.includes(value)) {
     const remEx = next.exclude[dim]!.filter((v) => v !== value);
     if (remEx.length > 0) next.exclude[dim] = remEx;
@@ -242,7 +259,6 @@ export function toggleDimensionValue(
   }
 
   if (options.singleSelect && !options.multi) {
-    // QlikView 单选模式（Sales / Fiscal 年月季度等）：点同一唯一选中项则取消，点第二项则替换为单选
     if (exists && current.length === 1) {
       delete next.include[dim];
     } else {
@@ -263,22 +279,23 @@ export function toggleDimensionValue(
     }
   }
 
-  // 父子集合联动校验（切换父级或单选替换时自动裁剪不兼容子级/冲突维度）
   if (options.reconcile && (next.include[dim]?.length ?? 0) > 0) {
     const reconciled = options.reconcile(next, dim, state.locked);
     if (reconciled.blockedByLockedDims.length > 0) {
-      const names = reconciled.blockedByLockedDims.map((d) => DIMENSION_LABELS[d]).join('、');
+      const names = joinDimNames(reconciled.blockedByLockedDims, locale);
       return {
         ...state,
-        notice: `无法选择「${value}」：与已锁定维度（${names}）冲突，请先解锁`,
+        notice: isEn
+          ? `Cannot select "${value}": conflicts with locked dimensions (${names}). Please unlock first.`
+          : `无法选择「${value}」：与已锁定维度（${names}）冲突，请先解锁`,
         flashingLockedDims: reconciled.blockedByLockedDims,
       };
     }
     const notice =
       reconciled.prunedDims.length > 0
-        ? `已联动清除不兼容关联筛选（${reconciled.prunedDims
-            .map((d) => DIMENSION_LABELS[d])
-            .join('、')}）`
+        ? isEn
+          ? `Cleared incompatible associative filters (${joinDimNames(reconciled.prunedDims, locale)}).`
+          : `已联动清除不兼容关联筛选（${joinDimNames(reconciled.prunedDims, locale)}）`
         : null;
     return pushHistory(state, reconciled.snapshot, notice);
   }
@@ -291,11 +308,15 @@ export function setDimensionExclusion(
   dim: DimensionKey,
   excludedValues: string[],
   reconcile?: HierarchyReconciler,
+  locale: BiLocale = 'zh',
 ): SelectionState {
+  const isEn = locale === 'en';
   if (state.locked.includes(dim)) {
     return {
       ...state,
-      notice: `${DIMENSION_LABELS[dim]} 已锁定，无法设置 NOT 反选`,
+      notice: isEn
+        ? `${DIMENSION_LABELS[dim]} is locked. Cannot apply NOT exclusion.`
+        : `${DIMENSION_LABELS[dim]} 已锁定，无法设置 NOT 反选`,
       flashingLockedDims: [dim],
     };
   }
@@ -309,10 +330,12 @@ export function setDimensionExclusion(
   if (reconcile && excludedValues.length > 0) {
     const reconciled = reconcile(next, dim, state.locked);
     if (reconciled.blockedByLockedDims.length > 0) {
-      const names = reconciled.blockedByLockedDims.map((d) => DIMENSION_LABELS[d]).join('、');
+      const names = joinDimNames(reconciled.blockedByLockedDims, locale);
       return {
         ...state,
-        notice: `无法设置 NOT 反选：与已锁定维度（${names}）冲突，请先解锁`,
+        notice: isEn
+          ? `Cannot apply NOT exclusion: conflicts with locked dimensions (${names}). Please unlock first.`
+          : `无法设置 NOT 反选：与已锁定维度（${names}）冲突，请先解锁`,
         flashingLockedDims: reconciled.blockedByLockedDims,
       };
     }
@@ -321,11 +344,18 @@ export function setDimensionExclusion(
   return pushHistory(state, next);
 }
 
-export function clearDimension(state: SelectionState, dim: DimensionKey): SelectionState {
+export function clearDimension(
+  state: SelectionState,
+  dim: DimensionKey,
+  locale: BiLocale = 'zh',
+): SelectionState {
   if (state.locked.includes(dim)) {
     return {
       ...state,
-      notice: `${DIMENSION_LABELS[dim]} 已锁定，请先解锁`,
+      notice:
+        locale === 'en'
+          ? `${DIMENSION_LABELS[dim]} is locked. Unlock it first.`
+          : `${DIMENSION_LABELS[dim]} 已锁定，请先解锁`,
       flashingLockedDims: [dim],
     };
   }
@@ -339,7 +369,11 @@ export function clearDimension(state: SelectionState, dim: DimensionKey): Select
   return pushHistory(state, next);
 }
 
-export function clearAllUnlocked(state: SelectionState): SelectionState {
+export function clearAllUnlocked(
+  state: SelectionState,
+  locale: BiLocale = 'zh',
+): SelectionState {
+  const isEn = locale === 'en';
   const baseline = state.clearState ? cloneSnapshot(state.clearState) : null;
   const next = extractSnapshot(state);
 
@@ -371,16 +405,27 @@ export function clearAllUnlocked(state: SelectionState): SelectionState {
 
   const notice = baseline
     ? state.locked.length > 0
-      ? '已恢复至自定义 Clear State 基准（已保留锁定条件）'
-      : '已恢复至自定义 Clear State 基准'
+      ? isEn
+        ? 'Restored custom Clear State baseline (locked filters preserved).'
+        : '已恢复至自定义 Clear State 基准（已保留锁定条件）'
+      : isEn
+        ? 'Restored custom Clear State baseline.'
+        : '已恢复至自定义 Clear State 基准'
     : state.locked.length > 0
-      ? '已清除全部未锁定筛选（已保留锁定条件）'
-      : '已清除全部筛选条件';
+      ? isEn
+        ? 'Cleared all unlocked filters (locked filters preserved).'
+        : '已清除全部未锁定筛选（已保留锁定条件）'
+      : isEn
+        ? 'Cleared all active filters.'
+        : '已清除全部筛选条件';
 
   return pushHistory(state, next, notice);
 }
 
-export function clearAllIncludingLocked(state: SelectionState): SelectionState {
+export function clearAllIncludingLocked(
+  state: SelectionState,
+  locale: BiLocale = 'zh',
+): SelectionState {
   const emptySnap: FilterSnapshot = {
     company: 'ALL',
     include: {},
@@ -389,7 +434,9 @@ export function clearAllIncludingLocked(state: SelectionState): SelectionState {
   const nextState = pushHistory(
     { ...state, locked: [] },
     emptySnap,
-    '已强制清空全部筛选条件（含已锁定维度）',
+    locale === 'en'
+      ? 'Force-cleared all selections (including locked dimensions).'
+      : '已强制清空全部筛选条件（含已锁定维度）',
   );
   return {
     ...nextState,
@@ -397,21 +444,33 @@ export function clearAllIncludingLocked(state: SelectionState): SelectionState {
   };
 }
 
-export function setClearState(state: SelectionState): SelectionState {
+export function setClearState(
+  state: SelectionState,
+  locale: BiLocale = 'zh',
+): SelectionState {
   const snap = extractSnapshot(state);
   return {
     ...state,
     clearState: snap,
-    notice: '已将当前筛选组合设为 Clear State 基准（执行 Clear 时将自动回到此状态）',
+    notice:
+      locale === 'en'
+        ? 'Saved current filters as Clear State baseline (Clear will restore this state).'
+        : '已将当前筛选组合设为 Clear State 基准（执行 Clear 时将自动回到此状态）',
     flashingLockedDims: [],
   };
 }
 
-export function resetClearState(state: SelectionState): SelectionState {
+export function resetClearState(
+  state: SelectionState,
+  locale: BiLocale = 'zh',
+): SelectionState {
   return {
     ...state,
     clearState: null,
-    notice: '已重置 Clear State 基准（Clear 将恢复为清空全部未锁定条件）',
+    notice:
+      locale === 'en'
+        ? 'Reset Clear State baseline (Clear will remove all unlocked filters).'
+        : '已重置 Clear State 基准（Clear 将恢复为清空全部未锁定条件）',
     flashingLockedDims: [],
   };
 }
@@ -426,7 +485,10 @@ export function hydrateClearState(
   };
 }
 
-export function lockAllActiveSelections(state: SelectionState): SelectionState {
+export function lockAllActiveSelections(
+  state: SelectionState,
+  locale: BiLocale = 'zh',
+): SelectionState {
   const activeDims = new Set<DimensionKey>(state.locked);
   if (state.company !== 'ALL') activeDims.add('company');
   for (const d of Object.keys(state.include) as DimensionKey[]) {
@@ -435,19 +497,30 @@ export function lockAllActiveSelections(state: SelectionState): SelectionState {
   for (const d of Object.keys(state.exclude) as DimensionKey[]) {
     if ((state.exclude[d]?.length ?? 0) > 0) activeDims.add(d);
   }
+  const isEn = locale === 'en';
   return {
     ...state,
     locked: Array.from(activeDims),
-    notice: activeDims.size > 0 ? `已锁定 ${activeDims.size} 项当前筛选条件` : '当前无可锁定的筛选条件',
+    notice:
+      activeDims.size > 0
+        ? isEn
+          ? `Locked ${activeDims.size} active filter(s).`
+          : `已锁定 ${activeDims.size} 项当前筛选条件`
+        : isEn
+          ? 'No active filters to lock.'
+          : '当前无可锁定的筛选条件',
     flashingLockedDims: [],
   };
 }
 
-export function unlockAllSelections(state: SelectionState): SelectionState {
+export function unlockAllSelections(
+  state: SelectionState,
+  locale: BiLocale = 'zh',
+): SelectionState {
   return {
     ...state,
     locked: [],
-    notice: '已解除全部筛选锁定',
+    notice: locale === 'en' ? 'Unlocked all active filters.' : '已解除全部筛选锁定',
     flashingLockedDims: [],
   };
 }
@@ -489,8 +562,13 @@ export function applyBookmarkSnapshot(
   state: SelectionState,
   snapshot: FilterSnapshot,
   bookmarkName: string,
+  locale: BiLocale = 'zh',
 ): SelectionState {
-  return pushHistory(state, snapshot, `已应用书签：${bookmarkName}`);
+  return pushHistory(
+    state,
+    snapshot,
+    locale === 'en' ? `Applied bookmark: ${bookmarkName}` : `已应用书签：${bookmarkName}`,
+  );
 }
 
 export function setActiveSheet(state: SelectionState, sheet: BiTabId): SelectionState {

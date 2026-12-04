@@ -53,6 +53,7 @@ import {
   buildObjectContextMenuItems,
 } from './QlikContextMenu';
 import { getSkinPalette } from './skinStyles';
+import { useBiI18n } from '../bi-core/I18nContext';
 
 export interface FreeformPanelDef {
   id: string;
@@ -107,6 +108,7 @@ export function FreeformCanvas({
   anchoredDock,
   contextBridge,
 }: FreeformCanvasProps) {
+  const { locale, tx } = useBiI18n();
   const palette = getSkinPalette(skin);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [canvasWidth, setCanvasWidth] = useState<number>(baseWidth);
@@ -226,8 +228,8 @@ export function FreeformCanvas({
     setLayoutHistory(remaining);
     setLayout(previous);
     schedulePersist(previous);
-    contextBridge?.onNotify('已撤销上一步画布布局调整');
-  }, [schedulePersist, contextBridge]);
+    contextBridge?.onNotify(tx('已撤销上一步画布布局调整', 'Undid last canvas layout change'));
+  }, [schedulePersist, contextBridge, tx]);
 
   // Drag state stored in ref to avoid re-renders on pointermove setup
   const interactionRef = useRef<{
@@ -464,6 +466,7 @@ export function FreeformCanvas({
 
     if (contextMenu.kind === 'canvas') {
       const items = buildCanvasContextMenuItems({
+        locale,
         canGoBack: contextBridge.canGoBack,
         canUndoLayout: layoutHistory.length > 0,
         hasClearState: contextBridge.hasClearState,
@@ -518,13 +521,21 @@ export function FreeformCanvas({
       }
       const ok = exportPanelChartPng(panel.id, `${sheetId}_${panel.id}`);
       if (ok) {
-        contextBridge.onNotify(`已导出图表高清 PNG：${panelTitle}`);
+        contextBridge.onNotify(
+          tx(`已导出图表高清 PNG：${panelTitle}`, `Exported chart PNG: ${panelTitle}`),
+        );
       } else {
-        contextBridge.onNotify('当前对象不含可导出的图表画布或数据表');
+        contextBridge.onNotify(
+          tx(
+            '当前对象不含可导出的图表画布或数据表',
+            'This object has no exportable chart canvas or data table',
+          ),
+        );
       }
     };
 
     const items = buildObjectContextMenuItems({
+      locale,
       noteCount,
       detachable: Boolean(caps?.detachable && caps?.onToggleDetach),
       isDetached: Boolean(caps?.isDetached),
@@ -539,7 +550,9 @@ export function FreeformCanvas({
       onClearAllSelections: contextBridge.onClearAllIncludingLocked,
       onPrint: () => {
         const ok = printPanelById(panel.id);
-        if (!ok) contextBridge.onNotify('无法定位打印对象');
+        if (!ok) {
+          contextBridge.onNotify(tx('无法定位打印对象', 'Unable to locate target object to print'));
+        }
       },
       onSendToExcel: () => {
         if (caps?.exportExcel) {
@@ -557,6 +570,8 @@ export function FreeformCanvas({
   }, [
     contextMenu,
     contextBridge,
+    locale,
+    tx,
     layoutHistory.length,
     sheetId,
     locked,
@@ -628,7 +643,10 @@ export function FreeformCanvas({
         <div className="flex items-center gap-1.5 min-w-0">
           <GripHorizontal className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           <span className="truncate">
-            自由画布：支持拖动移动、边缘拉伸、点击置顶，以及空白区 / 卡片内右键 QlikView 菜单
+            {tx(
+              '自由画布：支持拖动移动、边缘拉伸、点击置顶，以及空白区 / 卡片内右键 QlikView 菜单',
+              'Freeform Canvas: Drag to move, resize edges, bring to front, or right-click sheet/cards for QlikView menus',
+            )}
           </span>
         </div>
 
@@ -639,10 +657,10 @@ export function FreeformCanvas({
               onClick={handleUndoLayout}
               data-testid={`canvas-undo-${sheetId}`}
               className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-              title="撤销上一步画布排版改动 (Undo Layout)"
+              title={tx('撤销上一步画布排版改动 (Undo Layout)', 'Undo last canvas layout change')}
             >
               <Undo2 className="h-3 w-3 text-slate-600" />
-              撤销布局 ({layoutHistory.length})
+              {tx(`撤销布局 (${layoutHistory.length})`, `Undo Layout (${layoutHistory.length})`)}
             </button>
           )}
 
@@ -652,10 +670,13 @@ export function FreeformCanvas({
             disabled={locked}
             data-testid={`canvas-cascade-${sheetId}`}
             className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors whitespace-nowrap"
-            title="将当前页所有卡片与表格按层叠窗口方式斜向平铺"
+            title={tx(
+              '将当前页所有卡片与表格按层叠窗口方式斜向平铺',
+              'Arrange all cards and tables in a diagonal cascade',
+            )}
           >
             <Layers className="h-3 w-3 text-blue-700" />
-            一键层叠
+            {tx('一键层叠', 'Cascade')}
           </button>
 
           <button
@@ -663,10 +684,10 @@ export function FreeformCanvas({
             onClick={handleReset}
             data-testid={`canvas-reset-${sheetId}`}
             className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-            title="还原默认对齐布局"
+            title={tx('还原默认对齐布局', 'Restore default aligned layout')}
           >
             <RotateCcw className="h-3 w-3 text-slate-600" />
-            重置排版
+            {tx('重置排版', 'Reset Layout')}
           </button>
 
           <button
@@ -678,10 +699,14 @@ export function FreeformCanvas({
                 ? 'border-amber-300 bg-amber-50 text-amber-800'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
             }`}
-            title={locked ? '已锁定卡片位置，点击解锁拖拽' : '点击锁定当前布局防止误拖'}
+            title={
+              locked
+                ? tx('已锁定卡片位置，点击解锁拖拽', 'Layout is locked; click to unlock drag/resize')
+                : tx('点击锁定当前布局防止误拖', 'Lock current layout to prevent accidental dragging')
+            }
           >
             {locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-            {locked ? '布局已锁定' : '自由拖拽中'}
+            {locked ? tx('布局已锁定', 'Layout Locked') : tx('自由拖拽中', 'Free Drag')}
           </button>
         </div>
       </div>
@@ -735,8 +760,14 @@ export function FreeformCanvas({
                   aria-label={panel.title}
                   title={
                     isMin
-                      ? `${panel.title}（已折叠 · 点击切换视图或拖拽移动，点击右侧按钮展开）`
-                      : `${panel.title}（点击切换视图 · 按住拖拽自由移动 · 右侧可折叠/置底）`
+                      ? tx(
+                          `${panel.title}（已折叠 · 点击切换视图或拖拽移动，点击右侧按钮展开）`,
+                          `${panel.title} (Collapsed · click to switch view, drag to move, or expand on right)`,
+                        )
+                      : tx(
+                          `${panel.title}（点击切换视图 · 按住拖拽自由移动 · 右侧可折叠/置底）`,
+                          `${panel.title} (Click to switch view · hold to drag · fold or send to back on right)`,
+                        )
                   }
                   onPointerDown={(e) => startTileInteraction(panel, e)}
                   onPointerMove={handlePointerMove}
@@ -780,8 +811,8 @@ export function FreeformCanvas({
                           e.stopPropagation();
                           updateLayout((prev) => sendPanelToBack(prev, panel.id), true);
                         }}
-                        aria-label={`置底 ${panel.title}`}
-                        title="置于底层"
+                        aria-label={tx(`置底 ${panel.title}`, `Send ${panel.title} to back`)}
+                        title={tx('置于底层', 'Send to back')}
                         className="p-0.5 rounded hover:bg-black/25 transition-colors"
                       >
                         <ArrowDownToLine className="h-2.5 w-2.5" />
@@ -794,8 +825,12 @@ export function FreeformCanvas({
                         e.stopPropagation();
                         updateLayout((prev) => togglePanelMinimized(prev, panel.id), true);
                       }}
-                      aria-label={isMin ? `展开 ${panel.title}` : `折叠 ${panel.title}`}
-                      title={isMin ? '展开按钮' : '折叠为小图标'}
+                      aria-label={
+                        isMin
+                          ? tx(`展开 ${panel.title}`, `Expand ${panel.title}`)
+                          : tx(`折叠 ${panel.title}`, `Collapse ${panel.title}`)
+                      }
+                      title={isMin ? tx('展开按钮', 'Expand button') : tx('折叠为小图标', 'Collapse to icon')}
                       className="p-0.5 rounded hover:bg-black/25 transition-colors"
                     >
                       {isMin ? (
@@ -814,7 +849,7 @@ export function FreeformCanvas({
                       data-tile-control="true"
                       role="separator"
                       aria-orientation="vertical"
-                      aria-label={`从左侧调整 ${panel.title} 宽度`}
+                      aria-label={tx(`从左侧调整 ${panel.title} 宽度`, `Resize ${panel.title} width from left`)}
                       onPointerDown={(e) => startResize(panel.id, 'resize-w', e)}
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
@@ -825,7 +860,7 @@ export function FreeformCanvas({
                       data-tile-control="true"
                       role="separator"
                       aria-orientation="vertical"
-                      aria-label={`调整 ${panel.title} 宽度`}
+                      aria-label={tx(`调整 ${panel.title} 宽度`, `Resize ${panel.title} width`)}
                       onPointerDown={(e) => startResize(panel.id, 'resize-e', e)}
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
@@ -836,7 +871,7 @@ export function FreeformCanvas({
                       data-tile-control="true"
                       role="separator"
                       aria-orientation="horizontal"
-                      aria-label={`调整 ${panel.title} 高度`}
+                      aria-label={tx(`调整 ${panel.title} 高度`, `Resize ${panel.title} height`)}
                       onPointerDown={(e) => startResize(panel.id, 'resize-s', e)}
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
@@ -847,13 +882,13 @@ export function FreeformCanvas({
                       data-tile-control="true"
                       data-resize-handle={panel.id}
                       role="separator"
-                      aria-label={`自由缩放 ${panel.title}`}
+                      aria-label={tx(`自由缩放 ${panel.title}`, `Resize ${panel.title}`)}
                       onPointerDown={(e) => startResize(panel.id, 'resize-se', e)}
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
                       onPointerCancel={handlePointerUp}
                       className="absolute right-0 bottom-0 h-2.5 w-2.5 cursor-nwse-resize"
-                      title="拖拽缩放按钮宽高"
+                      title={tx('拖拽缩放按钮宽高', 'Drag to resize button')}
                     />
                   </>
                 )}
@@ -930,7 +965,10 @@ export function FreeformCanvas({
                         panel.contextCapabilities?.onToggleDetach?.();
                       }}
                       data-testid={`detached-badge-${panel.id}`}
-                      title="已冻结对比（不随筛选变化），点击恢复联动 (Attach)"
+                      title={tx(
+                        '已冻结对比（不随筛选变化），点击恢复联动 (Attach)',
+                        'Detached snapshot (frozen from filters); click to re-attach',
+                      )}
                       className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-300 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-950 hover:bg-amber-200"
                     >
                       <Pin className="h-2.5 w-2.5" />
@@ -949,7 +987,10 @@ export function FreeformCanvas({
                         );
                       }}
                       data-testid={`notes-badge-${panel.id}`}
-                      title={`查看 ${panelNoteCount} 条协同批注`}
+                      title={tx(
+                        `查看 ${panelNoteCount} 条协同批注`,
+                        `View ${panelNoteCount} collaborative note(s)`,
+                      )}
                       className="inline-flex shrink-0 items-center gap-0.5 rounded bg-yellow-200 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-900 hover:bg-yellow-100"
                     >
                       <StickyNote className="h-2.5 w-2.5 text-amber-800" />
@@ -969,8 +1010,8 @@ export function FreeformCanvas({
                           e.stopPropagation();
                           updateLayout((prev) => sendPanelToBack(prev, panel.id), true, true);
                         }}
-                        aria-label={`置底 ${panel.title}`}
-                        title="置于底层 (Send to Back)"
+                        aria-label={tx(`置底 ${panel.title}`, `Send ${panel.title} to back`)}
+                        title={tx('置于底层 (Send to Back)', 'Send to Back')}
                         className="p-0.5 rounded hover:bg-black/20 transition-colors"
                       >
                         <ArrowDownToLine className="h-3 w-3" />
@@ -982,8 +1023,12 @@ export function FreeformCanvas({
                           e.stopPropagation();
                           updateLayout((prev) => togglePanelMinimized(prev, panel.id), true, true);
                         }}
-                        aria-label={isMin ? `展开 ${panel.title}` : `最小化 ${panel.title}`}
-                        title={isMin ? '展开卡片' : '最小化折叠'}
+                        aria-label={
+                          isMin
+                            ? tx(`展开 ${panel.title}`, `Expand ${panel.title}`)
+                            : tx(`最小化 ${panel.title}`, `Minimize ${panel.title}`)
+                        }
+                        title={isMin ? tx('展开卡片', 'Expand card') : tx('最小化折叠', 'Minimize card')}
                         className="p-0.5 rounded hover:bg-black/20 transition-colors"
                       >
                         <Minimize2 className="h-3 w-3" />
@@ -995,8 +1040,12 @@ export function FreeformCanvas({
                           e.stopPropagation();
                           updateLayout((prev) => togglePanelMaximized(prev, panel.id), false);
                         }}
-                        aria-label={isMax ? `还原 ${panel.title}` : `最大化 ${panel.title}`}
-                        title={isMax ? '还原尺寸' : '最大化铺满画布'}
+                        aria-label={
+                          isMax
+                            ? tx(`还原 ${panel.title}`, `Restore ${panel.title}`)
+                            : tx(`最大化 ${panel.title}`, `Maximize ${panel.title}`)
+                        }
+                        title={isMax ? tx('还原尺寸', 'Restore size') : tx('最大化铺满画布', 'Maximize to canvas')}
                         className="p-0.5 rounded hover:bg-black/20 transition-colors"
                       >
                         <Maximize2 className="h-3 w-3" />
@@ -1021,7 +1070,7 @@ export function FreeformCanvas({
                   <div
                     role="separator"
                     aria-orientation="vertical"
-                    aria-label={`从左侧调整 ${panel.title} 宽度`}
+                    aria-label={tx(`从左侧调整 ${panel.title} 宽度`, `Resize ${panel.title} width from left`)}
                     onPointerDown={(e) => startResize(panel.id, 'resize-w', e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
@@ -1031,7 +1080,7 @@ export function FreeformCanvas({
                   <div
                     role="separator"
                     aria-orientation="vertical"
-                    aria-label={`调整 ${panel.title} 宽度`}
+                    aria-label={tx(`调整 ${panel.title} 宽度`, `Resize ${panel.title} width`)}
                     onPointerDown={(e) => startResize(panel.id, 'resize-e', e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
@@ -1041,7 +1090,7 @@ export function FreeformCanvas({
                   <div
                     role="separator"
                     aria-orientation="horizontal"
-                    aria-label={`调整 ${panel.title} 高度`}
+                    aria-label={tx(`调整 ${panel.title} 高度`, `Resize ${panel.title} height`)}
                     onPointerDown={(e) => startResize(panel.id, 'resize-s', e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
@@ -1050,24 +1099,24 @@ export function FreeformCanvas({
                   />
                   <div
                     role="separator"
-                    aria-label={`从左下角自由缩放 ${panel.title}`}
+                    aria-label={tx(`从左下角自由缩放 ${panel.title}`, `Resize ${panel.title} from bottom-left`)}
                     onPointerDown={(e) => startResize(panel.id, 'resize-sw', e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerUp}
                     className="absolute left-0 bottom-0 h-3 w-3 cursor-nesw-resize hover:bg-blue-500/30"
-                    title="从左下角拖拽缩放"
+                    title={tx('从左下角拖拽缩放', 'Drag bottom-left corner to resize')}
                   />
                   <div
                     data-resize-handle={panel.id}
                     role="separator"
-                    aria-label={`自由缩放 ${panel.title}`}
+                    aria-label={tx(`自由缩放 ${panel.title}`, `Resize ${panel.title}`)}
                     onPointerDown={(e) => startResize(panel.id, 'resize-se', e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerUp}
                     className="absolute right-0 bottom-0 h-3.5 w-3.5 cursor-nwse-resize flex items-end justify-end p-0.5 group"
-                    title="拖拽缩放卡片/表格宽高"
+                    title={tx('拖拽缩放卡片/表格宽高', 'Drag corner to resize card/table')}
                   >
                     <svg
                       viewBox="0 0 10 10"

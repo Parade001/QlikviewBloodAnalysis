@@ -20,6 +20,7 @@ import {
   DIMENSION_LABELS,
   getActiveSelectionEntries,
 } from '../bi-core/selectionStore';
+import { useBiI18n } from '../bi-core/I18nContext';
 import type { FreeformPanelDef } from './FreeformCanvas';
 import { getAssociativeCellClass, getSkinPalette } from './skinStyles';
 
@@ -178,6 +179,7 @@ export function useLeftFilterPanels({
   onClearDim,
   onToggleLockDim,
 }: LeftFilterRailProps): FreeformPanelDef[] {
+  const { tx } = useBiI18n();
   const [customerSearch, setCustomerSearch] = useState('');
   const [expandedDim, setExpandedDim] = useState<DimensionKey | null>(null);
   const [dimSearch, setDimSearch] = useState('');
@@ -238,7 +240,10 @@ export function useLeftFilterPanels({
           aria-expanded={isExpanded}
           title={
             parentHint
-              ? `${DIMENSION_LABELS[dim]}（子级，隶属 ${parentHint}）`
+              ? tx(
+                  `${DIMENSION_LABELS[dim]}（子级，隶属 ${parentHint}）`,
+                  `${DIMENSION_LABELS[dim]} (child of ${parentHint})`,
+                )
               : DIMENSION_LABELS[dim]
           }
           className={`flex w-full items-center justify-between gap-1 ${indentPadding} pr-2 py-1 text-left text-[11px] hover:bg-slate-50 transition-colors`}
@@ -262,7 +267,7 @@ export function useLeftFilterPanels({
             }`}
             title={
               inferredSingleVal
-                ? `唯一关联值: ${inferredSingleVal}`
+                ? tx(`唯一关联值: ${inferredSingleVal}`, `Single possible value: ${inferredSingleVal}`)
                 : summaryText || undefined
             }
           >
@@ -279,8 +284,8 @@ export function useLeftFilterPanels({
                 type="search"
                 value={dimSearch}
                 onChange={(e) => setDimSearch(e.target.value)}
-                placeholder={`筛选 ${DIMENSION_LABELS[dim]}...`}
-                aria-label={`筛选 ${DIMENSION_LABELS[dim]}`}
+                placeholder={tx(`筛选 ${DIMENSION_LABELS[dim]}...`, `Filter ${DIMENSION_LABELS[dim]}...`)}
+                aria-label={tx(`筛选 ${DIMENSION_LABELS[dim]}`, `Filter ${DIMENSION_LABELS[dim]}`)}
                 className="mb-1 w-full rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] focus:border-blue-600 focus:outline-none"
               />
             )}
@@ -303,7 +308,9 @@ export function useLeftFilterPanels({
                 </button>
               ))}
               {filteredItems.length === 0 && (
-                <div className="px-2 py-1.5 text-[11px] text-slate-400">无匹配项</div>
+                <div className="px-2 py-1.5 text-[11px] text-slate-400">
+                  {tx('无匹配项', 'No matches')}
+                </div>
               )}
             </div>
           </div>
@@ -315,7 +322,7 @@ export function useLeftFilterPanels({
   return [
     {
       id: 'rail-current-selections',
-      title: 'Current Selections',
+      title: tx('Current Selections 当前筛选', 'Current Selections'),
       headerRight: (
         <span className="text-[10px] tabular-nums opacity-90">{activeEntries.length}</span>
       ),
@@ -324,7 +331,7 @@ export function useLeftFilterPanels({
         <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 text-[11px]">
           {activeEntries.length === 0 ? (
             <div className="px-2 py-5 text-center text-slate-400">
-              未应用任何筛选（全量范围）
+              {tx('未应用任何筛选（全量范围）', 'No active filters (Full scope)')}
             </div>
           ) : (
             activeEntries.map((entry) => {
@@ -380,7 +387,7 @@ export function useLeftFilterPanels({
     },
     {
       id: 'rail-customer-name',
-      title: 'Customer Name',
+      title: tx('Customer Name 客户列表', 'Customer Name'),
       headerRight: (
         <span className="text-[10px] tabular-nums opacity-90">{filteredCustomers.length}</span>
       ),
@@ -393,8 +400,8 @@ export function useLeftFilterPanels({
               type="search"
               value={customerSearch}
               onChange={(e) => setCustomerSearch(e.target.value)}
-              placeholder="Fuse.js 模糊检索客户..."
-              aria-label="模糊检索客户名称"
+              placeholder={tx('模糊检索客户...', 'Fuzzy search customers...')}
+              aria-label={tx('模糊检索客户名称', 'Fuzzy search customer names')}
               className="w-full bg-transparent py-1 pl-6 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none"
             />
           </div>
@@ -419,7 +426,7 @@ export function useLeftFilterPanels({
             ))}
             {filteredCustomers.length === 0 && (
               <div className="px-2 py-4 text-center text-[11px] text-slate-400">
-                无匹配客户
+                {tx('无匹配客户', 'No matching customers')}
               </div>
             )}
           </div>
@@ -428,10 +435,10 @@ export function useLeftFilterPanels({
     },
     {
       id: 'rail-make-selections',
-      title: 'Make Selections',
+      title: tx('Make Selections 维度筛选', 'Make Selections'),
       headerRight: (
         <span className="text-[10px] opacity-90 whitespace-nowrap">
-          {MAKE_SELECTION_DIMS.length} 维度
+          {tx(`${MAKE_SELECTION_DIMS.length} 维度`, `${MAKE_SELECTION_DIMS.length} dims`)}
         </span>
       ),
       bodyClassName: 'flex flex-col overflow-hidden select-none',
@@ -443,7 +450,7 @@ export function useLeftFilterPanels({
     },
     {
       id: 'rail-locations',
-      title: 'Locations',
+      title: tx('Locations 区域', 'Locations'),
       headerRight: <span className="text-[10px] opacity-90">State / City</span>,
       bodyClassName: 'flex flex-col overflow-hidden select-none',
       content: (
@@ -456,12 +463,13 @@ export function useLeftFilterPanels({
 }
 
 export function LeftFilterRail(props: LeftFilterRailProps) {
+  const { tx } = useBiI18n();
   const palette = getSkinPalette(props.skin);
   const panels = useLeftFilterPanels(props);
 
   return (
     <aside
-      aria-label="左侧全局筛选栏"
+      aria-label={tx('左侧全局筛选栏', 'Left global filter rail')}
       className="w-full lg:w-[244px] shrink-0 space-y-2.5 select-none"
     >
       <BrandWordmark company={props.state.company} />

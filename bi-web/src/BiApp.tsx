@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Info, Loader2, X } from 'lucide-react';
 import type {
   BiSkin,
@@ -49,6 +49,8 @@ import {
   reconcileSelectionHierarchy,
 } from './bi-core/associativeEngine';
 import { biApi } from './bi-core/apiClient';
+import { BiI18nProvider, useBiI18n } from './bi-core/I18nContext';
+import { getSheetTabLabel } from './bi-core/i18n';
 import { TopToolbar } from './components/TopToolbar';
 import { SheetTabBar } from './components/SheetTabBar';
 import { useLeftFilterPanels } from './components/LeftFilterRail';
@@ -124,7 +126,11 @@ const ALL_ASSOCIATIVE_DIMS: DimensionKey[] = [
   'wirelessCharge',
 ];
 
-export function BiApp({ onOpenDocsPortal }: BiAppProps) {
+function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
+  const { locale, tx } = useBiI18n();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
+
   const [skin, setSkin] = useState<BiSkin>('classic-red');
   const [state, setState] = useState<SelectionState>(() => {
     const initial = createInitialSelectionState();
@@ -215,7 +221,9 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     if (bmParam) {
       try {
         const res = await biApi.getBookmarkById(bmParam);
-        setState((prev) => applyBookmarkSnapshot(prev, res.bookmark.stateJson, res.bookmark.name));
+        setState((prev) =>
+          applyBookmarkSnapshot(prev, res.bookmark.stateJson, res.bookmark.name, localeRef.current),
+        );
       } catch {
         // Ignore invalid or unauthorized deep-link bookmark id
       }
@@ -234,7 +242,13 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         await loadWorkspaceForPersona(defaultUser);
       } catch (err) {
         if (!cancelled) {
-          setInitError(err instanceof Error ? err.message : '无法连接到 BI Fastify 后台网关');
+          setInitError(
+            err instanceof Error
+              ? err.message
+              : localeRef.current === 'en'
+                ? 'Unable to connect to the BI Fastify gateway.'
+                : '无法连接到 BI Fastify 后台网关',
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -261,7 +275,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
         e.preventDefault();
-        setState((prev) => clearAllUnlocked(prev));
+        setState((prev) => clearAllUnlocked(prev, locale));
       } else if (e.shiftKey && e.key === 'ArrowLeft') {
         e.preventDefault();
         setState((prev) => goBackSelection(prev));
@@ -269,7 +283,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [locale]);
 
   const handleSwitchPersona = useCallback(
     async (username: string) => {
@@ -277,7 +291,13 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
       try {
         await loadWorkspaceForPersona(username);
       } catch (err) {
-        setInitError(err instanceof Error ? err.message : '切换角色失败');
+        setInitError(
+          err instanceof Error
+            ? err.message
+            : localeRef.current === 'en'
+              ? 'Failed to switch role'
+              : '切换角色失败',
+        );
       } finally {
         setSwitchingPersona(false);
       }
@@ -361,17 +381,18 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
           isExcludedGray,
           conflictingDims: conflicts,
           reconcile: reconcileHierarchy,
+          locale,
         });
       });
     },
-    [salesSlice, reconcileHierarchy],
+    [salesSlice, reconcileHierarchy, locale],
   );
 
   const handleSelectCompany = useCallback(
     (company: 'ALL' | 'SMI' | 'FFI') => {
-      setState((prev) => setCompanySelection(prev, company, reconcileHierarchy));
+      setState((prev) => setCompanySelection(prev, company, reconcileHierarchy, locale));
     },
-    [reconcileHierarchy],
+    [reconcileHierarchy, locale],
   );
 
   const handleCreateBookmark = useCallback(
@@ -382,9 +403,12 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         stateJson: extractSnapshot(state),
       });
       setBookmarks((prev) => [res.bookmark, ...prev]);
-      setState((prev) => ({ ...prev, notice: `已保存书签：${res.bookmark.name}` }));
+      setState((prev) => ({
+        ...prev,
+        notice: tx(`已保存书签：${res.bookmark.name}`, `Saved bookmark: ${res.bookmark.name}`),
+      }));
     },
-    [state],
+    [state, tx],
   );
 
   const handleDeleteBookmark = useCallback(async (bookmarkId: string) => {
@@ -392,9 +416,12 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     setBookmarks((prev) => prev.filter((b) => b.bookmarkId !== bookmarkId));
   }, []);
 
-  const handleApplyBookmark = useCallback((bm: BookmarkDto) => {
-    setState((prev) => applyBookmarkSnapshot(prev, bm.stateJson, bm.name));
-  }, []);
+  const handleApplyBookmark = useCallback(
+    (bm: BookmarkDto) => {
+      setState((prev) => applyBookmarkSnapshot(prev, bm.stateJson, bm.name, locale));
+    },
+    [locale],
+  );
 
   const handleMasterDataUpdated = useCallback(() => {
     if (!bootstrap) return;
@@ -420,7 +447,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
 
   const handleSetClearState = useCallback(() => {
     setState((prev) => {
-      const next = setClearState(prev);
+      const next = setClearState(prev, locale);
       try {
         window.localStorage.setItem(CLEAR_STATE_STORAGE_KEY, JSON.stringify(next.clearState));
       } catch {
@@ -428,16 +455,16 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
       }
       return next;
     });
-  }, []);
+  }, [locale]);
 
   const handleResetClearState = useCallback(() => {
-    setState((prev) => resetClearState(prev));
+    setState((prev) => resetClearState(prev, locale));
     try {
       window.localStorage.removeItem(CLEAR_STATE_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [locale]);
 
   const handleMailBookmarkLink = useCallback(async () => {
     const label = `${SHEET_TITLES[state.activeSheet]} Snapshot ${new Date()
@@ -458,17 +485,29 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     } catch (err) {
       setState((prev) => ({
         ...prev,
-        notice: err instanceof Error ? err.message : '生成书签链接失败',
+        notice:
+          err instanceof Error
+            ? err.message
+            : tx('生成书签链接失败', 'Failed to generate bookmark link'),
       }));
     }
-  }, [state]);
+  }, [state, tx]);
 
-  const handleCopyBookmarkLink = useCallback((bm: BookmarkDto) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('bookmark', bm.bookmarkId);
-    void navigator.clipboard?.writeText(url.toString()).catch(() => {});
-    setState((prev) => ({ ...prev, notice: `已复制书签「${bm.name}」直达链接` }));
-  }, []);
+  const handleCopyBookmarkLink = useCallback(
+    (bm: BookmarkDto) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('bookmark', bm.bookmarkId);
+      void navigator.clipboard?.writeText(url.toString()).catch(() => {});
+      setState((prev) => ({
+        ...prev,
+        notice: tx(
+          `已复制书签「${bm.name}」直达链接`,
+          `Copied direct link for bookmark "${bm.name}"`,
+        ),
+      }));
+    },
+    [tx],
+  );
 
   const handleCreateNote = useCallback(
     async (payload: {
@@ -486,16 +525,25 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         isShared: payload.isShared,
       });
       setNotes((prev) => [res.note, ...prev]);
-      setState((prev) => ({ ...prev, notice: '已保存对象批注' }));
+      setState((prev) => ({
+        ...prev,
+        notice: tx('已保存对象批注', 'Saved object note'),
+      }));
     },
-    [state],
+    [state, tx],
   );
 
-  const handleDeleteNote = useCallback(async (noteId: string) => {
-    await biApi.deleteNote(noteId);
-    setNotes((prev) => prev.filter((n) => n.noteId !== noteId));
-    setState((prev) => ({ ...prev, notice: '已删除批注' }));
-  }, []);
+  const handleDeleteNote = useCallback(
+    async (noteId: string) => {
+      await biApi.deleteNote(noteId);
+      setNotes((prev) => prev.filter((n) => n.noteId !== noteId));
+      setState((prev) => ({
+        ...prev,
+        notice: tx('已删除批注', 'Deleted note'),
+      }));
+    },
+    [tx],
+  );
 
   const handleReportDetachedChange = useCallback((key: string, detached: boolean) => {
     setDetachedRegistry((prev) => {
@@ -506,10 +554,12 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     });
   }, []);
 
+  const activeSheetTitle = getSheetTabLabel(state.activeSheet, locale);
+
   const canvasContextBridge = useMemo<CanvasContextBridge>(
     () => ({
       sheetId: state.activeSheet,
-      sheetTitle: SHEET_TITLES[state.activeSheet],
+      sheetTitle: activeSheetTitle,
       skin,
       canGoBack: state.pointer > 0,
       hasClearState: Boolean(state.clearState),
@@ -518,20 +568,22 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
       showNotes,
       notes,
       onOpenProperties: (sheetMeta) => setPropertiesTarget(sheetMeta),
-      onClearUnlocked: () => setState((prev) => clearAllUnlocked(prev)),
-      onClearAllIncludingLocked: () => setState((prev) => clearAllIncludingLocked(prev)),
+      onClearUnlocked: () => setState((prev) => clearAllUnlocked(prev, locale)),
+      onClearAllIncludingLocked: () => setState((prev) => clearAllIncludingLocked(prev, locale)),
       onSetClearState: handleSetClearState,
       onResetClearState: handleResetClearState,
       onGoBack: () => setState((prev) => goBackSelection(prev)),
-      onLockAll: () => setState((prev) => lockAllActiveSelections(prev)),
-      onUnlockAll: () => setState((prev) => unlockAllSelections(prev)),
+      onLockAll: () => setState((prev) => lockAllActiveSelections(prev, locale)),
+      onUnlockAll: () => setState((prev) => unlockAllSelections(prev, locale)),
       onOpenSelectionsQuickView: () => setSelectionsQuickOpen(true),
       onToggleShowNotes: () => {
         const next = !showNotes;
         setShowNotes(next);
         setState((s) => ({
           ...s,
-          notice: next ? '已显示所有对象批注徽标 (Show Notes)' : '已隐藏所有对象批注徽标 (Hide Notes)',
+          notice: next
+            ? tx('已显示所有对象批注徽标 (Show Notes)', 'Showing all object note badges')
+            : tx('已隐藏所有对象批注徽标 (Hide Notes)', 'Hiding all object note badges'),
         }));
       },
       onOpenRepository: () => setRepositoryOpen(true),
@@ -550,6 +602,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     }),
     [
       state.activeSheet,
+      activeSheetTitle,
       state.pointer,
       state.clearState,
       state.locked.length,
@@ -557,6 +610,8 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
       activeEntries.length,
       showNotes,
       notes,
+      locale,
+      tx,
       handleSetClearState,
       handleResetClearState,
       handleMailBookmarkLink,
@@ -568,7 +623,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     skin,
     associativeMap,
     onSelectValue: handleSelectValue,
-    onClearDim: (dim) => setState((prev) => clearDimension(prev, dim)),
+    onClearDim: (dim) => setState((prev) => clearDimension(prev, dim, locale)),
     onToggleLockDim: (dim) => setState((prev) => toggleLockDimension(prev, dim)),
   });
 
@@ -577,7 +632,12 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="flex items-center gap-3 rounded border border-slate-200 bg-white px-5 py-4 text-sm text-slate-700 shadow-xs">
           <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
-          <span>正在初始化 SMI &amp; FFI Web BI 工作台与近 3 年切片数据...</span>
+          <span>
+            {tx(
+              '正在初始化 SMI & FFI Web BI 工作台与近 3 年切片数据...',
+              'Initializing SMI & FFI Web BI workbench and 3-year slice data...',
+            )}
+          </span>
         </div>
       </div>
     );
@@ -587,14 +647,18 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="max-w-md rounded border border-red-200 bg-white p-5 text-sm text-slate-800 space-y-3">
-          <div className="font-semibold text-red-700">BI Gateway 初始化失败</div>
-          <p className="text-xs text-slate-600">{initError ?? '未能获取 Bootstrap 数据'}</p>
+          <div className="font-semibold text-red-700">
+            {tx('BI Gateway 初始化失败', 'BI Gateway Initialization Failed')}
+          </div>
+          <p className="text-xs text-slate-600">
+            {initError ?? tx('未能获取 Bootstrap 数据', 'Failed to load bootstrap payload')}
+          </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
             className="rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
           >
-            重新连接
+            {tx('重新连接', 'Reconnect')}
           </button>
         </div>
       </div>
@@ -614,11 +678,11 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         user={user}
         personas={personas}
         bookmarks={bookmarks}
-        onClear={() => setState((prev) => clearAllUnlocked(prev))}
+        onClear={() => setState((prev) => clearAllUnlocked(prev, locale))}
         onBack={() => setState((prev) => goBackSelection(prev))}
         onForward={() => setState((prev) => goForwardSelection(prev))}
-        onLockAll={() => setState((prev) => lockAllActiveSelections(prev))}
-        onUnlockAll={() => setState((prev) => unlockAllSelections(prev))}
+        onLockAll={() => setState((prev) => lockAllActiveSelections(prev, locale))}
+        onUnlockAll={() => setState((prev) => unlockAllSelections(prev, locale))}
         onToggleSkin={() =>
           setSkin((prev) => (prev === 'classic-red' ? 'modern-slate' : 'classic-red'))
         }
@@ -651,7 +715,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
           <button
             type="button"
             onClick={() => setState((prev) => ({ ...prev, notice: null, flashingLockedDims: [] }))}
-            aria-label="关闭提示"
+            aria-label={tx('关闭提示', 'Dismiss notice')}
             className="p-0.5 text-amber-700 hover:text-amber-950"
           >
             <X className="h-3.5 w-3.5" />
@@ -665,7 +729,10 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
           {switchingPersona && (
             <div className="mb-2 flex items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              正在按新角色权限重新拉取脱敏数据切片...
+              {tx(
+                '正在按新角色权限重新拉取脱敏数据切片...',
+                'Reloading scoped data slices for the selected role...',
+              )}
             </div>
           )}
 
@@ -724,6 +791,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
                     'fiscalPeriod',
                     alreadyActive ? [] : ['09', '10', '11', '12'],
                     reconcileHierarchy,
+                    locale,
                   );
                 })
               }
@@ -752,7 +820,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
               onPersistLayout={handlePersistLayout}
               onSelectCompany={handleSelectCompany}
               onSelectValue={handleSelectValue}
-              onClearDim={(dim) => setState((prev) => clearDimension(prev, dim))}
+              onClearDim={(dim) => setState((prev) => clearDimension(prev, dim, locale))}
               contextBridge={canvasContextBridge}
               attachAllVersion={attachAllVersion}
               onReportDetachedChange={handleReportDetachedChange}
@@ -804,7 +872,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         openOrdersRowCount={openOrdersSlice.length}
         detachedCount={detachedRegistry.length}
         notesCount={notes.length}
-        activeSheet={SHEET_TITLES[state.activeSheet]}
+        activeSheet={activeSheetTitle}
         onClose={() => setSupportInfoOpen(false)}
       />
 
@@ -821,9 +889,9 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         entries={activeEntries}
         hasClearState={Boolean(state.clearState)}
         onToggleLock={(dim) => setState((prev) => toggleLockDimension(prev, dim))}
-        onClearDim={(dim) => setState((prev) => clearDimension(prev, dim))}
-        onClearUnlocked={() => setState((prev) => clearAllUnlocked(prev))}
-        onClearAll={() => setState((prev) => clearAllIncludingLocked(prev))}
+        onClearDim={(dim) => setState((prev) => clearDimension(prev, dim, locale))}
+        onClearUnlocked={() => setState((prev) => clearAllUnlocked(prev, locale))}
+        onClearAll={() => setState((prev) => clearAllIncludingLocked(prev, locale))}
         onJumpToSelectionsTab={() => setState((prev) => setActiveSheet(prev, 'selections'))}
         onClose={() => setSelectionsQuickOpen(false)}
       />
@@ -842,7 +910,13 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         onAttachAllPanels={() => {
           setAttachAllVersion((v) => v + 1);
           setDetachedRegistry([]);
-          setState((prev) => ({ ...prev, notice: '已恢复全部已冻结卡片的筛选联动 (Attach All)' }));
+          setState((prev) => ({
+            ...prev,
+            notice: tx(
+              '已恢复全部已冻结卡片的筛选联动 (Attach All)',
+              'Re-attached all frozen cards to live filters (Attach All)',
+            ),
+          }));
         }}
         onOpenAddBookmark={() => {
           setRepositoryOpen(false);
@@ -870,7 +944,7 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
         onCreateNote={handleCreateNote}
         onDeleteNote={handleDeleteNote}
         onReplaySnapshot={(snap, label) =>
-          setState((prev) => applyBookmarkSnapshot(prev, snap, label))
+          setState((prev) => applyBookmarkSnapshot(prev, snap, label, locale))
         }
         onClose={() => setNotesTarget(null)}
       />
@@ -881,13 +955,24 @@ export function BiApp({ onOpenDocsPortal }: BiAppProps) {
           SMI &amp; FFI Sales Analytics BI · {user.displayName} ({user.scopeType}) ·{' '}
           {bootstrap.hanaStatus.mode === 'hana'
             ? 'SAP HANA Live'
-            : 'HANA Mirror (请在 bi-gateway-fastify/.env 填入 HANA 连接信息)'}
+            : tx(
+                'HANA Mirror (请在 bi-gateway-fastify/.env 填入 HANA 连接信息)',
+                'HANA Mirror (configure HANA credentials in bi-gateway-fastify/.env)',
+              )}
         </span>
         <span className="font-mono tabular-nums">
           Batch {bootstrap.batchId} · Window {bootstrap.sliceWindowYears.join('/')}
         </span>
       </footer>
     </div>
+  );
+}
+
+export function BiApp(props: BiAppProps) {
+  return (
+    <BiI18nProvider>
+      <BiAppContent {...props} />
+    </BiI18nProvider>
   );
 }
 

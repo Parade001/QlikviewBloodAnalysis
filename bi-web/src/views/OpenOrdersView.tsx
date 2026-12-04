@@ -27,6 +27,7 @@ import {
 import { extractSnapshot } from '../bi-core/selectionStore';
 import { downloadCsv } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
+import { useBiI18n } from '../bi-core/I18nContext';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import {
   BrandWordmark,
@@ -217,6 +218,7 @@ export function OpenOrdersView({
   onReportDetachedChange,
 }: OpenOrdersViewProps) {
   const palette = getSkinPalette(skin);
+  const { tx } = useBiI18n();
   const [viewMode, setViewMode] = useState<OpenViewMode>('hierarchical');
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyAnomalies, setOnlyAnomalies] = useState(false);
@@ -695,7 +697,7 @@ export function OpenOrdersView({
     },
     {
       id: 'kpi-audit',
-      title: '异常预警审计 (Audit Flags)',
+      title: tx('异常预警审计 (Audit Flags)', 'Audit Flags'),
       headerRight: (
         <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer whitespace-nowrap">
           <input
@@ -703,7 +705,7 @@ export function OpenOrdersView({
             checked={onlyAnomalies}
             onChange={(e) => setOnlyAnomalies(e.target.checked)}
           />
-          仅看异常
+          {tx('仅看异常', 'Anomalies Only')}
         </label>
       ),
       bodyClassName: 'p-2.5 flex flex-col justify-center',
@@ -712,12 +714,14 @@ export function OpenOrdersView({
           <div className="flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
             <span>
-              逾期 Late: <strong className="font-mono text-amber-800">{summary.lateCount}</strong> · 负排产:{' '}
+              {tx('逾期 Late: ', 'Late: ')}
+              <strong className="font-mono text-amber-800">{summary.lateCount}</strong> ·{' '}
+              {tx('负排产: ', 'Neg Sched: ')}
               <strong className="font-mono text-amber-800">{summary.negSchedCount}</strong>
             </span>
           </div>
           <div>
-            异常日期 (2066+):{' '}
+            {tx('异常日期 (2066+): ', 'Abnormal Date (2066+): ')}
             <strong className="font-mono text-red-700">{summary.abnormalDateCount}</strong>
           </div>
         </div>
@@ -736,7 +740,7 @@ export function OpenOrdersView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Order# / PO# / City / Style / Tag..."
-            aria-label="实时订单、PO、城市或Tag检索"
+            aria-label={tx('实时订单、PO、城市或Tag检索', 'Search orders, PO, city, style, or tags')}
             className="w-full rounded border border-slate-300 bg-white py-1.5 pl-7 pr-2 text-xs focus:border-blue-600 focus:outline-none"
           />
         </div>
@@ -746,8 +750,14 @@ export function OpenOrdersView({
       id: 'open-grid',
       title:
         viewMode === 'hierarchical'
-          ? 'Open Orders（表头 ▼ 支持类 Excel 搜索筛选与排序）'
-          : 'Open Orders (No Totals) — 无小计全字段平铺宽表（表头 ▼ 支持搜索筛选）',
+          ? tx(
+              'Open Orders（表头 ▼ 支持类 Excel 搜索筛选与排序）',
+              'Open Orders (Click ▼ on headers for Excel-style filter & sort)',
+            )
+          : tx(
+              'Open Orders (No Totals) — 无小计全字段平铺宽表（表头 ▼ 支持搜索筛选）',
+              'Open Orders (No Totals) — Flat Wide Table (Header ▼ Filter & Sort)',
+            ),
       headerRight: (
         <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
           {viewMode === 'hierarchical'
@@ -763,11 +773,21 @@ export function OpenOrdersView({
           if (detachedRows) {
             setDetachedRows(null);
             onReportDetachedChange?.('open-orders:open-grid', false);
-            contextBridge?.onNotify('已恢复 Open Orders 明细表的全局筛选联动 (Attach)');
+            contextBridge?.onNotify(
+              tx(
+                '已恢复 Open Orders 明细表的全局筛选联动 (Attach)',
+                'Re-attached Open Orders table to global filters (Attach)',
+              ),
+            );
           } else {
             setDetachedRows([...rows]);
             onReportDetachedChange?.('open-orders:open-grid', true);
-            contextBridge?.onNotify('已冻结 Open Orders 明细表快照 (Detached)');
+            contextBridge?.onNotify(
+              tx(
+                '已冻结 Open Orders 明细表快照 (Detached)',
+                'Detached Open Orders table snapshot (Detached)',
+              ),
+            );
           }
         },
         exportExcel: canExportRaw ? handleExportExcel : undefined,
@@ -789,7 +809,9 @@ export function OpenOrdersView({
             ],
             filtered as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify('已导出 Open Orders UTF-8 CSV 文件');
+          contextBridge?.onNotify(
+            tx('已导出 Open Orders UTF-8 CSV 文件', 'Exported Open Orders UTF-8 CSV'),
+          );
         },
         fastChange: {
           currentType: viewMode === 'hierarchical' ? 'pivot' : 'table',
@@ -798,8 +820,8 @@ export function OpenOrdersView({
             setViewMode(next === 'pivot' ? 'hierarchical' : 'flat');
             contextBridge?.onNotify(
               next === 'pivot'
-                ? '已切换为分级透视视图 (Hierarchical)'
-                : '已切换为无小计平铺明细表 (Straight Table)',
+                ? tx('已切换为分级透视视图 (Hierarchical)', 'Switched to Hierarchical Pivot Table')
+                : tx('已切换为无小计平铺明细表 (Straight Table)', 'Switched to Flat Straight Table'),
             );
           },
         },
@@ -809,7 +831,9 @@ export function OpenOrdersView({
           {/* Active Local Column Filters Strip */}
           {(activeLocalFilterEntries.length > 0 || sortSpec) && (
             <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] shrink-0">
-              <span className="font-medium text-emerald-900">表头列筛选:</span>
+              <span className="font-medium text-emerald-900">
+                {tx('表头列筛选:', 'Column Filters:')}
+              </span>
               {activeLocalFilterEntries.map(([col, vals]) => (
                 <span
                   key={col}
@@ -819,7 +843,7 @@ export function OpenOrdersView({
                   <button
                     type="button"
                     onClick={() => handleClearCol(col)}
-                    aria-label={`清除 ${COL_LABELS[col]} 筛选`}
+                    aria-label={tx(`清除 ${COL_LABELS[col]} 筛选`, `Clear ${COL_LABELS[col]} filter`)}
                     className="text-slate-400 hover:text-red-600"
                   >
                     <X className="h-2.5 w-2.5" />
@@ -828,11 +852,11 @@ export function OpenOrdersView({
               ))}
               {sortSpec && (
                 <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[10px] text-blue-800">
-                  排序: {COL_LABELS[sortSpec.col]} {sortSpec.dir === 'asc' ? '↑' : '↓'}
+                  {tx('排序:', 'Sort:')} {COL_LABELS[sortSpec.col]} {sortSpec.dir === 'asc' ? '↑' : '↓'}
                   <button
                     type="button"
                     onClick={() => setSortSpec(null)}
-                    aria-label="清除排序"
+                    aria-label={tx('清除排序', 'Clear sort')}
                     className="text-blue-400 hover:text-red-600"
                   >
                     <X className="h-2.5 w-2.5" />
@@ -848,7 +872,7 @@ export function OpenOrdersView({
                 className="ml-auto inline-flex items-center gap-1 text-[10px] font-medium text-red-700 hover:underline"
               >
                 <FilterX className="h-3 w-3" />
-                清除全部列筛选
+                {tx('清除全部列筛选', 'Clear All Column Filters')}
               </button>
             </div>
           )}
@@ -956,7 +980,7 @@ export function OpenOrdersView({
                   {groupedHierarchy.length === 0 && (
                     <tr>
                       <td colSpan={17} className="px-4 py-8 text-center text-slate-400">
-                        当前筛选条件下无未清订单记录
+                        {tx('当前筛选条件下无未清订单记录', 'No open order records match current filters')}
                       </td>
                     </tr>
                   )}
@@ -1093,7 +1117,7 @@ export function OpenOrdersView({
                   {filtered.length === 0 && (
                     <tr>
                       <td colSpan={19} className="px-4 py-8 text-center text-slate-400">
-                        无匹配未清订单明细
+                        {tx('无匹配未清订单明细', 'No matching open order lines')}
                       </td>
                     </tr>
                   )}
@@ -1117,7 +1141,10 @@ export function OpenOrdersView({
               Open Orders
             </h1>
             <div className="text-[11px] text-slate-500 truncate">
-              ADS.V_FR_OPEN_ORDERS · 表头 ▼ 支持类 Excel 搜索筛选排序，并与左侧可拖拽筛选卡片双向联动
+              {tx(
+                'ADS.V_FR_OPEN_ORDERS · 表头 ▼ 支持类 Excel 搜索筛选排序，并与左侧可拖拽筛选卡片双向联动',
+                'ADS.V_FR_OPEN_ORDERS · Header ▼ supports Excel-style filter & sort synced with draggable left filter cards',
+              )}
             </div>
           </div>
         </div>
@@ -1134,7 +1161,7 @@ export function OpenOrdersView({
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
-              Open Orders (分级)
+              {tx('Open Orders (分级)', 'Open Orders (Grouped)')}
             </button>
             <button
               type="button"
@@ -1173,7 +1200,7 @@ export function OpenOrdersView({
               className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap shrink-0"
             >
               <Download className="h-3.5 w-3.5 text-slate-600" />
-              {exporting ? '导出中...' : '导出 Excel'}
+              {exporting ? tx('导出中...', 'Exporting...') : tx('导出 Excel', 'Export Excel')}
             </button>
           )}
         </div>
@@ -1313,6 +1340,7 @@ function OrderRowBlock({
   collapsed: boolean;
   onToggle: () => void;
 }) {
+  const { tx } = useBiI18n();
   return (
     <>
       {!collapsed &&
@@ -1353,7 +1381,7 @@ function OrderRowBlock({
                     type="button"
                     onClick={onToggle}
                     className="inline-flex items-center gap-0.5 text-blue-700 hover:underline"
-                    title="折叠/展开订单行"
+                    title={tx('折叠/展开订单行', 'Collapse/expand order lines')}
                   >
                     <ChevronDown className="h-3 w-3 shrink-0" />
                     {ord.orderNo}

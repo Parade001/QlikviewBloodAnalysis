@@ -14,6 +14,7 @@ import {
   formatNumber,
   formatPercent,
 } from '../bi-core/associativeEngine';
+import { useBiI18n } from '../bi-core/I18nContext';
 import { EChartPanel } from '../components/EChartPanel';
 import { getSkinPalette } from '../components/skinStyles';
 
@@ -62,6 +63,7 @@ export function SalesSubViews({
   embedded = false,
 }: SalesSubViewsProps) {
   const palette = getSkinPalette(skin);
+  const { tx } = useBiI18n();
   const [innerSalesTab, setInnerSalesTab] = useState<'pie' | 'best-table' | 'best-graph' | 'year-qtr'>('pie');
   const [periodTab, setPeriodTab] = useState<'dollars' | 'qty' | 'pct'>('dollars');
   const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
@@ -576,7 +578,9 @@ export function SalesSubViews({
                 <table className="w-full text-[11px] tabular-nums border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-1 text-left font-medium">Customer (点击反选筛选)</th>
+                      <th className="py-1 text-left font-medium">
+                        {tx('Customer (点击反选筛选)', 'Customer (Click to filter)')}
+                      </th>
                       <th className="py-1 text-right font-medium">Net Sales</th>
                     </tr>
                   </thead>
@@ -704,7 +708,12 @@ export function SalesSubViews({
       <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
         {!embedded && (
           <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>Customer / Style / Cover（三层小计 · Ship + Open 零扇出 CTE）</span>
+            <span>
+              {tx(
+                'Customer / Style / Cover（三层小计 · Ship + Open 零扇出 CTE）',
+                'Customer / Style / Cover (3-Level Subtotals · Zero Fan-Out CTE)',
+              )}
+            </span>
             <span className="text-[11px] opacity-90">Top 12 Customers</span>
           </div>
         )}
@@ -844,9 +853,11 @@ export function SalesSubViews({
       <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
         {!embedded && (
           <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>Sales Over Time（多年度月度销售趋势）</span>
+            <span>{tx('Sales Over Time（多年度月度销售趋势）', 'Sales Over Time (Multi-Year Monthly Trend)')}</span>
             <span className="text-[11px] opacity-90">
-              {modeBSeriesRows ? 'Mode B 全历史实时穿透' : 'Mode A 近 3 年切片'}
+              {modeBSeriesRows
+                ? tx('Mode B 全历史实时穿透', 'Mode B Full History Live')
+                : tx('Mode A 近 3 年切片', 'Mode A 3-Year Slice')}
             </span>
           </div>
         )}
@@ -870,7 +881,12 @@ export function SalesSubViews({
       <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
         {!embedded && (
           <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>Rep Product Mix（业务员品类结构 &amp; Overall AUP 对标）</span>
+            <span>
+              {tx(
+                'Rep Product Mix（业务员品类结构 & Overall AUP 对标）',
+                'Rep Product Mix (Rep Category Mix & Overall AUP Benchmark)',
+              )}
+            </span>
             <span className="text-[11px] tabular-nums opacity-90">
               Overall AUP: {formatCurrency(repProductMix.overallAup)}
             </span>
@@ -1040,7 +1056,12 @@ export function SalesSubViews({
       <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
         {!embedded && (
           <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-            <span>Placements（二维交叉矩阵 · 点击列头 + 展开 GroupCollection）</span>
+            <span>
+              {tx(
+                'Placements（二维交叉矩阵 · 点击列头 + 展开 GroupCollection）',
+                'Placements (2D Cross Matrix · Click + to expand GroupCollection)',
+              )}
+            </span>
             <span className="text-[11px] opacity-90">{placementsMatrix.groups.length} Groups</span>
           </div>
         )}
@@ -1151,26 +1172,35 @@ export function SalesSubViews({
     <div className={embedded ? 'h-full flex flex-col' : palette.panelBorder}>
       {!embedded ? (
         <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
-          <span>Period Comparison（同比对比 &amp; 循环维度切换器）</span>
+          <span>
+            {tx(
+              'Period Comparison（同比对比 & 循环维度切换器）',
+              'Period Comparison (YoY & Cyclic Dimension)',
+            )}
+          </span>
           <button
             type="button"
             onClick={() => onCycleDim(PERIOD_CYCLIC_DIMS.length)}
             className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] hover:bg-white/25 transition-colors"
           >
             <RefreshCw className="h-3 w-3" />
-            维度：{periodComparison.dimDef.label}
+            {tx('维度：', 'Dim: ')}
+            {periodComparison.dimDef.label}
           </button>
         </div>
       ) : (
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
-          <span className="text-slate-600">当前循环维度：{periodComparison.dimDef.label}</span>
+          <span className="text-slate-600">
+            {tx('当前循环维度：', 'Cyclic Dimension: ')}
+            {periodComparison.dimDef.label}
+          </span>
           <button
             type="button"
             onClick={() => onCycleDim(PERIOD_CYCLIC_DIMS.length)}
             className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 hover:bg-slate-100 transition-colors"
           >
             <RefreshCw className="h-3 w-3" />
-            切换维度
+            {tx('切换维度', 'Cycle Dimension')}
           </button>
         </div>
       )}
