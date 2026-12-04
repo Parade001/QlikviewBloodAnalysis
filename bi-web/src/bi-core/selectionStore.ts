@@ -76,6 +76,7 @@ export function createInitialSelectionState(): SelectionState {
   return {
     ...cloneSnapshot(initialSnap),
     locked: [],
+    clearState: null,
     activeSheet: 'sales',
     activeSubView: 'sales-analysis',
     cyclicDimIndex: 0,
@@ -339,21 +340,90 @@ export function clearDimension(state: SelectionState, dim: DimensionKey): Select
 }
 
 export function clearAllUnlocked(state: SelectionState): SelectionState {
+  const baseline = state.clearState ? cloneSnapshot(state.clearState) : null;
   const next = extractSnapshot(state);
+
   if (!state.locked.includes('company')) {
-    next.company = 'ALL';
+    next.company = baseline ? baseline.company : 'ALL';
   }
+
   for (const dim of Object.keys(next.include) as DimensionKey[]) {
     if (!state.locked.includes(dim)) delete next.include[dim];
   }
   for (const dim of Object.keys(next.exclude) as DimensionKey[]) {
     if (!state.locked.includes(dim)) delete next.exclude[dim];
   }
-  return pushHistory(
-    state,
-    next,
-    state.locked.length > 0 ? '已清除全部未锁定筛选（已保留锁定条件）' : '已清除全部筛选条件',
+
+  if (baseline) {
+    for (const [dimKey, vals] of Object.entries(baseline.include)) {
+      const dim = dimKey as DimensionKey;
+      if (!state.locked.includes(dim) && vals && vals.length > 0) {
+        next.include[dim] = [...vals];
+      }
+    }
+    for (const [dimKey, vals] of Object.entries(baseline.exclude)) {
+      const dim = dimKey as DimensionKey;
+      if (!state.locked.includes(dim) && vals && vals.length > 0) {
+        next.exclude[dim] = [...vals];
+      }
+    }
+  }
+
+  const notice = baseline
+    ? state.locked.length > 0
+      ? '已恢复至自定义 Clear State 基准（已保留锁定条件）'
+      : '已恢复至自定义 Clear State 基准'
+    : state.locked.length > 0
+      ? '已清除全部未锁定筛选（已保留锁定条件）'
+      : '已清除全部筛选条件';
+
+  return pushHistory(state, next, notice);
+}
+
+export function clearAllIncludingLocked(state: SelectionState): SelectionState {
+  const emptySnap: FilterSnapshot = {
+    company: 'ALL',
+    include: {},
+    exclude: {},
+  };
+  const nextState = pushHistory(
+    { ...state, locked: [] },
+    emptySnap,
+    '已强制清空全部筛选条件（含已锁定维度）',
   );
+  return {
+    ...nextState,
+    locked: [],
+  };
+}
+
+export function setClearState(state: SelectionState): SelectionState {
+  const snap = extractSnapshot(state);
+  return {
+    ...state,
+    clearState: snap,
+    notice: '已将当前筛选组合设为 Clear State 基准（执行 Clear 时将自动回到此状态）',
+    flashingLockedDims: [],
+  };
+}
+
+export function resetClearState(state: SelectionState): SelectionState {
+  return {
+    ...state,
+    clearState: null,
+    notice: '已重置 Clear State 基准（Clear 将恢复为清空全部未锁定条件）',
+    flashingLockedDims: [],
+  };
+}
+
+export function hydrateClearState(
+  state: SelectionState,
+  snapshot: FilterSnapshot | null,
+): SelectionState {
+  return {
+    ...state,
+    clearState: snapshot ? cloneSnapshot(snapshot) : null,
+  };
 }
 
 export function lockAllActiveSelections(state: SelectionState): SelectionState {

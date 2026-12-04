@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import type {
   BiSkin,
   DimensionKey,
+  FastChangeVizType,
   OpenOrderSliceRow,
   SalesLineSliceRow,
   SalesSubView,
@@ -25,6 +26,7 @@ interface SalesSubViewsProps {
   allScopedSales: SalesLineSliceRow[];
   cyclicDimIndex: number;
   modeBSeriesRows: Record<string, unknown>[] | null;
+  fastChangeType?: FastChangeVizType;
   onCycleDim: (total: number) => void;
   onQuickFilter: (dim: DimensionKey, value: string) => void;
   embedded?: boolean;
@@ -54,6 +56,7 @@ export function SalesSubViews({
   allScopedSales,
   cyclicDimIndex,
   modeBSeriesRows,
+  fastChangeType,
   onCycleDim,
   onQuickFilter,
   embedded = false,
@@ -63,6 +66,14 @@ export function SalesSubViews({
   const [periodTab, setPeriodTab] = useState<'dollars' | 'qty' | 'pct'>('dollars');
   const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
   const [expandedPlacementGroups, setExpandedPlacementGroups] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!fastChangeType || subView !== 'sales-analysis') return;
+    if (fastChangeType === 'pie') setInnerSalesTab('pie');
+    else if (fastChangeType === 'bar') setInnerSalesTab('best-graph');
+    else if (fastChangeType === 'table') setInnerSalesTab('best-table');
+    else if (fastChangeType === 'pivot') setInnerSalesTab('year-qtr');
+  }, [fastChangeType, subView]);
 
   const toggleCollapse = (key: string) => {
     setCollapsedKeys((prev) => {

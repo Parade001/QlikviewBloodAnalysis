@@ -93,6 +93,7 @@ export interface SelectValueOptions {
 
 export interface SelectionState extends FilterSnapshot {
   locked: DimensionKey[];
+  clearState: FilterSnapshot | null;
   activeSheet: BiTabId;
   activeSubView: SalesSubView;
   cyclicDimIndex: number;
@@ -100,6 +101,75 @@ export interface SelectionState extends FilterSnapshot {
   pointer: number;
   notice: string | null;
   flashingLockedDims: DimensionKey[];
+}
+
+export type FastChangeVizType = 'table' | 'pivot' | 'bar' | 'line' | 'pie';
+
+export interface ObjectNoteDto {
+  noteId: string;
+  sheetId: string;
+  panelId: string;
+  author: string;
+  authorDisplayName?: string;
+  content: string;
+  stateJson: FilterSnapshot | null;
+  isShared: boolean;
+  createdAt: string;
+}
+
+export interface PanelFastChangeConfig {
+  currentType: FastChangeVizType;
+  allowedTypes: FastChangeVizType[];
+  onChange: (nextType: FastChangeVizType) => void;
+}
+
+export interface PanelContextCapabilities {
+  panelTitle?: string;
+  detachable?: boolean;
+  isDetached?: boolean;
+  onToggleDetach?: () => void;
+  exportExcel?: () => void | Promise<void>;
+  exportCsvOrImage?: () => void | Promise<void>;
+  exportLabel?: string;
+  fastChange?: PanelFastChangeConfig;
+}
+
+export interface CanvasContextBridge {
+  sheetId: BiTabId;
+  sheetTitle: string;
+  skin: BiSkin;
+  canGoBack: boolean;
+  hasClearState: boolean;
+  hasLockedSelections: boolean;
+  hasActiveSelections: boolean;
+  showNotes: boolean;
+  notes: ObjectNoteDto[];
+  onOpenProperties: (sheetMeta: {
+    sheetId: string;
+    sheetTitle: string;
+    locked: boolean;
+    gridSnap: boolean;
+    onToggleLock: () => void;
+    onToggleGridSnap: () => void;
+    onResetLayout: () => void;
+    onCascadeLayout: () => void;
+  }) => void;
+  onClearUnlocked: () => void;
+  onClearAllIncludingLocked: () => void;
+  onSetClearState: () => void;
+  onResetClearState: () => void;
+  onGoBack: () => void;
+  onLockAll: () => void;
+  onUnlockAll: () => void;
+  onOpenSelectionsQuickView: () => void;
+  onToggleShowNotes: () => void;
+  onOpenRepository: () => void;
+  onOpenAddBookmark: () => void;
+  onOpenRemoveBookmark: () => void;
+  onMailBookmarkLink: () => void;
+  onOpenSupportInfo: () => void;
+  onOpenNotesForPanel: (panelId: string, panelTitle: string, mode: 'view' | 'add') => void;
+  onNotify: (message: string) => void;
 }
 
 export interface BiUserProfile {

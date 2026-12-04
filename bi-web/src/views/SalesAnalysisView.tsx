@@ -14,7 +14,9 @@ import {
 import type {
   AssociativeItem,
   BiSkin,
+  CanvasContextBridge,
   DimensionKey,
+  FastChangeVizType,
   OpenOrderSliceRow,
   SalesLineSliceRow,
   SalesSubView,
@@ -29,6 +31,7 @@ import {
 } from '../bi-core/associativeEngine';
 import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import { extractSnapshot } from '../bi-core/selectionStore';
+import { downloadCsv, exportPanelChartPng } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import {
@@ -68,6 +71,9 @@ interface SalesAnalysisViewProps {
   onExcludeFiscalPeriods9to12: () => void;
   onSelectSubView: (subView: SalesSubView) => void;
   onCycleDim: (total: number) => void;
+  contextBridge?: CanvasContextBridge;
+  attachAllVersion?: number;
+  onReportDetachedChange?: (key: string, detached: boolean) => void;
 }
 
 const SUB_VIEW_BUTTONS: Array<{
@@ -150,12 +156,41 @@ export function SalesAnalysisView({
   onExcludeFiscalPeriods9to12,
   onSelectSubView,
   onCycleDim,
+  contextBridge,
+  attachAllVersion = 0,
+  onReportDetachedChange,
 }: SalesAnalysisViewProps) {
   const palette = getSkinPalette(skin);
   const [modeBSeriesRows, setModeBSeriesRows] = useState<Record<string, unknown>[] | null>(null);
   const [exporting, setExporting] = useState(false);
   const [flashingTileKey, setFlashingTileKey] = useState<string | null>(null);
+  const [mainFastChangeType, setMainFastChangeType] = useState<FastChangeVizType>('pie');
+  const [detachedMain, setDetachedMain] = useState<{
+    filteredSales: SalesLineSliceRow[];
+    filteredOpen: OpenOrderSliceRow[];
+    modeBSeriesRows: Record<string, unknown>[] | null;
+  } | null>(null);
+  const [detachedKpi, setDetachedKpi] = useState<{
+    sum: number;
+    avg: number;
+    min: number;
+    max: number;
+    marginAmt: number;
+    marginPct: number;
+  } | null>(null);
+  const [detachedByYear, setDetachedByYear] = useState<{
+    total: number;
+    rows: Array<{ yr: string; sales: number }>;
+  } | null>(null);
   const flashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (attachAllVersion > 0) {
+      setDetachedMain(null);
+      setDetachedKpi(null);
+      setDetachedByYear(null);
+    }
+  }, [attachAllVersion]);
 
   useEffect(() => {
     return () => {
@@ -323,6 +358,55 @@ export function SalesAnalysisView({
   const periodList = calendarMode === 'fiscal' ? FISCAL_PERIODS : MONTHS;
   const sheetId = calendarMode === 'fiscal' ? 'fiscal-sales' : 'sales';
 
+  const effectiveMainSales = detachedMain ? detachedMain.filteredSales : filteredSales;
+  const effectiveMainOpen = detachedMain ? detachedMain.filteredOpen : filteredOpen;
+  const effectiveMainModeB = detachedMain ? detachedMain.modeBSeriesRows : modeBSeriesRows;
+  const effectiveKpi = detachedKpi ?? kpiStats;
+  const effectiveByYear = detachedByYear ?? salesByYearRows;
+
+  const toggleDetachMain = () => {
+    if (detachedMain) {
+      setDetachedMain(null);
+      onReportDetachedChange?.(`${sheetId}:main-visual`, false);
+      contextBridge?.onNotify('已恢复主视图的全局筛选联动 (Attach)');
+    } else {
+      setDetachedMain({
+        filteredSales: [...filteredSales],
+        filteredOpen: [...filteredOpen],
+        modeBSeriesRows: modeBSeriesRows ? [...modeBSeriesRows] : null,
+      });
+      onReportDetachedChange?.(`${sheetId}:main-visual`, true);
+      contextBridge?.onNotify('已冻结主视图当前快照 (Detached)，可继续切换其它筛选并排对比');
+    }
+  };
+
+  const toggleDetachKpi = () => {
+    if (detachedKpi) {
+      setDetachedKpi(null);
+      onReportDetachedChange?.(`${sheetId}:sales-kpi`, false);
+      contextBridge?.onNotify('已恢复 Sales KPI 卡片联动 (Attach)');
+    } else {
+      setDetachedKpi({ ...kpiStats });
+      onReportDetachedChange?.(`${sheetId}:sales-kpi`, true);
+      contextBridge?.onNotify('已冻结 Sales KPI 卡片快照 (Detached)');
+    }
+  };
+
+  const toggleDetachByYear = () => {
+    if (detachedByYear) {
+      setDetachedByYear(null);
+      onReportDetachedChange?.(`${sheetId}:sales-by-year`, false);
+      contextBridge?.onNotify('已恢复 Sales by Year 联动 (Attach)');
+    } else {
+      setDetachedByYear({
+        total: salesByYearRows.total,
+        rows: salesByYearRows.rows.map((r) => ({ ...r })),
+      });
+      onReportDetachedChange?.(`${sheetId}:sales-by-year`, true);
+      contextBridge?.onNotify('已冻结 Sales by Year 快照 (Detached)');
+    }
+  };
+
   const canvasPanels: FreeformPanelDef[] = [
     ...leftFilterPanels,
     {
@@ -439,19 +523,62 @@ export function SalesAnalysisView({
       title: SUB_VIEW_TITLES[state.activeSubView],
       headerRight: (
         <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {formatNumber(filteredSales.length)} lines
+          {formatNumber(effectiveMainSales.length)} lines
         </span>
       ),
+      contextCapabilities: {
+        panelTitle: SUB_VIEW_TITLES[state.activeSubView],
+        detachable: true,
+        isDetached: Boolean(detachedMain),
+        onToggleDetach: toggleDetachMain,
+        exportExcel: canExportRaw ? handleExportExcel : undefined,
+        exportLabel: 'PNG / CSV',
+        exportCsvOrImage: () => {
+          const exportedPng = exportPanelChartPng('main-visual', `${sheetId}_${state.activeSubView}`);
+          if (exportedPng) {
+            contextBridge?.onNotify('已导出主图表高清 PNG 图片');
+            return;
+          }
+          downloadCsv(
+            `${sheetId}_${state.activeSubView}`,
+            [
+              { header: 'Company', key: 'company' },
+              { header: 'Invoice #', key: 'invoiceNo' },
+              { header: 'Invoice Date', key: 'invoiceDate' },
+              { header: 'Customer', key: 'customer' },
+              { header: 'Sales Rep', key: 'salesRep' },
+              { header: 'Style', key: 'style' },
+              { header: 'Cover Type', key: 'coverType' },
+              { header: 'Ship Qty', key: 'qtyShipped' },
+              { header: 'Net Sales', key: 'netSaleAmt' },
+            ],
+            effectiveMainSales.slice(0, 5000) as unknown as Record<string, unknown>[],
+          );
+          contextBridge?.onNotify('已导出 UTF-8 CSV 明细文件');
+        },
+        fastChange:
+          state.activeSubView === 'sales-analysis'
+            ? {
+                currentType: mainFastChangeType,
+                allowedTypes: ['pie', 'bar', 'table', 'pivot'],
+                onChange: (next) => {
+                  setMainFastChangeType(next);
+                  contextBridge?.onNotify(`已通过 Fast Change 切换视图类型：${next.toUpperCase()}`);
+                },
+              }
+            : undefined,
+      },
       content: (
         <SalesSubViews
           subView={state.activeSubView}
           skin={skin}
           canViewCost={canViewCost}
-          filteredSales={filteredSales}
-          filteredOpen={filteredOpen}
+          filteredSales={effectiveMainSales}
+          filteredOpen={effectiveMainOpen}
           allScopedSales={allScopedSales}
           cyclicDimIndex={state.cyclicDimIndex}
-          modeBSeriesRows={modeBSeriesRows}
+          modeBSeriesRows={effectiveMainModeB}
+          fastChangeType={mainFastChangeType}
           onCycleDim={onCycleDim}
           onQuickFilter={(dim, val) => onSelectValue(dim, val, false)}
           embedded
@@ -461,29 +588,53 @@ export function SalesAnalysisView({
     {
       id: 'sales-kpi',
       title: 'Sales',
+      contextCapabilities: {
+        panelTitle: 'Sales KPI Summary',
+        detachable: true,
+        isDetached: Boolean(detachedKpi),
+        onToggleDetach: toggleDetachKpi,
+        exportLabel: 'CSV',
+        exportCsvOrImage: () => {
+          downloadCsv(
+            `${sheetId}_kpi_summary`,
+            [
+              { header: 'Metric', key: 'metric' },
+              { header: 'Value', key: 'value' },
+            ],
+            [
+              { metric: 'Sum', value: effectiveKpi.sum },
+              { metric: 'Average', value: effectiveKpi.avg },
+              { metric: 'Min', value: effectiveKpi.min },
+              { metric: 'Max', value: effectiveKpi.max },
+              ...(canViewCost ? [{ metric: 'Gross Margin %', value: effectiveKpi.marginPct }] : []),
+            ],
+          );
+          contextBridge?.onNotify('已导出 Sales KPI 汇总 CSV');
+        },
+      },
       content: (
         <dl className="divide-y divide-slate-100 text-xs tabular-nums">
           <div className="flex justify-between px-2.5 py-1.5">
             <dt className="text-slate-600">Sum</dt>
-            <dd className="font-mono font-bold text-slate-900">{formatCurrency(kpiStats.sum)}</dd>
+            <dd className="font-mono font-bold text-slate-900">{formatCurrency(effectiveKpi.sum)}</dd>
           </div>
           <div className="flex justify-between px-2.5 py-1.5">
             <dt className="text-slate-600">Average</dt>
-            <dd className="font-mono text-slate-800">{formatCurrency(kpiStats.avg)}</dd>
+            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.avg)}</dd>
           </div>
           <div className="flex justify-between px-2.5 py-1.5">
             <dt className="text-slate-600">Min</dt>
-            <dd className="font-mono text-slate-800">{formatCurrency(kpiStats.min)}</dd>
+            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.min)}</dd>
           </div>
           <div className="flex justify-between px-2.5 py-1.5">
             <dt className="text-slate-600">Max</dt>
-            <dd className="font-mono text-slate-800">{formatCurrency(kpiStats.max)}</dd>
+            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.max)}</dd>
           </div>
           {canViewCost && (
             <div className="flex justify-between px-2.5 py-1.5 bg-emerald-50/60">
               <dt className="text-emerald-800 font-medium">Gross Margin %</dt>
               <dd className="font-mono font-semibold text-emerald-800">
-                {formatPercent(kpiStats.marginPct)}
+                {formatPercent(effectiveKpi.marginPct)}
               </dd>
             </div>
           )}
@@ -493,6 +644,37 @@ export function SalesAnalysisView({
     {
       id: 'sales-by-year',
       title: calendarMode === 'fiscal' ? 'Sales by Fiscal Year' : 'Sales by Year',
+      contextCapabilities: {
+        panelTitle: calendarMode === 'fiscal' ? 'Sales by Fiscal Year' : 'Sales by Year',
+        detachable: true,
+        isDetached: Boolean(detachedByYear),
+        onToggleDetach: toggleDetachByYear,
+        exportExcel: canExportRaw
+          ? async () => {
+              await biApi.downloadExcelStream({
+                fileName: `${sheetId}_SalesByYear`,
+                sheetName: 'SalesByYear',
+                columns: [
+                  { header: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year', key: 'yr', width: 14 },
+                  { header: 'Net Sales', key: 'sales', width: 18 },
+                ],
+                rows: effectiveByYear.rows as unknown as Record<string, unknown>[],
+              });
+            }
+          : undefined,
+        exportLabel: 'CSV',
+        exportCsvOrImage: () => {
+          downloadCsv(
+            `${sheetId}_sales_by_year`,
+            [
+              { header: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year', key: 'yr' },
+              { header: 'Net Sales', key: 'sales' },
+            ],
+            effectiveByYear.rows as unknown as Record<string, unknown>[],
+          );
+          contextBridge?.onNotify('已导出年度销售汇总 CSV');
+        },
+      },
       content: (
         <table className="w-full text-xs border-collapse tabular-nums">
           <thead className="sticky top-0">
@@ -507,10 +689,10 @@ export function SalesAnalysisView({
             <tr className="bg-slate-50 font-bold text-slate-900">
               <td className="px-2.5 py-1">Total</td>
               <td className="px-2.5 py-1 text-right font-mono">
-                {formatCurrency(salesByYearRows.total)}
+                {formatCurrency(effectiveByYear.total)}
               </td>
             </tr>
-            {salesByYearRows.rows.map((r) => (
+            {effectiveByYear.rows.map((r) => (
               <tr key={r.yr} className="hover:bg-slate-50">
                 <td className="px-2.5 py-1 font-mono">
                   <button
@@ -657,6 +839,7 @@ export function SalesAnalysisView({
         onPersistLayout={onPersistLayout}
         baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
         minHeight={704}
+        contextBridge={contextBridge}
       />
     </div>
   );

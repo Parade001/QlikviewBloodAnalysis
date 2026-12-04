@@ -159,3 +159,19 @@ CREATE COLUMN TABLE "WEB_BI"."USER_LAYOUT" (
 --   - PRODUCT_SUB_TYPE
 --   - COLLECTION_NAME
 -- ----------------------------------------------------------------------------
+
+-- ----------------------------------------------------------------------------
+-- PATCH-05: QlikView 级报表对象批注表 (Notes 协同注释与视角快照回放)
+-- ----------------------------------------------------------------------------
+CREATE COLUMN TABLE "WEB_BI"."OBJECT_NOTES" (
+    "NOTE_ID"      NVARCHAR(64)  NOT NULL,
+    "SHEET_ID"     NVARCHAR(50)  NOT NULL,
+    "PANEL_ID"     NVARCHAR(80)  NOT NULL,
+    "AUTHOR"       NVARCHAR(100) NOT NULL,
+    "CONTENT"      NCLOB         NOT NULL,
+    "STATE_JSON"   NCLOB,
+    "IS_SHARED"    TINYINT       DEFAULT 1 NOT NULL,
+    "CREATED_AT"   TIMESTAMP     DEFAULT CURRENT_UTCTIMESTAMP,
+    PRIMARY KEY ("NOTE_ID")
+) PAGE LOADABLE;
+

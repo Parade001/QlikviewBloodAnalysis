@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type {
   BiSkin,
+  CanvasContextBridge,
   DimensionKey,
   MetricKey,
   SelectionState,
@@ -15,6 +16,7 @@ import type {
 import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import { DIMENSION_LABELS, extractSnapshot } from '../bi-core/selectionStore';
 import { formatCurrency, formatNumber, formatPercent } from '../bi-core/associativeEngine';
+import { downloadCsv } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import {
@@ -33,6 +35,9 @@ interface MyReportsViewProps {
   leftFilterPanels: FreeformPanelDef[];
   persistedLayout?: unknown;
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
+  contextBridge?: CanvasContextBridge;
+  attachAllVersion?: number;
+  onReportDetachedChange?: (key: string, detached: boolean) => void;
 }
 
 const AD_HOC_DIMENSIONS: DimensionKey[] = [
@@ -89,6 +94,9 @@ export function MyReportsView({
   leftFilterPanels,
   persistedLayout,
   onPersistLayout,
+  contextBridge,
+  attachAllVersion = 0,
+  onReportDetachedChange,
 }: MyReportsViewProps) {
   const palette = getSkinPalette(skin);
   const [selectedDims, setSelectedDims] = useState<DimensionKey[]>(DEFAULT_DIMS);
@@ -99,6 +107,21 @@ export function MyReportsView({
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showSql, setShowSql] = useState(false);
+  const [detachedResult, setDetachedResult] = useState<{
+    rows: Record<string, unknown>[];
+    dims: DimensionKey[];
+    metrics: MetricKey[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (attachAllVersion > 0) {
+      setDetachedResult(null);
+    }
+  }, [attachAllVersion]);
+
+  const displayRows = detachedResult ? detachedResult.rows : rows;
+  const displayDims = detachedResult ? detachedResult.dims : selectedDims;
+  const displayMetrics = detachedResult ? detachedResult.metrics : selectedMetrics;
 
   const availableMetrics = useMemo(
     () => CORE_METRICS.filter((m) => canViewCost || !m.costOnly),
@@ -334,9 +357,42 @@ export function MyReportsView({
       title: `3. Dynamic Ad-hoc Result (${includesOpenMetric ? 'Ship + Open FULL OUTER JOIN' : 'Shipped Sales'})`,
       headerRight: (
         <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {loading ? '聚合计算中...' : `${rows.length} rows · ${engineUsed === 'hana' ? 'SAP HANA Live' : 'HANA Mirror'}`}
+          {loading ? '聚合计算中...' : `${displayRows.length} rows · ${engineUsed === 'hana' ? 'SAP HANA Live' : 'HANA Mirror'}`}
         </span>
       ),
+      contextCapabilities: {
+        panelTitle: 'Ad-hoc Result Table',
+        detachable: true,
+        isDetached: Boolean(detachedResult),
+        onToggleDetach: () => {
+          if (detachedResult) {
+            setDetachedResult(null);
+            onReportDetachedChange?.('my-reports:adhoc-result', false);
+            contextBridge?.onNotify('已恢复 Ad-hoc 结果表的动态聚合联动 (Attach)');
+          } else {
+            setDetachedResult({
+              rows: [...rows],
+              dims: [...selectedDims],
+              metrics: [...selectedMetrics],
+            });
+            onReportDetachedChange?.('my-reports:adhoc-result', true);
+            contextBridge?.onNotify('已冻结 Ad-hoc 聚合结果快照 (Detached)');
+          }
+        },
+        exportExcel: canExportRaw ? handleExport : undefined,
+        exportLabel: 'CSV',
+        exportCsvOrImage: () => {
+          const cols = [
+            ...displayDims.map((d) => ({ header: DIMENSION_LABELS[d], key: d })),
+            ...displayMetrics.map((m) => ({
+              header: CORE_METRICS.find((cm) => cm.key === m)?.label ?? m,
+              key: m,
+            })),
+          ];
+          downloadCsv('MyReports_AdHoc', cols, displayRows);
+          contextBridge?.onNotify('已导出 Ad-hoc 透视表 CSV');
+        },
+      },
       bodyClassName: 'flex flex-col',
       content: (
         <>
@@ -353,12 +409,12 @@ export function MyReportsView({
             <table className="w-full text-xs border-collapse tabular-nums">
               <thead className="sticky top-0 z-10">
                 <tr className={palette.tableHeaderBg}>
-                  {selectedDims.map((dim) => (
+                  {displayDims.map((dim) => (
                     <th key={dim} className="px-2.5 py-1.5 text-left whitespace-nowrap">
                       {DIMENSION_LABELS[dim]}
                     </th>
                   ))}
-                  {selectedMetrics.map((m) => (
+                  {displayMetrics.map((m) => (
                     <th key={m} className="px-2.5 py-1.5 text-right whitespace-nowrap">
                       {CORE_METRICS.find((cm) => cm.key === m)?.label ?? m}
                     </th>
@@ -366,14 +422,14 @@ export function MyReportsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((row, idx) => (
+                {displayRows.map((row, idx) => (
                   <tr key={idx} className="hover:bg-slate-50">
-                    {selectedDims.map((dim) => (
+                    {displayDims.map((dim) => (
                       <td key={dim} className="px-2.5 py-1.5 font-medium text-slate-800 whitespace-nowrap">
                         {String(row[dim] ?? '-')}
                       </td>
                     ))}
-                    {selectedMetrics.map((m) => (
+                    {displayMetrics.map((m) => (
                       <td key={m} className="px-2.5 py-1.5 text-right font-mono text-slate-900 whitespace-nowrap">
                         {formatMetricValue(m, row[m])}
                       </td>
@@ -381,10 +437,10 @@ export function MyReportsView({
                   </tr>
                 ))}
 
-                {!loading && rows.length === 0 && (
+                {!loading && displayRows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={selectedDims.length + selectedMetrics.length}
+                      colSpan={displayDims.length + displayMetrics.length}
                       className="px-4 py-8 text-center text-slate-400"
                     >
                       当前筛选条件下无聚合结果
@@ -456,6 +512,7 @@ export function MyReportsView({
         onPersistLayout={onPersistLayout}
         baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
         minHeight={704}
+        contextBridge={contextBridge}
       />
     </div>
   );

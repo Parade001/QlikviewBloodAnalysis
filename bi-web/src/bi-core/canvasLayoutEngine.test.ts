@@ -9,11 +9,14 @@ import {
   isLayoutCompatible,
   mergePersistedLayout,
   movePanel,
+  popLayoutHistory,
+  pushLayoutHistory,
   resizePanel,
   resizePanelBounds,
   sendPanelToBack,
   togglePanelMaximized,
   togglePanelMinimized,
+  type CanvasLayoutMap,
   type CanvasPanelTemplate,
 } from './canvasLayoutEngine';
 
@@ -208,3 +211,28 @@ test('individual subbtn-* tiles move, resize, fold independently and upgrade old
   assert.equal(layout['subbtn-top-10-groups'].minimized, true);
   assert.equal(layout['subbtn-sales-analysis'].minimized, false);
 });
+
+test('pushLayoutHistory and popLayoutHistory support multi-step Undo Layout with 20-step cap', () => {
+  let layout = buildScaledDefaultLayout(SAMPLE_TEMPLATES, 1180, 1180);
+  let history: CanvasLayoutMap[] = [];
+
+  for (let i = 1; i <= 25; i++) {
+    history = pushLayoutHistory(history, layout, 20);
+    layout = movePanel(layout, 'chart', i * 8, i * 8, { maxWidth: 1180, snap: true });
+  }
+
+  // History capped at 20 steps
+  assert.equal(history.length, 20);
+
+  // Pop restores previous step (24 * 8 = 192)
+  const popped = popLayoutHistory(history);
+  assert.ok(popped.previous);
+  assert.equal(popped.previous.chart.x, 192);
+  assert.equal(popped.remaining.length, 19);
+
+  // Empty pop returns null cleanly
+  const empty = popLayoutHistory([]);
+  assert.equal(empty.previous, null);
+  assert.deepEqual(empty.remaining, []);
+});
+

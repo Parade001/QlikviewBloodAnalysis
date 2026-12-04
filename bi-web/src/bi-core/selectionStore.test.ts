@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clearAllIncludingLocked,
   clearAllUnlocked,
   createInitialSelectionState,
   goBackSelection,
   goForwardSelection,
   lockAllActiveSelections,
+  resetClearState,
+  setClearState,
   setCompanySelection,
   toggleDimensionValue,
   toggleLockDimension,
@@ -18,6 +21,7 @@ import {
   getDescendantDimensions,
   reconcileSelectionHierarchy,
 } from './associativeEngine';
+import { buildCsvString } from './exportHelpers';
 import type { SalesLineSliceRow } from './types';
 
 function makeMockRow(overrides: Partial<SalesLineSliceRow>): SalesLineSliceRow {
@@ -305,3 +309,54 @@ test('Query router picks Mode A for 3-year window and Mode B for >3y history or 
   );
   assert.equal(modeBInvoice.mode, 'MODE_B_LIVE_HANA');
 });
+
+test('Set Clear State, Reset Clear State, and Clear All Including Locked follow QlikView semantics', () => {
+  let state = createInitialSelectionState();
+  state = setCompanySelection(state, 'FFI');
+  // Initial state already has year=['2026']; switch to 2025 as our Clear State baseline
+  state = toggleDimensionValue(state, 'year', '2025', { singleSelect: true });
+  state = setClearState(state);
+  assert.equal(state.clearState?.company, 'FFI');
+  assert.deepEqual(state.clearState?.include.year, ['2025']);
+
+  // Change year + add extra filters + lock coverType
+  state = toggleDimensionValue(state, 'year', '2026', { singleSelect: true });
+  state = toggleDimensionValue(state, 'coverType', 'Fabric');
+  state = toggleLockDimension(state, 'coverType');
+  state = toggleDimensionValue(state, 'quarter', 'Q2', { singleSelect: true });
+
+  // Clear (clearAllUnlocked) restores baseline (FFI + 2025) while preserving locked coverType and removing unlocked quarter
+  state = clearAllUnlocked(state);
+  assert.equal(state.company, 'FFI');
+  assert.deepEqual(state.include.year, ['2025']);
+  assert.deepEqual(state.include.coverType, ['Fabric']);
+  assert.equal(state.include.quarter, undefined);
+
+  // Clear All Selections (clearAllIncludingLocked) forces wipe of ALL selections and locks
+  state = clearAllIncludingLocked(state);
+  assert.equal(state.company, 'ALL');
+  assert.deepEqual(state.include, {});
+  assert.deepEqual(state.locked, []);
+
+  // Reset Clear State removes baseline so future Clear clears to empty
+  state = setCompanySelection(state, 'SMI');
+  state = resetClearState(state);
+  assert.equal(state.clearState, null);
+  state = clearAllUnlocked(state);
+  assert.equal(state.company, 'ALL');
+  assert.deepEqual(state.include, {});
+});
+
+test('buildCsvString adds UTF-8 BOM, escapes quotes, and guards spreadsheet formulas', () => {
+  const csv = buildCsvString(
+    [
+      { header: 'Customer', key: 'customer' },
+      { header: 'Note', key: 'note' },
+    ],
+    [{ customer: 'A-Z "Furn", Inc', note: '=SUM(A1:A2)' }],
+  );
+  assert.equal(csv.charCodeAt(0), 0xfeff);
+  assert.ok(csv.includes('"A-Z ""Furn"", Inc"'));
+  assert.ok(csv.includes("'=SUM(A1:A2)"));
+});
+

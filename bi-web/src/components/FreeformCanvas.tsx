@@ -1,8 +1,10 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -13,19 +15,29 @@ import {
   Lock,
   Maximize2,
   Minimize2,
+  Pin,
   RotateCcw,
+  StickyNote,
+  Undo2,
   Unlock,
 } from 'lucide-react';
-import type { BiSkin } from '../bi-core/types';
+import type {
+  BiSkin,
+  CanvasContextBridge,
+  PanelContextCapabilities,
+} from '../bi-core/types';
 import {
   bringPanelToFront,
   buildScaledDefaultLayout,
   cascadePanels,
+  cloneCanvasLayout,
   computeAnchoredDockRect,
   computeCanvasHeight,
   isLayoutCompatible,
   mergePersistedLayout,
   movePanel,
+  popLayoutHistory,
+  pushLayoutHistory,
   resizePanel,
   resizePanelBounds,
   sendPanelToBack,
@@ -34,6 +46,12 @@ import {
   type CanvasLayoutMap,
   type CanvasPanelTemplate,
 } from '../bi-core/canvasLayoutEngine';
+import { exportPanelChartPng, printPanelById } from '../bi-core/exportHelpers';
+import {
+  QlikContextMenu,
+  buildCanvasContextMenuItems,
+  buildObjectContextMenuItems,
+} from './QlikContextMenu';
 import { getSkinPalette } from './skinStyles';
 
 export interface FreeformPanelDef {
@@ -51,6 +69,8 @@ export interface FreeformPanelDef {
   content: ReactNode;
   /** Optional class override for content container */
   bodyClassName?: string;
+  /** Optional QlikView object-level right-click menu capabilities (Detach, Export, Fast Change) */
+  contextCapabilities?: PanelContextCapabilities;
 }
 
 export interface FreeformAnchoredDock {
@@ -72,6 +92,7 @@ interface FreeformCanvasProps {
   baseWidth?: number;
   minHeight?: number;
   anchoredDock?: FreeformAnchoredDock;
+  contextBridge?: CanvasContextBridge;
 }
 
 export function FreeformCanvas({
@@ -84,6 +105,7 @@ export function FreeformCanvas({
   baseWidth = 1180,
   minHeight = 560,
   anchoredDock,
+  contextBridge,
 }: FreeformCanvasProps) {
   const palette = getSkinPalette(skin);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -92,14 +114,22 @@ export function FreeformCanvas({
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
   const [locked, setLocked] = useState<boolean>(false);
+  const [gridSnap, setGridSnap] = useState<boolean>(true);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [layout, setLayout] = useState<CanvasLayoutMap>(() =>
     mergePersistedLayout(templates, persistedLayout, baseWidth, baseWidth),
   );
+  const [layoutHistory, setLayoutHistory] = useState<CanvasLayoutMap[]>([]);
+  const [contextMenu, setContextMenu] = useState<
+    | { kind: 'canvas'; x: number; y: number }
+    | { kind: 'object'; x: number; y: number; panelId: string }
+    | null
+  >(null);
 
   const hasCustomizedRef = useRef(isLayoutCompatible(templates, persistedLayout));
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevSheetIdRef = useRef(sheetId);
+  const preDragSnapshotRef = useRef<CanvasLayoutMap | null>(null);
 
   // Track responsive canvas container width
   useEffect(() => {
@@ -139,6 +169,8 @@ export function FreeformCanvas({
       prevSheetIdRef.current = sheetId;
       hasCustomizedRef.current = isLayoutCompatible(templates, persistedLayout);
       setLayout(mergePersistedLayout(templates, persistedLayout, canvasWidth, baseWidth));
+      setLayoutHistory([]);
+      setContextMenu(null);
     }
   }, [sheetId, persistedLayout, templates, canvasWidth, baseWidth]);
 
@@ -159,17 +191,43 @@ export function FreeformCanvas({
     };
   }, []);
 
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const layoutHistoryRef = useRef(layoutHistory);
+  layoutHistoryRef.current = layoutHistory;
+
   const updateLayout = useCallback(
-    (updater: (prev: CanvasLayoutMap) => CanvasLayoutMap, markCustom = true) => {
+    (
+      updater: (prev: CanvasLayoutMap) => CanvasLayoutMap,
+      markCustom = true,
+      recordUndo = false,
+    ) => {
       if (markCustom) hasCustomizedRef.current = true;
-      setLayout((prev) => {
-        const next = updater(prev);
-        schedulePersist(next);
-        return next;
-      });
+      const prev = layoutRef.current;
+      const next = updater(prev);
+      layoutRef.current = next;
+      if (recordUndo) {
+        const nextHist = pushLayoutHistory(layoutHistoryRef.current, prev, 20);
+        layoutHistoryRef.current = nextHist;
+        setLayoutHistory(nextHist);
+      }
+      setLayout(next);
+      schedulePersist(next);
     },
     [schedulePersist],
   );
+
+  const handleUndoLayout = useCallback(() => {
+    const { previous, remaining } = popLayoutHistory(layoutHistoryRef.current);
+    if (!previous) return;
+    hasCustomizedRef.current = true;
+    layoutHistoryRef.current = remaining;
+    layoutRef.current = previous;
+    setLayoutHistory(remaining);
+    setLayout(previous);
+    schedulePersist(previous);
+    contextBridge?.onNotify('已撤销上一步画布布局调整');
+  }, [schedulePersist, contextBridge]);
 
   // Drag state stored in ref to avoid re-renders on pointermove setup
   const interactionRef = useRef<{
@@ -195,6 +253,7 @@ export function FreeformCanvas({
 
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    preDragSnapshotRef.current = cloneCanvasLayout(layout);
     setActiveDragId(id);
     interactionRef.current = {
       mode: 'drag',
@@ -205,7 +264,7 @@ export function FreeformCanvas({
       startY: rect.y,
       startW: rect.w,
       startH: rect.h,
-      moved: true,
+      moved: false,
     };
     updateLayout((prev) => bringPanelToFront(prev, id), false);
   };
@@ -227,6 +286,7 @@ export function FreeformCanvas({
 
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    preDragSnapshotRef.current = cloneCanvasLayout(layout);
     interactionRef.current = {
       mode: 'tile-drag',
       id: panel.id,
@@ -253,6 +313,7 @@ export function FreeformCanvas({
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    preDragSnapshotRef.current = cloneCanvasLayout(layout);
     setActiveDragId(id);
     interactionRef.current = {
       mode,
@@ -263,7 +324,7 @@ export function FreeformCanvas({
       startY: rect.y,
       startW: rect.w,
       startH: rect.h,
-      moved: true,
+      moved: false,
     };
     updateLayout((prev) => bringPanelToFront(prev, id), false);
   };
@@ -274,7 +335,7 @@ export function FreeformCanvas({
 
     const dx = e.clientX - active.startClientX;
     const dy = e.clientY - active.startClientY;
-    const snap = !e.altKey;
+    const snap = gridSnap && !e.altKey;
 
     if (active.mode === 'tile-drag') {
       if (!active.moved && Math.hypot(dx, dy) < 4) return;
@@ -293,6 +354,9 @@ export function FreeformCanvas({
     }
 
     if (active.mode === 'drag') {
+      if (!active.moved && Math.hypot(dx, dy) >= 2) {
+        active.moved = true;
+      }
       hasCustomizedRef.current = true;
       setLayout((prev) =>
         movePanel(prev, active.id, active.startX + dx, active.startY + dy, {
@@ -301,6 +365,9 @@ export function FreeformCanvas({
         }),
       );
     } else if (active.mode === 'resize-w' || active.mode === 'resize-sw') {
+      if (!active.moved && Math.hypot(dx, dy) >= 2) {
+        active.moved = true;
+      }
       const anchorRight = active.startX + active.startW;
       const nextX = active.startX + dx;
       const nextW = anchorRight - nextX;
@@ -315,6 +382,9 @@ export function FreeformCanvas({
         ),
       );
     } else {
+      if (!active.moved && Math.hypot(dx, dy) >= 2) {
+        active.moved = true;
+      }
       const nextW = active.mode === 'resize-s' ? active.startW : active.startW + dx;
       const nextH = active.mode === 'resize-e' ? active.startH : active.startH + dy;
       hasCustomizedRef.current = true;
@@ -334,10 +404,17 @@ export function FreeformCanvas({
     setActiveDragId(null);
 
     if (active.mode === 'tile-drag' && !active.moved) {
+      preDragSnapshotRef.current = null;
       active.onTileClick?.();
       updateLayout((prev) => bringPanelToFront(prev, active.id), false);
       return;
     }
+
+    if (active.moved && preDragSnapshotRef.current) {
+      const snapBefore = preDragSnapshotRef.current;
+      setLayoutHistory((h) => pushLayoutHistory(h, snapBefore, 20));
+    }
+    preDragSnapshotRef.current = null;
 
     setLayout((current) => {
       schedulePersist(current);
@@ -347,15 +424,149 @@ export function FreeformCanvas({
 
   const handleCascade = () => {
     const orderedIds = panels.map((p) => p.id);
-    updateLayout((prev) => cascadePanels(prev, canvasWidth, orderedIds), true);
+    updateLayout((prev) => cascadePanels(prev, canvasWidth, orderedIds), true, true);
   };
 
   const handleReset = () => {
+    setLayoutHistory((h) => pushLayoutHistory(h, layout, 20));
     hasCustomizedRef.current = false;
     const fresh = buildScaledDefaultLayout(templates, canvasWidth, baseWidth);
     setLayout(fresh);
     schedulePersist(fresh);
   };
+
+  const handleCanvasContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!contextBridge) return;
+    e.preventDefault();
+    setContextMenu({ kind: 'canvas', x: e.clientX, y: e.clientY });
+  };
+
+  const handleObjectContextMenu = (panelId: string, e: ReactMouseEvent<HTMLElement>) => {
+    if (!contextBridge) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({ kind: 'object', x: e.clientX, y: e.clientY, panelId });
+  };
+
+  const noteCountsByPanel = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!contextBridge) return map;
+    for (const note of contextBridge.notes) {
+      if (note.sheetId === sheetId) {
+        map.set(note.panelId, (map.get(note.panelId) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [contextBridge, sheetId]);
+
+  const activeContextMenu = useMemo(() => {
+    if (!contextMenu || !contextBridge) return null;
+
+    if (contextMenu.kind === 'canvas') {
+      const items = buildCanvasContextMenuItems({
+        canGoBack: contextBridge.canGoBack,
+        canUndoLayout: layoutHistory.length > 0,
+        hasClearState: contextBridge.hasClearState,
+        hasActiveSelections: contextBridge.hasActiveSelections,
+        hasLockedSelections: contextBridge.hasLockedSelections,
+        showNotes: contextBridge.showNotes,
+        onProperties: () =>
+          contextBridge.onOpenProperties({
+            sheetId,
+            sheetTitle: contextBridge.sheetTitle,
+            locked,
+            gridSnap,
+            onToggleLock: () => setLocked((prev) => !prev),
+            onToggleGridSnap: () => setGridSnap((prev) => !prev),
+            onResetLayout: handleReset,
+            onCascadeLayout: handleCascade,
+          }),
+        onClear: contextBridge.onClearUnlocked,
+        onClearAllSelections: contextBridge.onClearAllIncludingLocked,
+        onSetClearState: contextBridge.onSetClearState,
+        onResetClearState: contextBridge.onResetClearState,
+        onBack: contextBridge.onGoBack,
+        onUndoLayout: handleUndoLayout,
+        onLockAll: contextBridge.onLockAll,
+        onUnlockAll: contextBridge.onUnlockAll,
+        onSelections: contextBridge.onOpenSelectionsQuickView,
+        onToggleNotes: contextBridge.onToggleShowNotes,
+        onRepository: contextBridge.onOpenRepository,
+        onAddBookmark: contextBridge.onOpenAddBookmark,
+        onRemoveBookmark: contextBridge.onOpenRemoveBookmark,
+        onMailBookmarkLink: contextBridge.onMailBookmarkLink,
+        onSupportInfo: contextBridge.onOpenSupportInfo,
+      });
+
+      return {
+        title: `Sheet Menu · ${contextBridge.sheetTitle}`,
+        items,
+      };
+    }
+
+    const panel = panels.find((p) => p.id === contextMenu.panelId);
+    if (!panel) return null;
+    const rect = layout[panel.id];
+    const caps = panel.contextCapabilities;
+    const panelTitle = caps?.panelTitle ?? panel.title;
+    const noteCount = noteCountsByPanel.get(panel.id) ?? 0;
+
+    const handleDefaultExport = () => {
+      if (caps?.exportCsvOrImage) {
+        void caps.exportCsvOrImage();
+        return;
+      }
+      const ok = exportPanelChartPng(panel.id, `${sheetId}_${panel.id}`);
+      if (ok) {
+        contextBridge.onNotify(`已导出图表高清 PNG：${panelTitle}`);
+      } else {
+        contextBridge.onNotify('当前对象不含可导出的图表画布或数据表');
+      }
+    };
+
+    const items = buildObjectContextMenuItems({
+      noteCount,
+      detachable: Boolean(caps?.detachable && caps?.onToggleDetach),
+      isDetached: Boolean(caps?.isDetached),
+      isMinimized: Boolean(rect?.minimized),
+      canExportExcel: Boolean(caps?.exportExcel),
+      canExportCsvOrImage: Boolean(caps?.exportCsvOrImage) || panel.variant !== 'button-tile',
+      exportLabel: caps?.exportLabel ?? 'CSV / PNG',
+      fastChange: caps?.fastChange,
+      onAddNote: () => contextBridge.onOpenNotesForPanel(panel.id, panelTitle, 'add'),
+      onViewNotes: () => contextBridge.onOpenNotesForPanel(panel.id, panelTitle, 'view'),
+      onToggleDetach: () => caps?.onToggleDetach?.(),
+      onClearAllSelections: contextBridge.onClearAllIncludingLocked,
+      onPrint: () => {
+        const ok = printPanelById(panel.id);
+        if (!ok) contextBridge.onNotify('无法定位打印对象');
+      },
+      onSendToExcel: () => {
+        if (caps?.exportExcel) {
+          void caps.exportExcel();
+        }
+      },
+      onExport: handleDefaultExport,
+      onMinimize: () => updateLayout((prev) => togglePanelMinimized(prev, panel.id), true, true),
+    });
+
+    return {
+      title: `Object · ${panelTitle}`,
+      items,
+    };
+  }, [
+    contextMenu,
+    contextBridge,
+    layoutHistory.length,
+    sheetId,
+    locked,
+    gridSnap,
+    panels,
+    layout,
+    noteCountsByPanel,
+    handleUndoLayout,
+    updateLayout,
+  ]);
 
   const dockRect = anchoredDock
     ? computeAnchoredDockRect(layout[anchoredDock.anchorPanelId], canvasWidth, {
@@ -417,11 +628,24 @@ export function FreeformCanvas({
         <div className="flex items-center gap-1.5 min-w-0">
           <GripHorizontal className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           <span className="truncate">
-            自由画布：所有筛选卡片、图表与表格均可拖动标题栏移动、边缘/四角拉伸、点击自动置顶层叠
+            自由画布：支持拖动移动、边缘拉伸、点击置顶，以及空白区 / 卡片内右键 QlikView 菜单
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {layoutHistory.length > 0 && (
+            <button
+              type="button"
+              onClick={handleUndoLayout}
+              data-testid={`canvas-undo-${sheetId}`}
+              className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              title="撤销上一步画布排版改动 (Undo Layout)"
+            >
+              <Undo2 className="h-3 w-3 text-slate-600" />
+              撤销布局 ({layoutHistory.length})
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleCascade}
@@ -466,6 +690,7 @@ export function FreeformCanvas({
       <div
         ref={canvasRef}
         data-testid={`freeform-canvas-${sheetId}`}
+        onContextMenu={handleCanvasContextMenu}
         style={{ height: `${canvasHeight}px` }}
         className="relative w-full rounded border border-dashed border-slate-200/90 bg-slate-100/40"
       >
@@ -652,18 +877,25 @@ export function FreeformCanvas({
                 zIndex: rect.zIndex,
               };
 
+          const panelNoteCount = noteCountsByPanel.get(panel.id) ?? 0;
+          const isDetached = Boolean(panel.contextCapabilities?.isDetached);
+
           return (
             <section
               key={panel.id}
               data-panel-id={panel.id}
               data-z-index={isMax ? 900 : rect.zIndex}
+              data-detached={isDetached ? 'true' : 'false'}
               style={boxStyle}
+              onContextMenu={(e) => handleObjectContextMenu(panel.id, e)}
               onPointerDown={() => {
                 if (!isDragging) {
                   updateLayout((prev) => bringPanelToFront(prev, panel.id), false);
                 }
               }}
               className={`absolute flex flex-col overflow-hidden ${palette.panelBorder} ${
+                isDetached ? 'ring-2 ring-amber-400/90' : ''
+              } ${
                 isDragging
                   ? 'shadow-xl ring-2 ring-blue-500/50 select-none'
                   : 'shadow-xs hover:shadow-md transition-shadow'
@@ -690,6 +922,40 @@ export function FreeformCanvas({
                     <GripHorizontal className="h-3 w-3 opacity-75 shrink-0" aria-hidden="true" />
                   )}
                   <span className="truncate font-semibold">{panel.title}</span>
+                  {isDetached && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        panel.contextCapabilities?.onToggleDetach?.();
+                      }}
+                      data-testid={`detached-badge-${panel.id}`}
+                      title="已冻结对比（不随筛选变化），点击恢复联动 (Attach)"
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-300 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-950 hover:bg-amber-200"
+                    >
+                      <Pin className="h-2.5 w-2.5" />
+                      Detached
+                    </button>
+                  )}
+                  {contextBridge?.showNotes && panelNoteCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        contextBridge.onOpenNotesForPanel(
+                          panel.id,
+                          panel.contextCapabilities?.panelTitle ?? panel.title,
+                          'view',
+                        );
+                      }}
+                      data-testid={`notes-badge-${panel.id}`}
+                      title={`查看 ${panelNoteCount} 条协同批注`}
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded bg-yellow-200 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-900 hover:bg-yellow-100"
+                    >
+                      <StickyNote className="h-2.5 w-2.5 text-amber-800" />
+                      {panelNoteCount}
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
@@ -701,7 +967,7 @@ export function FreeformCanvas({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          updateLayout((prev) => sendPanelToBack(prev, panel.id), true);
+                          updateLayout((prev) => sendPanelToBack(prev, panel.id), true, true);
                         }}
                         aria-label={`置底 ${panel.title}`}
                         title="置于底层 (Send to Back)"
@@ -714,7 +980,7 @@ export function FreeformCanvas({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          updateLayout((prev) => togglePanelMinimized(prev, panel.id), true);
+                          updateLayout((prev) => togglePanelMinimized(prev, panel.id), true, true);
                         }}
                         aria-label={isMin ? `展开 ${panel.title}` : `最小化 ${panel.title}`}
                         title={isMin ? '展开卡片' : '最小化折叠'}
@@ -842,6 +1108,17 @@ export function FreeformCanvas({
       {/* Fallback when anchor panel is maximized so the dock stays reachable */}
       {anchoredDock && !dockRect && (
         <div className="max-w-[820px] mx-auto pt-1">{anchoredDock.content}</div>
+      )}
+
+      {/* Dual-Layer QlikView Right-Click Context Menu Portal */}
+      {contextMenu && activeContextMenu && (
+        <QlikContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          title={activeContextMenu.title}
+          items={activeContextMenu.items}
+          onClose={() => setContextMenu(null)}
+        />
       )}
     </div>
   );

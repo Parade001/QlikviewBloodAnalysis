@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
 import type {
   BiSkin,
+  CanvasContextBridge,
   InvoiceHeaderRow,
   SalesLineSliceRow,
   SelectionState,
 } from '../bi-core/types';
 import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import { formatCurrency, formatNumber } from '../bi-core/associativeEngine';
+import { downloadCsv } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import { getSkinPalette } from '../components/skinStyles';
@@ -20,6 +22,7 @@ interface InvoiceSearchViewProps {
   persistedLayout?: unknown;
   onPersistLayout?: (sheetId: string, layout: CanvasLayoutMap) => void;
   onSelectCompany: (company: 'ALL' | 'SMI' | 'FFI') => void;
+  contextBridge?: CanvasContextBridge;
 }
 
 const INVOICE_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
@@ -35,6 +38,7 @@ export function InvoiceSearchView({
   persistedLayout,
   onPersistLayout,
   onSelectCompany,
+  contextBridge,
 }: InvoiceSearchViewProps) {
   const palette = getSkinPalette(skin);
   const [searchText, setSearchText] = useState('');
@@ -187,6 +191,28 @@ export function InvoiceSearchView({
           {loadingHeaders ? '查询中...' : `共 ${formatNumber(total)} 张发票 · 第 ${page}/${totalPages} 页`}
         </span>
       ),
+      contextCapabilities: {
+        panelTitle: 'Invoice Header',
+        exportExcel: canExportRaw ? handleExportHeaders : undefined,
+        exportLabel: 'CSV',
+        exportCsvOrImage: () => {
+          downloadCsv(
+            'Invoice_Headers',
+            [
+              { header: 'Company', key: 'company' },
+              { header: 'Invoice #', key: 'invoiceNo' },
+              { header: 'Order #', key: 'orderNo' },
+              { header: 'Invoice Date', key: 'invoiceDate' },
+              { header: 'Customer', key: 'customer' },
+              { header: 'Sales Rep', key: 'salesRep' },
+              { header: 'Hdr Net Sales', key: 'invHdrNetSales' },
+              { header: 'Freight', key: 'freightAmt' },
+            ],
+            headers as unknown as Record<string, unknown>[],
+          );
+          contextBridge?.onNotify('已导出当前页发票抬头 CSV');
+        },
+      },
       bodyClassName: 'flex flex-col',
       content: (
         <>
@@ -313,6 +339,27 @@ export function InvoiceSearchView({
           {loadingLines ? '加载行明细...' : `${lines.length} lines`}
         </span>
       ),
+      contextCapabilities: {
+        panelTitle: 'Invoice Lines',
+        exportLabel: 'CSV',
+        exportCsvOrImage: () => {
+          downloadCsv(
+            `Invoice_Lines_${selectedHeader?.invoiceNo ?? 'detail'}`,
+            [
+              { header: 'Line', key: 'invoiceLineNo' },
+              { header: 'Product Type', key: 'productType' },
+              { header: 'Style', key: 'style' },
+              { header: 'Cover Type', key: 'coverType' },
+              { header: 'Covers', key: 'covers' },
+              { header: 'Qty', key: 'qtyShipped' },
+              { header: 'Unit Price', key: 'unitPrice' },
+              { header: 'Net Sales', key: 'netSaleAmt' },
+            ],
+            lines as unknown as Record<string, unknown>[],
+          );
+          contextBridge?.onNotify('已导出发票行明细 CSV');
+        },
+      },
       content: (
         <table className="w-full text-[11px] border-collapse tabular-nums">
           <thead className="sticky top-0 z-10">
@@ -445,6 +492,7 @@ export function InvoiceSearchView({
         onPersistLayout={onPersistLayout}
         baseWidth={1380}
         minHeight={636}
+        contextBridge={contextBridge}
       />
     </div>
   );

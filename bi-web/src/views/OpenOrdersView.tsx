@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type {
   BiSkin,
+  CanvasContextBridge,
   DimensionKey,
   OpenOrderSliceRow,
   SelectValueOptions,
@@ -24,6 +25,7 @@ import {
   formatNumber,
 } from '../bi-core/associativeEngine';
 import { extractSnapshot } from '../bi-core/selectionStore';
+import { downloadCsv } from '../bi-core/exportHelpers';
 import { biApi } from '../bi-core/apiClient';
 import { FreeformCanvas, type FreeformPanelDef } from '../components/FreeformCanvas';
 import {
@@ -57,6 +59,9 @@ interface OpenOrdersViewProps {
     options?: SelectValueOptions,
   ) => void;
   onClearDim: (dim: DimensionKey) => void;
+  contextBridge?: CanvasContextBridge;
+  attachAllVersion?: number;
+  onReportDetachedChange?: (key: string, detached: boolean) => void;
 }
 
 type OpenViewMode = 'hierarchical' | 'flat';
@@ -207,6 +212,9 @@ export function OpenOrdersView({
   onSelectCompany,
   onSelectValue,
   onClearDim,
+  contextBridge,
+  attachAllVersion = 0,
+  onReportDetachedChange,
 }: OpenOrdersViewProps) {
   const palette = getSkinPalette(skin);
   const [viewMode, setViewMode] = useState<OpenViewMode>('hierarchical');
@@ -217,7 +225,15 @@ export function OpenOrdersView({
   const [collapsedReps, setCollapsedReps] = useState<Record<string, boolean>>({});
   const [collapsedOrders, setCollapsedOrders] = useState<Record<string, boolean>>({});
   const [exporting, setExporting] = useState(false);
+  const [detachedRows, setDetachedRows] = useState<OpenOrderSliceRow[] | null>(null);
 
+  useEffect(() => {
+    if (attachAllVersion > 0) {
+      setDetachedRows(null);
+    }
+  }, [attachAllVersion]);
+
+  const effectiveSourceRows = detachedRows ?? rows;
   const snapshot = useMemo(() => extractSnapshot(state), [state]);
 
   const applyLocalAndSearchFilters = (
@@ -241,7 +257,7 @@ export function OpenOrdersView({
   };
 
   const filtered = useMemo(() => {
-    const list = applyLocalAndSearchFilters(rows);
+    const list = applyLocalAndSearchFilters(effectiveSourceRows);
     if (sortSpec) {
       const mul = sortSpec.dir === 'asc' ? 1 : -1;
       return [...list].sort((a, b) =>
@@ -263,7 +279,7 @@ export function OpenOrdersView({
       });
     }
     return list;
-  }, [rows, searchQuery, onlyAnomalies, localColFilters, sortSpec, viewMode]);
+  }, [effectiveSourceRows, searchQuery, onlyAnomalies, localColFilters, sortSpec, viewMode]);
 
   const getSelectedValuesForCol = (col: OpenColKey): string[] => {
     const globalDim = GLOBAL_BACKED_COLS[col];
@@ -739,6 +755,55 @@ export function OpenOrdersView({
             : `${filtered.length} rows`}
         </span>
       ),
+      contextCapabilities: {
+        panelTitle: 'Open Orders Grid',
+        detachable: true,
+        isDetached: Boolean(detachedRows),
+        onToggleDetach: () => {
+          if (detachedRows) {
+            setDetachedRows(null);
+            onReportDetachedChange?.('open-orders:open-grid', false);
+            contextBridge?.onNotify('已恢复 Open Orders 明细表的全局筛选联动 (Attach)');
+          } else {
+            setDetachedRows([...rows]);
+            onReportDetachedChange?.('open-orders:open-grid', true);
+            contextBridge?.onNotify('已冻结 Open Orders 明细表快照 (Detached)');
+          }
+        },
+        exportExcel: canExportRaw ? handleExportExcel : undefined,
+        exportLabel: 'CSV',
+        exportCsvOrImage: () => {
+          downloadCsv(
+            viewMode === 'flat' ? 'OpenOrders_Flat' : 'OpenOrders_Hierarchy',
+            [
+              { header: 'Company', key: 'company' },
+              { header: 'Sales Rep', key: 'salesRep' },
+              { header: 'Customer', key: 'customer' },
+              { header: 'Order #', key: 'orderNo' },
+              { header: 'PO #', key: 'customerPo' },
+              { header: 'Order Date', key: 'orderDate' },
+              { header: 'Ship Date', key: 'shipDate' },
+              { header: 'Style', key: 'style' },
+              { header: 'Open Dollars', key: 'openDollars' },
+              { header: 'Open Qty', key: 'openQty' },
+            ],
+            filtered as unknown as Record<string, unknown>[],
+          );
+          contextBridge?.onNotify('已导出 Open Orders UTF-8 CSV 文件');
+        },
+        fastChange: {
+          currentType: viewMode === 'hierarchical' ? 'pivot' : 'table',
+          allowedTypes: ['pivot', 'table'],
+          onChange: (next) => {
+            setViewMode(next === 'pivot' ? 'hierarchical' : 'flat');
+            contextBridge?.onNotify(
+              next === 'pivot'
+                ? '已切换为分级透视视图 (Hierarchical)'
+                : '已切换为无小计平铺明细表 (Straight Table)',
+            );
+          },
+        },
+      },
       content: (
         <div className="flex flex-col h-full">
           {/* Active Local Column Filters Strip */}
@@ -1124,6 +1189,7 @@ export function OpenOrdersView({
         onPersistLayout={onPersistLayout}
         baseWidth={UNIFIED_CANVAS_BASE_WIDTH}
         minHeight={704}
+        contextBridge={contextBridge}
       />
     </div>
   );

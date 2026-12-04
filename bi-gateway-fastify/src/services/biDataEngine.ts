@@ -171,6 +171,18 @@ export interface BookmarkItem {
   updatedAt: string;
 }
 
+export interface ObjectNoteItem {
+  noteId: string;
+  sheetId: string;
+  panelId: string;
+  author: string;
+  authorDisplayName?: string;
+  content: string;
+  stateJson: Record<string, unknown> | null;
+  isShared: boolean;
+  createdAt: string;
+}
+
 export interface MasterDataFiscalRow {
   calDate: string;
   fiscalYear: string;
@@ -324,6 +336,7 @@ class BiDataEngine {
   invoiceHeaders: InvoiceHeaderRecord[] = [];
   openOrders: OpenOrderRecord[] = [];
   bookmarks: BookmarkItem[] = [];
+  notes: ObjectNoteItem[] = [];
   layouts: Map<string, Record<string, unknown>> = new Map();
   masterFiscalCalendar: MasterDataFiscalRow[] = [];
   masterSalesManagers: MasterDataManagerRow[] = [];
@@ -651,6 +664,39 @@ class BiDataEngine {
         },
         createdAt: '2026-11-22T14:20:00Z',
         updatedAt: '2026-11-22T14:20:00Z',
+      },
+    ];
+
+    this.notes = [
+      {
+        noteId: 'note-sales-q4-review',
+        sheetId: 'sales',
+        panelId: 'main-visual',
+        author: 'exec.finance',
+        authorDisplayName: 'Sarah Chen (VP Finance)',
+        content: 'Raymour & Flanigan 与 AFW 占 2026 年前五大客户主力，建议结合 Detach 冻结对比 SMI/FFI 两个公司走势。',
+        stateJson: {
+          company: 'ALL',
+          include: { year: ['2026'] },
+          exclude: {},
+        },
+        isShared: true,
+        createdAt: '2026-11-28T09:15:00Z',
+      },
+      {
+        noteId: 'note-open-late-check',
+        sheetId: 'open-orders',
+        panelId: 'open-grid',
+        author: 'exec.finance',
+        authorDisplayName: 'Sarah Chen (VP Finance)',
+        content: '请注意标红的 Late / 负排产订单行，周例会前需确认交期与生产排产计划。',
+        stateJson: {
+          company: 'ALL',
+          include: {},
+          exclude: {},
+        },
+        isShared: true,
+        createdAt: '2026-11-30T15:40:00Z',
       },
     ];
 

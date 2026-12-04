@@ -415,3 +415,35 @@ export function computeAnchoredDockRect(
 
   return { x, y, w: Math.round(w), h: dockHeight };
 }
+
+export function cloneCanvasLayout(layout: CanvasLayoutMap): CanvasLayoutMap {
+  const copy: CanvasLayoutMap = {};
+  for (const [k, rect] of Object.entries(layout)) {
+    copy[k] = { ...rect };
+  }
+  return copy;
+}
+
+export function pushLayoutHistory(
+  history: CanvasLayoutMap[],
+  snapshot: CanvasLayoutMap,
+  maxSteps = 20,
+): CanvasLayoutMap[] {
+  const next = [...history, cloneCanvasLayout(snapshot)];
+  return next.length > maxSteps ? next.slice(next.length - maxSteps) : next;
+}
+
+export function popLayoutHistory(history: CanvasLayoutMap[]): {
+  previous: CanvasLayoutMap | null;
+  remaining: CanvasLayoutMap[];
+} {
+  if (history.length === 0) {
+    return { previous: null, remaining: [] };
+  }
+  const previous = cloneCanvasLayout(history[history.length - 1]);
+  return {
+    previous,
+    remaining: history.slice(0, -1),
+  };
+}
+

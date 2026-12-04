@@ -187,3 +187,39 @@
   overflow: visible !important;
 }
 
+/* QlikView Single-Object Isolated Print Mode */
+@media print {
+  body.bi-printing-panel * {
+    visibility: hidden !important;
+  }
+
+  body.bi-printing-panel [data-print-target="true"],
+  body.bi-printing-panel [data-print-target="true"] * {
+    visibility: visible !important;
+  }
+
+  body.bi-printing-panel [data-print-target="true"] {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    z-index: 99999 !important;
+  }
+
+  body.bi-printing-panel [data-print-target="true"] .overflow-auto,
+  body.bi-printing-panel [data-print-target="true"] .overflow-hidden,
+  body.bi-printing-panel [data-print-target="true"] .overflow-x-auto,
+  body.bi-printing-panel [data-print-target="true"] .overflow-y-auto {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+}
+
+

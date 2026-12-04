@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import type {
   AssociativeItem,
   BiSkin,
+  CanvasContextBridge,
   DimensionKey,
   SelectValueOptions,
   SelectionState,
@@ -24,6 +25,7 @@ interface SelectionsViewProps {
     options?: SelectValueOptions,
   ) => void;
   onSelectCompany: (company: 'ALL' | 'SMI' | 'FFI') => void;
+  contextBridge?: CanvasContextBridge;
 }
 
 const OPTION_FLAGS: Array<{ dim: DimensionKey; label: string }> = [
@@ -130,6 +132,7 @@ export function SelectionsView({
   onPersistLayout,
   onSelectValue,
   onSelectCompany,
+  contextBridge,
 }: SelectionsViewProps) {
   const palette = getSkinPalette(skin);
 
@@ -272,6 +275,7 @@ export function SelectionsView({
         onPersistLayout={onPersistLayout}
         baseWidth={1380}
         minHeight={656}
+        contextBridge={contextBridge}
       />
     </div>
   );

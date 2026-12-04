@@ -4,6 +4,7 @@ import type {
   FilterSnapshot,
   HanaSnapshotStatusInfo,
   InvoiceHeaderRow,
+  ObjectNoteDto,
   OpenOrderSliceRow,
   PersonaOption,
   SalesLineSliceRow,
@@ -20,9 +21,12 @@ export function getInMemoryToken(): string | null {
   return inMemoryBearerToken;
 }
 
-function buildHeaders(extra?: Record<string, string>): Record<string, string> {
+function buildHeaders(
+  extra?: Record<string, string>,
+  hasBody = false,
+): Record<string, string> {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
     ...extra,
   };
   if (inMemoryBearerToken) {
@@ -34,7 +38,10 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
-    headers: buildHeaders((init?.headers as Record<string, string>) ?? {}),
+    headers: buildHeaders(
+      (init?.headers as Record<string, string>) ?? {},
+      init?.body !== undefined && init?.body !== null,
+    ),
   });
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
@@ -200,6 +207,9 @@ export const biApi = {
       signal,
     }),
 
+  getBookmarkById: (bookmarkId: string) =>
+    fetchJson<{ bookmark: BookmarkDto }>(`/api/v1/bi/bookmarks/${encodeURIComponent(bookmarkId)}`),
+
   createBookmark: (payload: { name: string; isShared?: boolean; stateJson: FilterSnapshot }) =>
     fetchJson<{ bookmark: BookmarkDto }>('/api/v1/bi/bookmarks', {
       method: 'POST',
@@ -208,6 +218,28 @@ export const biApi = {
 
   deleteBookmark: (bookmarkId: string) =>
     fetchJson<{ deleted: boolean }>(`/api/v1/bi/bookmarks/${encodeURIComponent(bookmarkId)}`, {
+      method: 'DELETE',
+    }),
+
+  getNotes: (sheetId?: string) => {
+    const query = sheetId ? `?sheetId=${encodeURIComponent(sheetId)}` : '';
+    return fetchJson<{ notes: ObjectNoteDto[] }>(`/api/v1/bi/notes${query}`);
+  },
+
+  createNote: (payload: {
+    sheetId: string;
+    panelId: string;
+    content: string;
+    stateJson?: FilterSnapshot | null;
+    isShared?: boolean;
+  }) =>
+    fetchJson<{ note: ObjectNoteDto }>('/api/v1/bi/notes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteNote: (noteId: string) =>
+    fetchJson<{ deleted: boolean }>(`/api/v1/bi/notes/${encodeURIComponent(noteId)}`, {
       method: 'DELETE',
     }),
 
@@ -240,7 +272,7 @@ export const biApi = {
   }): Promise<void> => {
     const res = await fetch('/api/v1/bi/export/stream', {
       method: 'POST',
-      headers: buildHeaders(),
+      headers: buildHeaders(undefined, true),
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
