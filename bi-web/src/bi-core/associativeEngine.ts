@@ -887,3 +887,88 @@ export function formatNumber(val: number, decimals = 0): string {
 export function formatPercent(ratio: number, decimals = 1): string {
   return `${(ratio * 100).toFixed(decimals)}%`;
 }
+
+export interface SalesSummaryBundle {
+  kpi: {
+    sum: number;
+    avg: number;
+    min: number;
+    max: number;
+    marginAmt: number;
+    marginPct: number;
+  };
+  byCalendarYear: {
+    total: number;
+    rows: Array<{ yr: string; sales: number }>;
+  };
+  byFiscalYear: {
+    total: number;
+    rows: Array<{ yr: string; sales: number }>;
+  };
+}
+
+/**
+ * Single-pass O(N) computation of KPI stats, Calendar Year breakdown, and Fiscal Year breakdown.
+ * Because both calendar and fiscal aggregations are computed together once per filteredSales
+ * reference, switching between Sales <-> Fiscal Sales performs 0 row scans.
+ */
+export function computeSalesSummaryBundle(rows: SalesLineSliceRow[]): SalesSummaryBundle {
+  if (rows.length === 0) {
+    return {
+      kpi: { sum: 0, avg: 0, min: 0, max: 0, marginAmt: 0, marginPct: 0 },
+      byCalendarYear: { total: 0, rows: [] },
+      byFiscalYear: { total: 0, rows: [] },
+    };
+  }
+
+  let sum = 0;
+  let marginAmt = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  const calMap = new Map<string, number>();
+  const fisMap = new Map<string, number>();
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const amt = r.netSaleAmt;
+    sum += amt;
+    marginAmt += r.grossMarginAmt ?? 0;
+    if (amt < min) min = amt;
+    if (amt > max) max = amt;
+
+    calMap.set(r.year, (calMap.get(r.year) ?? 0) + amt);
+    fisMap.set(r.fiscalYear, (fisMap.get(r.fiscalYear) ?? 0) + amt);
+  }
+
+  const calRows = Array.from(calMap.entries())
+    .map(([yr, sales]) => ({ yr, sales }))
+    .sort((a, b) => a.yr.localeCompare(b.yr));
+  const fisRows = Array.from(fisMap.entries())
+    .map(([yr, sales]) => ({ yr, sales }))
+    .sort((a, b) => a.yr.localeCompare(b.yr));
+
+  return {
+    kpi: {
+      sum,
+      avg: sum / rows.length,
+      min: Number.isFinite(min) ? min : 0,
+      max: Number.isFinite(max) ? max : 0,
+      marginAmt,
+      marginPct: sum !== 0 ? marginAmt / sum : 0,
+    },
+    byCalendarYear: { total: sum, rows: calRows },
+    byFiscalYear: { total: sum, rows: fisRows },
+  };
+}
+
+export function buildDimensionStateLookup(
+  items: AssociativeItem[] | undefined,
+): Map<string, AssociativeItem['state']> {
+  const map = new Map<string, AssociativeItem['state']>();
+  if (!items) return map;
+  for (let i = 0; i < items.length; i++) {
+    map.set(items[i].value, items[i].state);
+  }
+  return map;
+}
+

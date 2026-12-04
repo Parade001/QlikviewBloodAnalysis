@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import type {
   AssociativeItem,
@@ -65,7 +65,10 @@ const SELECTIONS_TEMPLATES: CanvasPanelTemplate[] = [
   { id: 'sel-state', x: 1044, y: 430, w: 336, h: 210, minW: 190, minH: 130, zIndex: 13 },
 ];
 
-function ListBoxBody({
+const LISTBOX_INITIAL_LIMIT = 100;
+const LISTBOX_LIMIT_STEP = 200;
+
+const ListBoxBody = memo(function ListBoxBody({
   title,
   dim,
   items,
@@ -84,10 +87,15 @@ function ListBoxBody({
   ) => void;
 }) {
   const [query, setQuery] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(LISTBOX_INITIAL_LIMIT);
   const { tx } = useBiI18n();
-  const visible = query.trim()
-    ? items.filter((i) => i.value.toLowerCase().includes(query.trim().toLowerCase()))
-    : items;
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((i) => i.value.toLowerCase().includes(q));
+  }, [items, query]);
+  const sliced = visible.length > visibleLimit ? visible.slice(0, visibleLimit) : visible;
+  const remaining = visible.length - sliced.length;
 
   return (
     <div className="flex flex-col h-full">
@@ -96,14 +104,17 @@ function ListBoxBody({
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setVisibleLimit(LISTBOX_INITIAL_LIMIT);
+          }}
           placeholder={tx(`筛选 ${title}...`, `Filter ${title}...`)}
           aria-label={tx(`筛选 ${title}`, `Filter ${title}`)}
           className="w-full bg-transparent py-1 pl-6 pr-2 text-[11px] focus:bg-white focus:outline-none"
         />
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
-        {visible.map((item) => (
+        {sliced.map((item) => (
           <button
             key={item.value}
             type="button"
@@ -121,12 +132,24 @@ function ListBoxBody({
             {item.value}
           </button>
         ))}
+        {remaining > 0 && (
+          <button
+            type="button"
+            onClick={() => setVisibleLimit((n) => n + LISTBOX_LIMIT_STEP)}
+            className="block w-full bg-slate-50 px-2 py-1.5 text-center text-[11px] font-medium text-blue-700 hover:bg-blue-50"
+          >
+            {tx(
+              `加载更多 (+${Math.min(LISTBOX_LIMIT_STEP, remaining)}，剩余 ${remaining})`,
+              `Show more (+${Math.min(LISTBOX_LIMIT_STEP, remaining)}, ${remaining} left)`,
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
-}
+});
 
-export function SelectionsView({
+export const SelectionsView = memo(function SelectionsView({
   state,
   skin,
   associativeMap,
@@ -139,39 +162,43 @@ export function SelectionsView({
   const palette = getSkinPalette(skin);
   const { tx } = useBiI18n();
 
-  const makeListPanel = (
-    id: string,
-    title: string,
-    dim: DimensionKey,
-    hierarchyNote?: string,
-  ): FreeformPanelDef => {
-    const items = associativeMap[dim] ?? [];
-    const possibleCount = items.filter((i) => i.state !== 'excluded').length;
-    return {
-      id,
-      title,
-      headerRight: (
-        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {hierarchyNote ? `${hierarchyNote} · ` : ''}
-          {possibleCount}/{items.length}
-        </span>
-      ),
-      content: (
-        <ListBoxBody
-          title={title}
-          dim={dim}
-          items={items}
-          skin={skin}
-          onSelect={onSelectValue}
-        />
-      ),
+  const canvasPanels = useMemo<FreeformPanelDef[]>(() => {
+    const makeListPanel = (
+      id: string,
+      title: string,
+      dim: DimensionKey,
+      hierarchyNote?: string,
+    ): FreeformPanelDef => {
+      const items = associativeMap[dim] ?? [];
+      let possibleCount = 0;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].state !== 'excluded') possibleCount++;
+      }
+      return {
+        id,
+        title,
+        headerRight: (
+          <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+            {hierarchyNote ? `${hierarchyNote} · ` : ''}
+            {possibleCount}/{items.length}
+          </span>
+        ),
+        content: (
+          <ListBoxBody
+            title={title}
+            dim={dim}
+            items={items}
+            skin={skin}
+            onSelect={onSelectValue}
+          />
+        ),
+      };
     };
-  };
 
-  const canvasPanels: FreeformPanelDef[] = [
-    makeListPanel('sel-customer', 'Customer Name', 'customer', tx('子级: Rep', 'Child of: Rep')),
-    makeListPanel('sel-rep', 'Rep Name', 'salesRep', tx('子级: RSM', 'Child of: RSM')),
-    makeListPanel('sel-rsm', 'Director (RSM)', 'rsm', tx('父级', 'Parent')),
+    return [
+      makeListPanel('sel-customer', 'Customer Name', 'customer', tx('子级: Rep', 'Child of: Rep')),
+      makeListPanel('sel-rep', 'Rep Name', 'salesRep', tx('子级: RSM', 'Child of: RSM')),
+      makeListPanel('sel-rsm', 'Director (RSM)', 'rsm', tx('父级', 'Parent')),
     {
       id: 'sel-company',
       title: 'Company',
@@ -253,10 +280,11 @@ export function SelectionsView({
         </div>
       ),
     },
-    makeListPanel('sel-cover-sub', 'Cover Type Sub Cat', 'coverSubType', tx('子级: Cover', 'Child of: Cover')),
-    makeListPanel('sel-collection', 'Collection', 'collection', tx('子级: Group', 'Child of: Group')),
-    makeListPanel('sel-state', 'Ship State', 'shipState', tx('父级: 区域', 'Parent: Region')),
-  ];
+      makeListPanel('sel-cover-sub', 'Cover Type Sub Cat', 'coverSubType', tx('子级: Cover', 'Child of: Cover')),
+      makeListPanel('sel-collection', 'Collection', 'collection', tx('子级: Group', 'Child of: Group')),
+      makeListPanel('sel-state', 'Ship State', 'shipState', tx('父级: 区域', 'Parent: Region')),
+    ];
+  }, [associativeMap, state.company, state.include, skin, tx, onSelectValue, onSelectCompany]);
 
   return (
     <div className="space-y-2.5">
@@ -285,4 +313,4 @@ export function SelectionsView({
       />
     </div>
   );
-}
+});

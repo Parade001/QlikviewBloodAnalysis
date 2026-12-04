@@ -447,3 +447,35 @@ export function popLayoutHistory(history: CanvasLayoutMap[]): {
   };
 }
 
+/**
+ * Shallow-structural equality check for two CanvasLayoutMap objects.
+ * Prevents redundant setLayout() calls when switching between sheets that share
+ * identical default layouts (e.g. Sales <-> Fiscal Sales) or when ResizeObserver
+ * reports sub-pixel float jitter at the same rounded width.
+ */
+export function areCanvasLayoutsEqual(a: CanvasLayoutMap, b: CanvasLayoutMap): boolean {
+  if (a === b) return true;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+
+  for (let i = 0; i < keysA.length; i++) {
+    const k = keysA[i];
+    const ra = a[k];
+    const rb = b[k];
+    if (!rb) return false;
+    if (
+      ra.x !== rb.x ||
+      ra.y !== rb.y ||
+      ra.w !== rb.w ||
+      ra.h !== rb.h ||
+      ra.zIndex !== rb.zIndex ||
+      Boolean(ra.minimized) !== Boolean(rb.minimized) ||
+      Boolean(ra.maximized) !== Boolean(rb.maximized)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+

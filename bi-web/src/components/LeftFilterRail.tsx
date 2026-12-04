@@ -171,6 +171,9 @@ export function BrandWordmark({
  * dragged, layered (z-index stacked), stretched from any edge, minimized, maximized,
  * cascaded, and persisted alongside right-side charts and tables.
  */
+const INITIAL_LIST_WINDOW = 120;
+const LIST_WINDOW_STEP = 200;
+
 export function useLeftFilterPanels({
   state,
   skin,
@@ -181,8 +184,10 @@ export function useLeftFilterPanels({
 }: LeftFilterRailProps): FreeformPanelDef[] {
   const { tx } = useBiI18n();
   const [customerSearch, setCustomerSearch] = useState('');
+  const [customerVisibleLimit, setCustomerVisibleLimit] = useState(INITIAL_LIST_WINDOW);
   const [expandedDim, setExpandedDim] = useState<DimensionKey | null>(null);
   const [dimSearch, setDimSearch] = useState('');
+  const [dimVisibleLimit, setDimVisibleLimit] = useState(INITIAL_LIST_WINDOW);
 
   const activeEntries = useMemo(
     () =>
@@ -196,307 +201,368 @@ export function useLeftFilterPanels({
   );
   const customerItems = associativeMap.customer ?? [];
 
-  const customerFuse = useMemo(
-    () =>
-      new Fuse(customerItems, {
-        keys: ['value'],
-        threshold: 0.35,
-      }),
-    [customerItems],
-  );
-
+  // Only build Fuse index lazily when substring search returns no hits for a non-empty query
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.trim();
     if (!q) return customerItems;
-    return customerFuse.search(q).map((r) => r.item);
-  }, [customerItems, customerFuse, customerSearch]);
-
-  const renderCollapsibleDimRow = ({ dim, depth, parentHint }: HierarchyDimItem) => {
-    const items = associativeMap[dim] ?? [];
-    const selectedVals = state.include[dim] ?? [];
-    let possibleCount = 0;
-    let nonExcludedCount = 0;
-    let singlePossibleVal: string | null = null;
-    for (let i = 0; i < items.length; i++) {
-      const st = items[i].state;
-      if (st !== 'excluded') nonExcludedCount++;
-      if (st === 'possible') {
-        possibleCount++;
-        if (possibleCount === 1) singlePossibleVal = items[i].value;
+    const lower = q.toLowerCase();
+    const substringHits: AssociativeItem[] = [];
+    for (let i = 0; i < customerItems.length; i++) {
+      if (customerItems[i].value.toLowerCase().includes(lower)) {
+        substringHits.push(customerItems[i]);
       }
     }
-    const inferredSingleVal =
-      selectedVals.length === 0 && possibleCount === 1 ? singlePossibleVal : null;
-    const isExpanded = expandedDim === dim;
-    const summaryText =
-      selectedVals.length === 0
-        ? ''
-        : selectedVals.length === 1
-          ? selectedVals[0]
-          : `${selectedVals[0]} (+${selectedVals.length - 1})`;
+    if (substringHits.length > 0 || q.length < 2) {
+      return substringHits;
+    }
+    const fuse = new Fuse(customerItems, {
+      keys: ['value'],
+      threshold: 0.35,
+    });
+    return fuse.search(q).map((r) => r.item);
+  }, [customerItems, customerSearch]);
 
-    const trimmedSearch = isExpanded ? dimSearch.trim().toLowerCase() : '';
-    const filteredItems = trimmedSearch
-      ? items.filter((item) => item.value.toLowerCase().includes(trimmedSearch))
-      : items;
-
-    const indentPadding =
-      depth === 0
-        ? 'pl-2'
-        : depth === 1
-          ? 'pl-3.5'
-          : depth === 2
-            ? 'pl-5'
-            : depth === 3
-              ? 'pl-6'
-              : 'pl-7';
-
-    return (
-      <div key={dim} className="border-b border-slate-200 last:border-b-0">
-        <button
-          type="button"
-          onClick={() => {
-            setExpandedDim((prev) => (prev === dim ? null : dim));
-            setDimSearch('');
-          }}
-          aria-expanded={isExpanded}
-          title={
-            parentHint
-              ? tx(
-                  `${DIMENSION_LABELS[dim]}（子级，隶属 ${parentHint}）`,
-                  `${DIMENSION_LABELS[dim]} (child of ${parentHint})`,
-                )
-              : DIMENSION_LABELS[dim]
-          }
-          className={`flex w-full items-center justify-between gap-1 ${indentPadding} pr-2 py-1 text-left text-[11px] hover:bg-slate-50 transition-colors`}
-        >
-          <span className="inline-flex items-center gap-1 font-medium text-slate-800 truncate">
-            {isExpanded ? (
-              <ChevronDown className="h-3 w-3 shrink-0 text-slate-500" />
-            ) : (
-              <ChevronRight className="h-3 w-3 shrink-0 text-slate-400" />
-            )}
-            {depth > 0 && <span className="text-[9px] text-slate-400 select-none">└</span>}
-            <span className="truncate">{DIMENSION_LABELS[dim]}</span>
-          </span>
-          <span
-            className={`max-w-[46%] truncate text-[11px] shrink-0 ${
-              selectedVals.length > 0
-                ? 'font-semibold text-emerald-700'
-                : inferredSingleVal
-                  ? 'text-slate-600 italic'
-                  : 'text-slate-400'
-            }`}
-            title={
-              inferredSingleVal
-                ? tx(`唯一关联值: ${inferredSingleVal}`, `Single possible value: ${inferredSingleVal}`)
-                : summaryText || undefined
-            }
-          >
-            {summaryText || inferredSingleVal || `${nonExcludedCount}`}
-          </span>
-        </button>
-
-        {isExpanded && (
-          <div className="bg-slate-50 border-t border-slate-200 p-1.5">
-            {items.length > 6 && (
-              <input
-                type="search"
-                value={dimSearch}
-                onChange={(e) => setDimSearch(e.target.value)}
-                placeholder={tx(`筛选 ${DIMENSION_LABELS[dim]}...`, `Filter ${DIMENSION_LABELS[dim]}...`)}
-                aria-label={tx(`筛选 ${DIMENSION_LABELS[dim]}`, `Filter ${DIMENSION_LABELS[dim]}`)}
-                className="mb-1 w-full rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] focus:border-blue-600 focus:outline-none"
-              />
-            )}
-            <div className="max-h-40 overflow-y-auto border border-slate-200 bg-white divide-y divide-slate-100">
-              {filteredItems.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={(e) =>
-                    onSelectValue(dim, item.value, item.state === 'excluded', {
-                      multi: e.ctrlKey || e.metaKey,
-                    })
-                  }
-                  className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
-                    item.state,
-                    skin,
-                  )}`}
-                >
-                  {item.value}
-                </button>
-              ))}
-              {filteredItems.length === 0 && (
-                <div className="px-2 py-1.5 text-[11px] text-slate-400">
-                  {tx('无匹配项', 'No matches')}
-                </div>
-              )}
+  const currentSelectionsPanel = useMemo<FreeformPanelDef>(
+    () => ({
+      id: 'rail-current-selections',
+      title: tx('Current Selections 当前筛选', 'Current Selections'),
+      headerRight: (
+        <span className="text-[10px] tabular-nums opacity-90">{activeEntries.length}</span>
+      ),
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 text-[11px]">
+          {activeEntries.length === 0 ? (
+            <div className="px-2 py-5 text-center text-slate-400">
+              {tx('未应用任何筛选（全量范围）', 'No active filters (Full scope)')}
             </div>
+          ) : (
+            activeEntries.map((entry) => {
+              const isFlashing = state.flashingLockedDims.includes(entry.dim);
+              return (
+                <div
+                  key={`${entry.dim}-${entry.isExcluded ? 'ex' : 'in'}`}
+                  className={`flex items-center justify-between gap-1 px-2 py-1 ${
+                    isFlashing ? 'bg-amber-100' : 'bg-white'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 truncate">
+                    <span className="font-semibold text-slate-800">{entry.label}: </span>
+                    <span
+                      className={
+                        entry.isExcluded ? 'text-amber-700 font-medium' : 'text-slate-700'
+                      }
+                      title={entry.displayValue}
+                    >
+                      {entry.displayValue}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onToggleLockDim(entry.dim)}
+                      aria-label={entry.isLocked ? `Unlock ${entry.label}` : `Lock ${entry.label}`}
+                      className={`p-0.5 rounded hover:bg-slate-100 ${
+                        entry.isLocked ? 'text-amber-600' : 'text-slate-400'
+                      }`}
+                    >
+                      {entry.isLocked ? (
+                        <Lock className="h-3 w-3" />
+                      ) : (
+                        <Unlock className="h-3 w-3" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onClearDim(entry.dim)}
+                      aria-label={`Clear ${entry.label}`}
+                      className="p-0.5 rounded text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      ),
+    }),
+    [activeEntries, state.flashingLockedDims, tx, onToggleLockDim, onClearDim],
+  );
+
+  const customerNamePanel = useMemo<FreeformPanelDef>(() => {
+    const visibleCustomers =
+      filteredCustomers.length > customerVisibleLimit
+        ? filteredCustomers.slice(0, customerVisibleLimit)
+        : filteredCustomers;
+    const remainingCount = filteredCustomers.length - visibleCustomers.length;
+
+    return {
+      id: 'rail-customer-name',
+      title: tx('Customer Name 客户列表', 'Customer Name'),
+      headerRight: (
+        <span className="text-[10px] tabular-nums opacity-90">{filteredCustomers.length}</span>
+      ),
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <>
+          <div className="relative border-b border-slate-200 bg-slate-50 shrink-0">
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={customerSearch}
+              onChange={(e) => {
+                setCustomerSearch(e.target.value);
+                setCustomerVisibleLimit(INITIAL_LIST_WINDOW);
+              }}
+              placeholder={tx('模糊检索客户...', 'Fuzzy search customers...')}
+              aria-label={tx('模糊检索客户名称', 'Fuzzy search customer names')}
+              className="w-full bg-transparent py-1 pl-6 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none"
+            />
           </div>
-        )}
-      </div>
-    );
-  };
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+            {visibleCustomers.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={(e) =>
+                  onSelectValue('customer', item.value, item.state === 'excluded', {
+                    multi: e.ctrlKey || e.metaKey,
+                  })
+                }
+                className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
+                  item.state,
+                  skin,
+                )}`}
+                title={item.value}
+              >
+                {item.value}
+              </button>
+            ))}
+            {remainingCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setCustomerVisibleLimit((n) => n + LIST_WINDOW_STEP)}
+                className="block w-full bg-slate-50 px-2 py-1.5 text-center text-[11px] font-medium text-blue-700 hover:bg-blue-50 transition-colors"
+              >
+                {tx(
+                  `加载更多 (+${Math.min(LIST_WINDOW_STEP, remainingCount)}，剩余 ${remainingCount})`,
+                  `Show more (+${Math.min(LIST_WINDOW_STEP, remainingCount)}, ${remainingCount} left)`,
+                )}
+              </button>
+            )}
+            {filteredCustomers.length === 0 && (
+              <div className="px-2 py-4 text-center text-[11px] text-slate-400">
+                {tx('无匹配客户', 'No matching customers')}
+              </div>
+            )}
+          </div>
+        </>
+      ),
+    };
+  }, [filteredCustomers, customerVisibleLimit, customerSearch, skin, tx, onSelectValue]);
+
+  const renderCollapsibleDimList = useMemo(() => {
+    return (dims: HierarchyDimItem[]) =>
+      dims.map(({ dim, depth, parentHint }) => {
+        const items = associativeMap[dim] ?? [];
+        const selectedVals = state.include[dim] ?? [];
+        let possibleCount = 0;
+        let nonExcludedCount = 0;
+        let singlePossibleVal: string | null = null;
+        for (let i = 0; i < items.length; i++) {
+          const st = items[i].state;
+          if (st !== 'excluded') nonExcludedCount++;
+          if (st === 'possible') {
+            possibleCount++;
+            if (possibleCount === 1) singlePossibleVal = items[i].value;
+          }
+        }
+        const inferredSingleVal =
+          selectedVals.length === 0 && possibleCount === 1 ? singlePossibleVal : null;
+        const isExpanded = expandedDim === dim;
+        const summaryText =
+          selectedVals.length === 0
+            ? ''
+            : selectedVals.length === 1
+              ? selectedVals[0]
+              : `${selectedVals[0]} (+${selectedVals.length - 1})`;
+
+        const trimmedSearch = isExpanded ? dimSearch.trim().toLowerCase() : '';
+        const filteredItems = isExpanded
+          ? trimmedSearch
+            ? items.filter((item) => item.value.toLowerCase().includes(trimmedSearch))
+            : items
+          : [];
+        const visibleItems =
+          filteredItems.length > dimVisibleLimit
+            ? filteredItems.slice(0, dimVisibleLimit)
+            : filteredItems;
+        const remainingItems = filteredItems.length - visibleItems.length;
+
+        const indentPadding =
+          depth === 0
+            ? 'pl-2'
+            : depth === 1
+              ? 'pl-3.5'
+              : depth === 2
+                ? 'pl-5'
+                : depth === 3
+                  ? 'pl-6'
+                  : 'pl-7';
+
+        return (
+          <div key={dim} className="border-b border-slate-200 last:border-b-0">
+            <button
+              type="button"
+              onClick={() => {
+                setExpandedDim((prev) => (prev === dim ? null : dim));
+                setDimSearch('');
+                setDimVisibleLimit(INITIAL_LIST_WINDOW);
+              }}
+              aria-expanded={isExpanded}
+              title={
+                parentHint
+                  ? tx(
+                      `${DIMENSION_LABELS[dim]}（子级，隶属 ${parentHint}）`,
+                      `${DIMENSION_LABELS[dim]} (child of ${parentHint})`,
+                    )
+                  : DIMENSION_LABELS[dim]
+              }
+              className={`flex w-full items-center justify-between gap-1 ${indentPadding} pr-2 py-1 text-left text-[11px] hover:bg-slate-50 transition-colors`}
+            >
+              <span className="inline-flex items-center gap-1 font-medium text-slate-800 truncate">
+                {isExpanded ? (
+                  <ChevronDown className="h-3 w-3 shrink-0 text-slate-500" />
+                ) : (
+                  <ChevronRight className="h-3 w-3 shrink-0 text-slate-400" />
+                )}
+                {depth > 0 && <span className="text-[9px] text-slate-400 select-none">└</span>}
+                <span className="truncate">{DIMENSION_LABELS[dim]}</span>
+              </span>
+              <span
+                className={`max-w-[46%] truncate text-[11px] shrink-0 ${
+                  selectedVals.length > 0
+                    ? 'font-semibold text-emerald-700'
+                    : inferredSingleVal
+                      ? 'text-slate-600 italic'
+                      : 'text-slate-400'
+                }`}
+                title={
+                  inferredSingleVal
+                    ? tx(
+                        `唯一关联值: ${inferredSingleVal}`,
+                        `Single possible value: ${inferredSingleVal}`,
+                      )
+                    : summaryText || undefined
+                }
+              >
+                {summaryText || inferredSingleVal || `${nonExcludedCount}`}
+              </span>
+            </button>
+
+            {isExpanded && (
+              <div className="bg-slate-50 border-t border-slate-200 p-1.5">
+                {items.length > 6 && (
+                  <input
+                    type="search"
+                    value={dimSearch}
+                    onChange={(e) => {
+                      setDimSearch(e.target.value);
+                      setDimVisibleLimit(INITIAL_LIST_WINDOW);
+                    }}
+                    placeholder={tx(
+                      `筛选 ${DIMENSION_LABELS[dim]}...`,
+                      `Filter ${DIMENSION_LABELS[dim]}...`,
+                    )}
+                    aria-label={tx(
+                      `筛选 ${DIMENSION_LABELS[dim]}`,
+                      `Filter ${DIMENSION_LABELS[dim]}`,
+                    )}
+                    className="mb-1 w-full rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] focus:border-blue-600 focus:outline-none"
+                  />
+                )}
+                <div className="max-h-40 overflow-y-auto border border-slate-200 bg-white divide-y divide-slate-100">
+                  {visibleItems.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={(e) =>
+                        onSelectValue(dim, item.value, item.state === 'excluded', {
+                          multi: e.ctrlKey || e.metaKey,
+                        })
+                      }
+                      className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
+                        item.state,
+                        skin,
+                      )}`}
+                    >
+                      {item.value}
+                    </button>
+                  ))}
+                  {remainingItems > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDimVisibleLimit((n) => n + LIST_WINDOW_STEP)}
+                      className="block w-full bg-slate-50 px-2 py-1 text-center text-[10.5px] font-medium text-blue-700 hover:bg-blue-50"
+                    >
+                      {tx(
+                        `加载更多 (+${Math.min(LIST_WINDOW_STEP, remainingItems)}，剩余 ${remainingItems})`,
+                        `Show more (+${Math.min(LIST_WINDOW_STEP, remainingItems)}, ${remainingItems} left)`,
+                      )}
+                    </button>
+                  )}
+                  {filteredItems.length === 0 && (
+                    <div className="px-2 py-1.5 text-[11px] text-slate-400">
+                      {tx('无匹配项', 'No matches')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      });
+  }, [associativeMap, state.include, expandedDim, dimSearch, dimVisibleLimit, skin, tx, onSelectValue]);
+
+  const makeSelectionsPanel = useMemo<FreeformPanelDef>(
+    () => ({
+      id: 'rail-make-selections',
+      title: tx('Make Selections 维度筛选', 'Make Selections'),
+      headerRight: (
+        <span className="text-[10px] opacity-90 whitespace-nowrap">
+          {tx(`${MAKE_SELECTION_DIMS.length} 维度`, `${MAKE_SELECTION_DIMS.length} dims`)}
+        </span>
+      ),
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {renderCollapsibleDimList(MAKE_SELECTION_DIMS)}
+        </div>
+      ),
+    }),
+    [renderCollapsibleDimList, tx],
+  );
+
+  const locationsPanel = useMemo<FreeformPanelDef>(
+    () => ({
+      id: 'rail-locations',
+      title: tx('Locations 区域', 'Locations'),
+      headerRight: <span className="text-[10px] opacity-90">State / City</span>,
+      bodyClassName: 'flex flex-col overflow-hidden select-none',
+      content: (
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {renderCollapsibleDimList(LOCATION_DIMS)}
+        </div>
+      ),
+    }),
+    [renderCollapsibleDimList, tx],
+  );
 
   return useMemo<FreeformPanelDef[]>(
-    () => [
-      {
-        id: 'rail-current-selections',
-        title: tx('Current Selections 当前筛选', 'Current Selections'),
-        headerRight: (
-          <span className="text-[10px] tabular-nums opacity-90">{activeEntries.length}</span>
-        ),
-        bodyClassName: 'flex flex-col overflow-hidden select-none',
-        content: (
-          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 text-[11px]">
-            {activeEntries.length === 0 ? (
-              <div className="px-2 py-5 text-center text-slate-400">
-                {tx('未应用任何筛选（全量范围）', 'No active filters (Full scope)')}
-              </div>
-            ) : (
-              activeEntries.map((entry) => {
-                const isFlashing = state.flashingLockedDims.includes(entry.dim);
-                return (
-                  <div
-                    key={`${entry.dim}-${entry.isExcluded ? 'ex' : 'in'}`}
-                    className={`flex items-center justify-between gap-1 px-2 py-1 ${
-                      isFlashing ? 'bg-amber-100' : 'bg-white'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1 truncate">
-                      <span className="font-semibold text-slate-800">{entry.label}: </span>
-                      <span
-                        className={
-                          entry.isExcluded ? 'text-amber-700 font-medium' : 'text-slate-700'
-                        }
-                        title={entry.displayValue}
-                      >
-                        {entry.displayValue}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onToggleLockDim(entry.dim)}
-                        aria-label={entry.isLocked ? `Unlock ${entry.label}` : `Lock ${entry.label}`}
-                        className={`p-0.5 rounded hover:bg-slate-100 ${
-                          entry.isLocked ? 'text-amber-600' : 'text-slate-400'
-                        }`}
-                      >
-                        {entry.isLocked ? (
-                          <Lock className="h-3 w-3" />
-                        ) : (
-                          <Unlock className="h-3 w-3" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onClearDim(entry.dim)}
-                        aria-label={`Clear ${entry.label}`}
-                        className="p-0.5 rounded text-slate-400 hover:bg-slate-100 hover:text-red-600"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        ),
-      },
-      {
-        id: 'rail-customer-name',
-        title: tx('Customer Name 客户列表', 'Customer Name'),
-        headerRight: (
-          <span className="text-[10px] tabular-nums opacity-90">{filteredCustomers.length}</span>
-        ),
-        bodyClassName: 'flex flex-col overflow-hidden select-none',
-        content: (
-          <>
-            <div className="relative border-b border-slate-200 bg-slate-50 shrink-0">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={customerSearch}
-                onChange={(e) => setCustomerSearch(e.target.value)}
-                placeholder={tx('模糊检索客户...', 'Fuzzy search customers...')}
-                aria-label={tx('模糊检索客户名称', 'Fuzzy search customer names')}
-                className="w-full bg-transparent py-1 pl-6 pr-2 text-[11px] text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
-              {filteredCustomers.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={(e) =>
-                    onSelectValue('customer', item.value, item.state === 'excluded', {
-                      multi: e.ctrlKey || e.metaKey,
-                    })
-                  }
-                  className={`block w-full px-2 py-1 text-left text-[11px] truncate transition-colors ${getAssociativeCellClass(
-                    item.state,
-                    skin,
-                  )}`}
-                  title={item.value}
-                >
-                  {item.value}
-                </button>
-              ))}
-              {filteredCustomers.length === 0 && (
-                <div className="px-2 py-4 text-center text-[11px] text-slate-400">
-                  {tx('无匹配客户', 'No matching customers')}
-                </div>
-              )}
-            </div>
-          </>
-        ),
-      },
-      {
-        id: 'rail-make-selections',
-        title: tx('Make Selections 维度筛选', 'Make Selections'),
-        headerRight: (
-          <span className="text-[10px] opacity-90 whitespace-nowrap">
-            {tx(`${MAKE_SELECTION_DIMS.length} 维度`, `${MAKE_SELECTION_DIMS.length} dims`)}
-          </span>
-        ),
-        bodyClassName: 'flex flex-col overflow-hidden select-none',
-        content: (
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            {MAKE_SELECTION_DIMS.map(renderCollapsibleDimRow)}
-          </div>
-        ),
-      },
-      {
-        id: 'rail-locations',
-        title: tx('Locations 区域', 'Locations'),
-        headerRight: <span className="text-[10px] opacity-90">State / City</span>,
-        bodyClassName: 'flex flex-col overflow-hidden select-none',
-        content: (
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            {LOCATION_DIMS.map(renderCollapsibleDimRow)}
-          </div>
-        ),
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      activeEntries,
-      state.flashingLockedDims,
-      state.include,
-      filteredCustomers,
-      customerSearch,
-      expandedDim,
-      dimSearch,
-      associativeMap,
-      skin,
-      tx,
-      onSelectValue,
-      onClearDim,
-      onToggleLockDim,
-    ],
+    () => [currentSelectionsPanel, customerNamePanel, makeSelectionsPanel, locationsPanel],
+    [currentSelectionsPanel, customerNamePanel, makeSelectionsPanel, locationsPanel],
   );
 }
 

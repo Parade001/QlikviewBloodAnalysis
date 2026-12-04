@@ -29,6 +29,9 @@ export const EChartPanel = memo(function EChartPanel({
     chartRef.current = chart;
     lastOptionRef.current = null;
 
+    let lastW = Math.round(el.clientWidth);
+    let lastH = Math.round(el.clientHeight);
+
     chart.on('click', (params) => {
       clickHandlerRef.current?.({
         name: typeof params.name === 'string' ? params.name : undefined,
@@ -38,11 +41,22 @@ export const EChartPanel = memo(function EChartPanel({
     });
 
     let rafId: number | null = null;
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      const nextW = Math.round(entry ? entry.contentRect.width : el.clientWidth);
+      const nextH = Math.round(entry ? entry.contentRect.height : el.clientHeight);
+      // Skip when hidden (display: none -> 0x0) or unchanged within 1px
+      if (nextW <= 0 || nextH <= 0) return;
+      if (Math.abs(nextW - lastW) <= 1 && Math.abs(nextH - lastH) <= 1) return;
+      lastW = nextW;
+      lastH = nextH;
+
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
-        chartRef.current?.resize();
+        if (el.clientWidth > 0 && el.clientHeight > 0) {
+          chartRef.current?.resize();
+        }
       });
     });
     observer.observe(el);

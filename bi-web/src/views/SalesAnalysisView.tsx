@@ -25,6 +25,8 @@ import type {
   SelectionState,
 } from '../bi-core/types';
 import {
+  buildDimensionStateLookup,
+  computeSalesSummaryBundle,
   determineQueryRoute,
   formatCurrency,
   formatNumber,
@@ -47,6 +49,7 @@ import { SalesSubViews } from './SalesSubViews';
 
 interface SalesAnalysisViewProps {
   calendarMode: 'calendar' | 'fiscal';
+  isActive?: boolean;
   state: SelectionState;
   snapshot?: FilterSnapshot;
   skin: BiSkin;
@@ -154,8 +157,9 @@ const SALES_CANVAS_TEMPLATES: CanvasPanelTemplate[] = [
   }),
 ];
 
-export const SalesAnalysisView = memo(function SalesAnalysisView({
+function SalesAnalysisViewImpl({
   calendarMode,
+  isActive = true,
   state,
   snapshot: snapshotProp,
   skin,
@@ -207,6 +211,16 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
   } | null>(null);
   const flashTimerRef = useRef<number | null>(null);
 
+  const sheetId = calendarMode === 'fiscal' ? 'fiscal-sales' : 'sales';
+  const sheetIdRef = useRef(sheetId);
+  sheetIdRef.current = sheetId;
+  const calendarModeRef = useRef(calendarMode);
+  calendarModeRef.current = calendarMode;
+  const contextBridgeRef = useRef(contextBridge);
+  contextBridgeRef.current = contextBridge;
+  const txRef = useRef(tx);
+  txRef.current = tx;
+
   useEffect(() => {
     if (attachAllVersion > 0) {
       setDetachedMain(null);
@@ -223,7 +237,7 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
     };
   }, []);
 
-  const triggerBriefHighlight = (dim: DimensionKey, val: string) => {
+  const triggerBriefHighlight = useCallback((dim: DimensionKey, val: string) => {
     const key = `${dim}:${val}`;
     setFlashingTileKey(key);
     if (flashTimerRef.current !== null) {
@@ -233,27 +247,20 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
       setFlashingTileKey((cur) => (cur === key ? null : cur));
       flashTimerRef.current = null;
     }, 320);
-  };
+  }, []);
 
   // QlikView 风格单选切换 + 短暂高亮过渡（同时保留 Ctrl/⌘+点击 触发后端 SQL IN 多选）
-  const handleSingleSelectTimeClick = (
-    e: MouseEvent,
-    dim: DimensionKey,
-    val: string,
-    isExcludedGray: boolean,
-  ) => {
-    const isMulti = e.ctrlKey || e.metaKey;
-    triggerBriefHighlight(dim, val);
-    onSelectValue(dim, val, isExcludedGray, {
-      singleSelect: !isMulti,
-      multi: isMulti,
-    });
-  };
-
-  const getFlashClass = (dim: DimensionKey, val: string) =>
-    flashingTileKey === `${dim}:${val}`
-      ? 'ring-2 ring-emerald-400 bg-[#4ADE80]! text-slate-950! font-bold scale-[1.04] z-10 relative shadow-xs'
-      : '';
+  const handleSingleSelectTimeClick = useCallback(
+    (e: MouseEvent, dim: DimensionKey, val: string, isExcludedGray: boolean) => {
+      const isMulti = e.ctrlKey || e.metaKey;
+      triggerBriefHighlight(dim, val);
+      onSelectValue(dim, val, isExcludedGray, {
+        singleSelect: !isMulti,
+        multi: isMulti,
+      });
+    },
+    [triggerBriefHighlight, onSelectValue],
+  );
 
   const fallbackSnapshot = useMemo(
     () =>
@@ -266,8 +273,8 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
   );
   const snapshot = snapshotProp ?? fallbackSnapshot;
   const routeInfo = useMemo(
-    () => determineQueryRoute(snapshot, sliceWindowYears, state.activeSheet, locale),
-    [snapshot, sliceWindowYears, state.activeSheet, locale],
+    () => determineQueryRoute(snapshot, sliceWindowYears, sheetId, locale),
+    [snapshot, sliceWindowYears, sheetId, locale],
   );
   const handleQuickFilter = useCallback(
     (dim: DimensionKey, val: string) => onSelectValue(dim, val, false),
@@ -276,6 +283,7 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
 
   // Mode B live query for historical years or full multi-year trend
   useEffect(() => {
+    if (!isActive) return;
     const shouldFetchModeB =
       routeInfo.mode === 'MODE_B_LIVE_HANA' || state.activeSubView === 'sales-over-time';
     if (!shouldFetchModeB) {
@@ -300,60 +308,40 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
       });
 
     return () => controller.abort();
-  }, [routeInfo.mode, state.activeSubView, snapshot]);
+  }, [isActive, routeInfo.mode, state.activeSubView, snapshot]);
 
-  // Right KPI Box stats
-  const kpiStats = useMemo(() => {
-    if (filteredSales.length === 0) {
-      return { sum: 0, avg: 0, min: 0, max: 0, marginAmt: 0, marginPct: 0 };
-    }
-    let sum = 0;
-    let marginAmt = 0;
-    let min = Infinity;
-    let max = -Infinity;
-    for (const r of filteredSales) {
-      sum += r.netSaleAmt;
-      marginAmt += r.grossMarginAmt ?? 0;
-      if (r.netSaleAmt < min) min = r.netSaleAmt;
-      if (r.netSaleAmt > max) max = r.netSaleAmt;
-    }
-    return {
-      sum,
-      avg: sum / filteredSales.length,
-      min: Number.isFinite(min) ? min : 0,
-      max: Number.isFinite(max) ? max : 0,
-      marginAmt,
-      marginPct: sum !== 0 ? marginAmt / sum : 0,
-    };
-  }, [filteredSales]);
+  // Single-pass summary bundle: switching Sales <-> Fiscal Sales performs ZERO row scans
+  const salesSummary = useMemo(
+    () => computeSalesSummaryBundle(filteredSales),
+    [filteredSales],
+  );
+  const kpiStats = salesSummary.kpi;
+  const salesByYearRows =
+    calendarMode === 'fiscal' ? salesSummary.byFiscalYear : salesSummary.byCalendarYear;
 
-  // Right Sales by Year / Fiscal Year table
-  const salesByYearRows = useMemo(() => {
-    const map = new Map<string, number>();
-    let total = 0;
-    for (const r of filteredSales) {
-      const k = calendarMode === 'fiscal' ? r.fiscalYear : r.year;
-      map.set(k, (map.get(k) ?? 0) + r.netSaleAmt);
-      total += r.netSaleAmt;
-    }
-    return {
-      total,
-      rows: Array.from(map.entries())
-        .map(([yr, sales]) => ({ yr, sales }))
-        .sort((a, b) => a.yr.localeCompare(b.yr)),
-    };
-  }, [filteredSales, calendarMode]);
+  const yearDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalYear' : 'year';
+  const quarterDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalQuarter' : 'quarter';
+  const periodDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalPeriod' : 'month';
+  const yearList = calendarMode === 'fiscal' ? allFiscalYearsDict : allYearsDict;
+  const periodList = calendarMode === 'fiscal' ? FISCAL_PERIODS : MONTHS;
+
+  // O(1) dimension state lookups (replaces repeated O(N) Array.find inside button loops)
+  const yearStateLookup = useMemo(
+    () => buildDimensionStateLookup(associativeMap[yearDim]),
+    [associativeMap, yearDim],
+  );
+  const quarterStateLookup = useMemo(
+    () => buildDimensionStateLookup(associativeMap[quarterDim]),
+    [associativeMap, quarterDim],
+  );
+  const periodStateLookup = useMemo(
+    () => buildDimensionStateLookup(associativeMap[periodDim]),
+    [associativeMap, periodDim],
+  );
 
   const yearMonthItems = associativeMap.yearMonth ?? [];
 
-  const getDimItemState = (dim: DimensionKey, val: string) => {
-    const found = associativeMap[dim]?.find((i) => i.value === val);
-    if (found) return found.state;
-    const isSel = state.include[dim]?.includes(val);
-    return isSel ? 'selected' : 'possible';
-  };
-
-  const handleExportExcel = async () => {
+  const handleExportExcel = useCallback(async () => {
     if (!canExportRaw || filteredSales.length === 0) return;
     setExporting(true);
     try {
@@ -377,7 +365,7 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
       ];
 
       await biApi.downloadExcelStream({
-        fileName: `${calendarMode === 'fiscal' ? 'FiscalSales' : 'SalesAnalysis'}_${state.activeSubView}`,
+        fileName: `${calendarModeRef.current === 'fiscal' ? 'FiscalSales' : 'SalesAnalysis'}_${state.activeSubView}`,
         sheetName: 'SalesData',
         columns,
         rows: filteredSales.slice(0, 5000) as unknown as Record<string, unknown>[],
@@ -385,14 +373,7 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
     } finally {
       setExporting(false);
     }
-  };
-
-  const yearDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalYear' : 'year';
-  const quarterDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalQuarter' : 'quarter';
-  const periodDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalPeriod' : 'month';
-  const yearList = calendarMode === 'fiscal' ? allFiscalYearsDict : allYearsDict;
-  const periodList = calendarMode === 'fiscal' ? FISCAL_PERIODS : MONTHS;
-  const sheetId = calendarMode === 'fiscal' ? 'fiscal-sales' : 'sales';
+  }, [canExportRaw, canViewCost, filteredSales, state.activeSubView]);
 
   const effectiveMainSales = detachedMain ? detachedMain.filteredSales : filteredSales;
   const effectiveMainOpen = detachedMain ? detachedMain.filteredOpen : filteredOpen;
@@ -400,73 +381,103 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
   const effectiveKpi = detachedKpi ?? kpiStats;
   const effectiveByYear = detachedByYear ?? salesByYearRows;
 
-  const toggleDetachMain = () => {
-    if (detachedMain) {
-      setDetachedMain(null);
-      onReportDetachedChange?.(`${sheetId}:main-visual`, false);
-      contextBridge?.onNotify(
-        tx('已恢复主视图的全局筛选联动 (Attach)', 'Re-attached main visual to global filters (Attach)'),
-      );
-    } else {
-      setDetachedMain({
-        filteredSales: [...filteredSales],
-        filteredOpen: [...filteredOpen],
-        modeBSeriesRows: modeBSeriesRows ? [...modeBSeriesRows] : null,
-      });
-      onReportDetachedChange?.(`${sheetId}:main-visual`, true);
-      contextBridge?.onNotify(
-        tx(
+  const toggleDetachMain = useCallback(() => {
+    const curSheet = sheetIdRef.current;
+    setDetachedMain((prev) => {
+      if (prev) {
+        onReportDetachedChange?.(`${curSheet}:main-visual`, false);
+        contextBridgeRef.current?.onNotify(
+          txRef.current(
+            '已恢复主视图的全局筛选联动 (Attach)',
+            'Re-attached main visual to global filters (Attach)',
+          ),
+        );
+        return null;
+      }
+      onReportDetachedChange?.(`${curSheet}:main-visual`, true);
+      contextBridgeRef.current?.onNotify(
+        txRef.current(
           '已冻结主视图当前快照 (Detached)，可继续切换其它筛选并排对比',
           'Detached main visual snapshot (Detached) for side-by-side filter comparison',
         ),
       );
-    }
-  };
+      return {
+        filteredSales: [...filteredSales],
+        filteredOpen: [...filteredOpen],
+        modeBSeriesRows: modeBSeriesRows ? [...modeBSeriesRows] : null,
+      };
+    });
+  }, [filteredSales, filteredOpen, modeBSeriesRows, onReportDetachedChange]);
 
-  const toggleDetachKpi = () => {
-    if (detachedKpi) {
-      setDetachedKpi(null);
-      onReportDetachedChange?.(`${sheetId}:sales-kpi`, false);
-      contextBridge?.onNotify(
-        tx('已恢复 Sales KPI 卡片联动 (Attach)', 'Re-attached Sales KPI card (Attach)'),
+  const toggleDetachKpi = useCallback(() => {
+    const curSheet = sheetIdRef.current;
+    setDetachedKpi((prev) => {
+      if (prev) {
+        onReportDetachedChange?.(`${curSheet}:sales-kpi`, false);
+        contextBridgeRef.current?.onNotify(
+          txRef.current('已恢复 Sales KPI 卡片联动 (Attach)', 'Re-attached Sales KPI card (Attach)'),
+        );
+        return null;
+      }
+      onReportDetachedChange?.(`${curSheet}:sales-kpi`, true);
+      contextBridgeRef.current?.onNotify(
+        txRef.current(
+          '已冻结 Sales KPI 卡片快照 (Detached)',
+          'Detached Sales KPI card snapshot (Detached)',
+        ),
       );
-    } else {
-      setDetachedKpi({ ...kpiStats });
-      onReportDetachedChange?.(`${sheetId}:sales-kpi`, true);
-      contextBridge?.onNotify(
-        tx('已冻结 Sales KPI 卡片快照 (Detached)', 'Detached Sales KPI card snapshot (Detached)'),
-      );
-    }
-  };
+      return { ...kpiStats };
+    });
+  }, [kpiStats, onReportDetachedChange]);
 
-  const toggleDetachByYear = () => {
-    if (detachedByYear) {
-      setDetachedByYear(null);
-      onReportDetachedChange?.(`${sheetId}:sales-by-year`, false);
-      contextBridge?.onNotify(
-        tx('已恢复 Sales by Year 联动 (Attach)', 'Re-attached Sales by Year card (Attach)'),
+  const toggleDetachByYear = useCallback(() => {
+    const curSheet = sheetIdRef.current;
+    setDetachedByYear((prev) => {
+      if (prev) {
+        onReportDetachedChange?.(`${curSheet}:sales-by-year`, false);
+        contextBridgeRef.current?.onNotify(
+          txRef.current(
+            '已恢复 Sales by Year 联动 (Attach)',
+            'Re-attached Sales by Year card (Attach)',
+          ),
+        );
+        return null;
+      }
+      onReportDetachedChange?.(`${curSheet}:sales-by-year`, true);
+      contextBridgeRef.current?.onNotify(
+        txRef.current(
+          '已冻结 Sales by Year 快照 (Detached)',
+          'Detached Sales by Year snapshot (Detached)',
+        ),
       );
-    } else {
-      setDetachedByYear({
+      return {
         total: salesByYearRows.total,
         rows: salesByYearRows.rows.map((r) => ({ ...r })),
-      });
-      onReportDetachedChange?.(`${sheetId}:sales-by-year`, true);
-      contextBridge?.onNotify(
-        tx('已冻结 Sales by Year 快照 (Detached)', 'Detached Sales by Year snapshot (Detached)'),
-      );
-    }
-  };
+      };
+    });
+  }, [salesByYearRows, onReportDetachedChange]);
 
-  const canvasPanels: FreeformPanelDef[] = [
-    ...leftFilterPanels,
-    {
+  const flashClassFor = useCallback(
+    (dim: DimensionKey, val: string) =>
+      flashingTileKey === `${dim}:${val}`
+        ? 'ring-2 ring-emerald-400 bg-[#4ADE80]! text-slate-950! font-bold scale-[1.04] z-10 relative shadow-xs'
+        : '',
+    [flashingTileKey],
+  );
+
+  // Calendar-dependent panels (only these 4 update when toggling Sales <-> Fiscal Sales)
+  const yearSlicerPanel = useMemo<FreeformPanelDef>(() => {
+    const selectedYears = state.include[yearDim];
+    return {
       id: 'year-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year',
       headerRight: (
         <span
           className="text-[9px] opacity-80 whitespace-nowrap"
-          title={tx('单击单选替换 · Ctrl/⌘+点击可多选', 'Click to single-select · Ctrl/⌘+Click for multi-select')}
+          title={tx(
+            '单击单选替换 · Ctrl/⌘+点击可多选',
+            'Click to single-select · Ctrl/⌘+Click for multi-select',
+          )}
         >
           {tx('单选', 'Single')}
         </span>
@@ -474,7 +485,8 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
       content: (
         <div className="flex flex-wrap gap-px bg-slate-200 p-px">
           {yearList.map((yr) => {
-            const st = getDimItemState(yearDim, yr);
+            const st =
+              yearStateLookup.get(yr) ?? (selectedYears?.includes(yr) ? 'selected' : 'possible');
             return (
               <button
                 key={yr}
@@ -487,7 +499,7 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
                 className={`px-2 py-1 text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
-                )} ${getFlashClass(yearDim, yr)}`}
+                )} ${flashClassFor(yearDim, yr)}`}
               >
                 {yr}
               </button>
@@ -495,14 +507,31 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
           })}
         </div>
       ),
-    },
-    {
+    };
+  }, [
+    calendarMode,
+    yearDim,
+    yearList,
+    yearStateLookup,
+    state.include,
+    skin,
+    tx,
+    handleSingleSelectTimeClick,
+    flashClassFor,
+  ]);
+
+  const quarterSlicerPanel = useMemo<FreeformPanelDef>(() => {
+    const selectedQuarters = state.include[quarterDim];
+    return {
       id: 'quarter-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Quarter' : 'Quarter',
       headerRight: (
         <span
           className="text-[9px] opacity-80 whitespace-nowrap"
-          title={tx('单击单选替换 · Ctrl/⌘+点击可多选', 'Click to single-select · Ctrl/⌘+Click for multi-select')}
+          title={tx(
+            '单击单选替换 · Ctrl/⌘+点击可多选',
+            'Click to single-select · Ctrl/⌘+Click for multi-select',
+          )}
         >
           {tx('单选', 'Single')}
         </span>
@@ -510,7 +539,9 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
       content: (
         <div className="grid grid-cols-4 gap-px bg-slate-200 p-px">
           {QUARTERS.map((q) => {
-            const st = getDimItemState(quarterDim, q);
+            const st =
+              quarterStateLookup.get(q) ??
+              (selectedQuarters?.includes(q) ? 'selected' : 'possible');
             return (
               <button
                 key={q}
@@ -523,7 +554,7 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
                 className={`py-1 text-center text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
-                )} ${getFlashClass(quarterDim, q)}`}
+                )} ${flashClassFor(quarterDim, q)}`}
               >
                 {q}
               </button>
@@ -531,8 +562,25 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
           })}
         </div>
       ),
-    },
-    {
+    };
+  }, [
+    calendarMode,
+    quarterDim,
+    quarterStateLookup,
+    state.include,
+    skin,
+    tx,
+    handleSingleSelectTimeClick,
+    flashClassFor,
+  ]);
+
+  const monthSlicerPanel = useMemo<FreeformPanelDef>(() => {
+    const selectedPeriods = state.include[periodDim];
+    const excludedPeriods = state.exclude[periodDim];
+    const hasActiveExclude =
+      (excludedPeriods?.length ?? 0) > 0 && (selectedPeriods?.length ?? 0) === 0;
+
+    return {
       id: 'month-slicer',
       title: calendarMode === 'fiscal' ? 'Fiscal Period (01–12)' : 'Month',
       headerRight:
@@ -553,7 +601,10 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
         ) : (
           <span
             className="text-[9px] opacity-80 whitespace-nowrap"
-            title={tx('单击单选替换 · Ctrl/⌘+点击可多选', 'Click to single-select · Ctrl/⌘+Click for multi-select')}
+            title={tx(
+              '单击单选替换 · Ctrl/⌘+点击可多选',
+              'Click to single-select · Ctrl/⌘+Click for multi-select',
+            )}
           >
             {tx('单选', 'Single')}
           </span>
@@ -561,11 +612,9 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
       content: (
         <div className="grid grid-cols-6 gap-px bg-slate-200 p-px">
           {periodList.map((p) => {
-            const hasActiveExclude =
-              (state.exclude[periodDim]?.length ?? 0) > 0 &&
-              (state.include[periodDim]?.length ?? 0) === 0;
-            const isExcludedNot = state.exclude[periodDim]?.includes(p);
-            const rawState = getDimItemState(periodDim, p);
+            const isExcludedNot = excludedPeriods?.includes(p);
+            const rawState =
+              periodStateLookup.get(p) ?? (selectedPeriods?.includes(p) ? 'selected' : 'possible');
             const st = isExcludedNot
               ? 'excluded'
               : hasActiveExclude && rawState === 'possible'
@@ -583,7 +632,7 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
                 className={`py-1 text-center text-[11px] font-mono transition-all duration-200 ${getAssociativeCellClass(
                   st,
                   skin,
-                )} ${getFlashClass(periodDim, p)}`}
+                )} ${flashClassFor(periodDim, p)}`}
               >
                 {p}
               </button>
@@ -591,140 +640,23 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
           })}
         </div>
       ),
-    },
-    {
-      id: 'main-visual',
-      title: SUB_VIEW_TITLES[state.activeSubView][locale],
-      headerRight: (
-        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {formatNumber(effectiveMainSales.length)} lines
-        </span>
-      ),
-      contextCapabilities: {
-        panelTitle: SUB_VIEW_TITLES[state.activeSubView][locale],
-        detachable: true,
-        isDetached: Boolean(detachedMain),
-        onToggleDetach: toggleDetachMain,
-        exportExcel: canExportRaw ? handleExportExcel : undefined,
-        exportLabel: 'PNG / CSV',
-        exportCsvOrImage: () => {
-          const exportedPng = exportPanelChartPng('main-visual', `${sheetId}_${state.activeSubView}`);
-          if (exportedPng) {
-            contextBridge?.onNotify(
-              tx('已导出主图表高清 PNG 图片', 'Exported main chart PNG image'),
-            );
-            return;
-          }
-          downloadCsv(
-            `${sheetId}_${state.activeSubView}`,
-            [
-              { header: 'Company', key: 'company' },
-              { header: 'Invoice #', key: 'invoiceNo' },
-              { header: 'Invoice Date', key: 'invoiceDate' },
-              { header: 'Customer', key: 'customer' },
-              { header: 'Sales Rep', key: 'salesRep' },
-              { header: 'Style', key: 'style' },
-              { header: 'Cover Type', key: 'coverType' },
-              { header: 'Ship Qty', key: 'qtyShipped' },
-              { header: 'Net Sales', key: 'netSaleAmt' },
-            ],
-            effectiveMainSales.slice(0, 5000) as unknown as Record<string, unknown>[],
-          );
-          contextBridge?.onNotify(tx('已导出 UTF-8 CSV 明细文件', 'Exported UTF-8 CSV details'));
-        },
-        fastChange:
-          state.activeSubView === 'sales-analysis'
-            ? {
-                currentType: mainFastChangeType,
-                allowedTypes: ['pie', 'bar', 'table', 'pivot'],
-                onChange: (next) => {
-                  setMainFastChangeType(next);
-                  contextBridge?.onNotify(
-                    tx(
-                      `已通过 Fast Change 切换视图类型：${next.toUpperCase()}`,
-                      `Switched view via Fast Change: ${next.toUpperCase()}`,
-                    ),
-                  );
-                },
-              }
-            : undefined,
-      },
-      content: (
-        <SalesSubViews
-          subView={state.activeSubView}
-          skin={skin}
-          canViewCost={canViewCost}
-          filteredSales={effectiveMainSales}
-          filteredOpen={effectiveMainOpen}
-          allScopedSales={allScopedSales}
-          cyclicDimIndex={state.cyclicDimIndex}
-          modeBSeriesRows={effectiveMainModeB}
-          fastChangeType={mainFastChangeType}
-          onCycleDim={onCycleDim}
-          onQuickFilter={handleQuickFilter}
-          embedded
-        />
-      ),
-    },
-    {
-      id: 'sales-kpi',
-      title: 'Sales',
-      contextCapabilities: {
-        panelTitle: 'Sales KPI Summary',
-        detachable: true,
-        isDetached: Boolean(detachedKpi),
-        onToggleDetach: toggleDetachKpi,
-        exportLabel: 'CSV',
-        exportCsvOrImage: () => {
-          downloadCsv(
-            `${sheetId}_kpi_summary`,
-            [
-              { header: 'Metric', key: 'metric' },
-              { header: 'Value', key: 'value' },
-            ],
-            [
-              { metric: 'Sum', value: effectiveKpi.sum },
-              { metric: 'Average', value: effectiveKpi.avg },
-              { metric: 'Min', value: effectiveKpi.min },
-              { metric: 'Max', value: effectiveKpi.max },
-              ...(canViewCost ? [{ metric: 'Gross Margin %', value: effectiveKpi.marginPct }] : []),
-            ],
-          );
-          contextBridge?.onNotify(
-            tx('已导出 Sales KPI 汇总 CSV', 'Exported Sales KPI summary CSV'),
-          );
-        },
-      },
-      content: (
-        <dl className="divide-y divide-slate-100 text-xs tabular-nums">
-          <div className="flex justify-between px-2.5 py-1.5">
-            <dt className="text-slate-600">Sum</dt>
-            <dd className="font-mono font-bold text-slate-900">{formatCurrency(effectiveKpi.sum)}</dd>
-          </div>
-          <div className="flex justify-between px-2.5 py-1.5">
-            <dt className="text-slate-600">Average</dt>
-            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.avg)}</dd>
-          </div>
-          <div className="flex justify-between px-2.5 py-1.5">
-            <dt className="text-slate-600">Min</dt>
-            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.min)}</dd>
-          </div>
-          <div className="flex justify-between px-2.5 py-1.5">
-            <dt className="text-slate-600">Max</dt>
-            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.max)}</dd>
-          </div>
-          {canViewCost && (
-            <div className="flex justify-between px-2.5 py-1.5 bg-emerald-50/60">
-              <dt className="text-emerald-800 font-medium">Gross Margin %</dt>
-              <dd className="font-mono font-semibold text-emerald-800">
-                {formatPercent(effectiveKpi.marginPct)}
-              </dd>
-            </div>
-          )}
-        </dl>
-      ),
-    },
-    {
+    };
+  }, [
+    calendarMode,
+    periodDim,
+    periodList,
+    periodStateLookup,
+    state.include,
+    state.exclude,
+    skin,
+    tx,
+    onExcludeFiscalPeriods9to12,
+    handleSingleSelectTimeClick,
+    flashClassFor,
+  ]);
+
+  const salesByYearPanel = useMemo<FreeformPanelDef>(
+    () => ({
       id: 'sales-by-year',
       title: calendarMode === 'fiscal' ? 'Sales by Fiscal Year' : 'Sales by Year',
       contextCapabilities: {
@@ -735,10 +667,14 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
         exportExcel: canExportRaw
           ? async () => {
               await biApi.downloadExcelStream({
-                fileName: `${sheetId}_SalesByYear`,
+                fileName: `${sheetIdRef.current}_SalesByYear`,
                 sheetName: 'SalesByYear',
                 columns: [
-                  { header: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year', key: 'yr', width: 14 },
+                  {
+                    header: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year',
+                    key: 'yr',
+                    width: 14,
+                  },
                   { header: 'Net Sales', key: 'sales', width: 18 },
                 ],
                 rows: effectiveByYear.rows as unknown as Record<string, unknown>[],
@@ -748,15 +684,15 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
         exportLabel: 'CSV',
         exportCsvOrImage: () => {
           downloadCsv(
-            `${sheetId}_sales_by_year`,
+            `${sheetIdRef.current}_sales_by_year`,
             [
               { header: calendarMode === 'fiscal' ? 'Fiscal Year' : 'Year', key: 'yr' },
               { header: 'Net Sales', key: 'sales' },
             ],
             effectiveByYear.rows as unknown as Record<string, unknown>[],
           );
-          contextBridge?.onNotify(
-            tx('已导出年度销售汇总 CSV', 'Exported Sales by Year CSV'),
+          contextBridgeRef.current?.onNotify(
+            txRef.current('已导出年度销售汇总 CSV', 'Exported Sales by Year CSV'),
           );
         },
       },
@@ -794,8 +730,184 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
           </tbody>
         </table>
       ),
-    },
-    {
+    }),
+    [
+      calendarMode,
+      yearDim,
+      detachedByYear,
+      toggleDetachByYear,
+      canExportRaw,
+      effectiveByYear,
+      palette.tableHeaderBg,
+      handleSingleSelectTimeClick,
+    ],
+  );
+
+  // Calendar-invariant panels: keep EXACT same object identity across Sales <-> Fiscal Sales switches!
+  const mainVisualPanel = useMemo<FreeformPanelDef>(
+    () => ({
+      id: 'main-visual',
+      title: SUB_VIEW_TITLES[state.activeSubView][locale],
+      headerRight: (
+        <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
+          {formatNumber(effectiveMainSales.length)} lines
+        </span>
+      ),
+      contextCapabilities: {
+        panelTitle: SUB_VIEW_TITLES[state.activeSubView][locale],
+        detachable: true,
+        isDetached: Boolean(detachedMain),
+        onToggleDetach: toggleDetachMain,
+        exportExcel: canExportRaw ? handleExportExcel : undefined,
+        exportLabel: 'PNG / CSV',
+        exportCsvOrImage: () => {
+          const curSheet = sheetIdRef.current;
+          const exportedPng = exportPanelChartPng('main-visual', `${curSheet}_${state.activeSubView}`);
+          if (exportedPng) {
+            contextBridgeRef.current?.onNotify(
+              txRef.current('已导出主图表高清 PNG 图片', 'Exported main chart PNG image'),
+            );
+            return;
+          }
+          downloadCsv(
+            `${curSheet}_${state.activeSubView}`,
+            [
+              { header: 'Company', key: 'company' },
+              { header: 'Invoice #', key: 'invoiceNo' },
+              { header: 'Invoice Date', key: 'invoiceDate' },
+              { header: 'Customer', key: 'customer' },
+              { header: 'Sales Rep', key: 'salesRep' },
+              { header: 'Style', key: 'style' },
+              { header: 'Cover Type', key: 'coverType' },
+              { header: 'Ship Qty', key: 'qtyShipped' },
+              { header: 'Net Sales', key: 'netSaleAmt' },
+            ],
+            effectiveMainSales.slice(0, 5000) as unknown as Record<string, unknown>[],
+          );
+          contextBridgeRef.current?.onNotify(
+            txRef.current('已导出 UTF-8 CSV 明细文件', 'Exported UTF-8 CSV details'),
+          );
+        },
+        fastChange:
+          state.activeSubView === 'sales-analysis'
+            ? {
+                currentType: mainFastChangeType,
+                allowedTypes: ['pie', 'bar', 'table', 'pivot'],
+                onChange: (next) => {
+                  setMainFastChangeType(next);
+                  contextBridgeRef.current?.onNotify(
+                    txRef.current(
+                      `已通过 Fast Change 切换视图类型：${next.toUpperCase()}`,
+                      `Switched view via Fast Change: ${next.toUpperCase()}`,
+                    ),
+                  );
+                },
+              }
+            : undefined,
+      },
+      content: (
+        <SalesSubViews
+          subView={state.activeSubView}
+          skin={skin}
+          canViewCost={canViewCost}
+          filteredSales={effectiveMainSales}
+          filteredOpen={effectiveMainOpen}
+          allScopedSales={allScopedSales}
+          cyclicDimIndex={state.cyclicDimIndex}
+          modeBSeriesRows={effectiveMainModeB}
+          fastChangeType={mainFastChangeType}
+          onCycleDim={onCycleDim}
+          onQuickFilter={handleQuickFilter}
+          embedded
+        />
+      ),
+    }),
+    [
+      state.activeSubView,
+      state.cyclicDimIndex,
+      locale,
+      effectiveMainSales,
+      effectiveMainOpen,
+      allScopedSales,
+      effectiveMainModeB,
+      detachedMain,
+      toggleDetachMain,
+      canExportRaw,
+      handleExportExcel,
+      mainFastChangeType,
+      skin,
+      canViewCost,
+      onCycleDim,
+      handleQuickFilter,
+    ],
+  );
+
+  const salesKpiPanel = useMemo<FreeformPanelDef>(
+    () => ({
+      id: 'sales-kpi',
+      title: 'Sales',
+      contextCapabilities: {
+        panelTitle: 'Sales KPI Summary',
+        detachable: true,
+        isDetached: Boolean(detachedKpi),
+        onToggleDetach: toggleDetachKpi,
+        exportLabel: 'CSV',
+        exportCsvOrImage: () => {
+          downloadCsv(
+            `${sheetIdRef.current}_kpi_summary`,
+            [
+              { header: 'Metric', key: 'metric' },
+              { header: 'Value', key: 'value' },
+            ],
+            [
+              { metric: 'Sum', value: effectiveKpi.sum },
+              { metric: 'Average', value: effectiveKpi.avg },
+              { metric: 'Min', value: effectiveKpi.min },
+              { metric: 'Max', value: effectiveKpi.max },
+              ...(canViewCost ? [{ metric: 'Gross Margin %', value: effectiveKpi.marginPct }] : []),
+            ],
+          );
+          contextBridgeRef.current?.onNotify(
+            txRef.current('已导出 Sales KPI 汇总 CSV', 'Exported Sales KPI summary CSV'),
+          );
+        },
+      },
+      content: (
+        <dl className="divide-y divide-slate-100 text-xs tabular-nums">
+          <div className="flex justify-between px-2.5 py-1.5">
+            <dt className="text-slate-600">Sum</dt>
+            <dd className="font-mono font-bold text-slate-900">
+              {formatCurrency(effectiveKpi.sum)}
+            </dd>
+          </div>
+          <div className="flex justify-between px-2.5 py-1.5">
+            <dt className="text-slate-600">Average</dt>
+            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.avg)}</dd>
+          </div>
+          <div className="flex justify-between px-2.5 py-1.5">
+            <dt className="text-slate-600">Min</dt>
+            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.min)}</dd>
+          </div>
+          <div className="flex justify-between px-2.5 py-1.5">
+            <dt className="text-slate-600">Max</dt>
+            <dd className="font-mono text-slate-800">{formatCurrency(effectiveKpi.max)}</dd>
+          </div>
+          {canViewCost && (
+            <div className="flex justify-between px-2.5 py-1.5 bg-emerald-50/60">
+              <dt className="text-emerald-800 font-medium">Gross Margin %</dt>
+              <dd className="font-mono font-semibold text-emerald-800">
+                {formatPercent(effectiveKpi.marginPct)}
+              </dd>
+            </div>
+          )}
+        </dl>
+      ),
+    }),
+    [detachedKpi, toggleDetachKpi, effectiveKpi, canViewCost],
+  );
+
+  const yearMonthPanel = useMemo<FreeformPanelDef>(
+    () => ({
       id: 'year-month-grid',
       title: 'Year/Month',
       headerRight: (
@@ -810,32 +922,66 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
               onClick={(e) =>
                 handleSingleSelectTimeClick(e, 'yearMonth', item.value, item.state === 'excluded')
               }
-              title={tx('单击单选切换 · Ctrl/⌘+点击多选', 'Click to single-select · Ctrl/⌘+Click to multi-select')}
+              title={tx(
+                '单击单选切换 · Ctrl/⌘+点击多选',
+                'Click to single-select · Ctrl/⌘+Click to multi-select',
+              )}
               className={`px-1.5 py-1 text-[10px] font-mono text-center truncate transition-all duration-200 ${getAssociativeCellClass(
                 item.state,
                 skin,
-              )} ${getFlashClass('yearMonth', item.value)}`}
+              )} ${flashClassFor('yearMonth', item.value)}`}
             >
               {item.value}
             </button>
           ))}
         </div>
       ),
-    },
-    ...SUB_VIEW_BUTTONS.map<FreeformPanelDef>((btn) => {
-      const Icon = btn.icon;
-      const isActive = state.activeSubView === btn.id;
-      return {
-        id: `subbtn-${btn.id}`,
-        title: btn.label,
-        variant: 'button-tile',
-        tileIcon: <Icon className="h-3.5 w-3.5 shrink-0" />,
-        tileClassName: isActive ? palette.subViewBtnActive : palette.subViewBtnIdle,
-        onTileClick: () => onSelectSubView(btn.id),
-        content: null,
-      };
     }),
-  ];
+    [yearMonthItems, skin, tx, handleSingleSelectTimeClick, flashClassFor],
+  );
+
+  const subViewButtonPanels = useMemo<FreeformPanelDef[]>(
+    () =>
+      SUB_VIEW_BUTTONS.map<FreeformPanelDef>((btn) => {
+        const Icon = btn.icon;
+        const isCurrentSubView = state.activeSubView === btn.id;
+        return {
+          id: `subbtn-${btn.id}`,
+          title: btn.label,
+          variant: 'button-tile',
+          tileIcon: <Icon className="h-3.5 w-3.5 shrink-0" />,
+          tileClassName: isCurrentSubView ? palette.subViewBtnActive : palette.subViewBtnIdle,
+          onTileClick: () => onSelectSubView(btn.id),
+          content: null,
+        };
+      }),
+    [state.activeSubView, palette.subViewBtnActive, palette.subViewBtnIdle, onSelectSubView],
+  );
+
+  const canvasPanels = useMemo<FreeformPanelDef[]>(
+    () => [
+      ...leftFilterPanels,
+      yearSlicerPanel,
+      quarterSlicerPanel,
+      monthSlicerPanel,
+      mainVisualPanel,
+      salesKpiPanel,
+      salesByYearPanel,
+      yearMonthPanel,
+      ...subViewButtonPanels,
+    ],
+    [
+      leftFilterPanels,
+      yearSlicerPanel,
+      quarterSlicerPanel,
+      monthSlicerPanel,
+      mainVisualPanel,
+      salesKpiPanel,
+      salesByYearPanel,
+      yearMonthPanel,
+      subViewButtonPanels,
+    ],
+  );
 
   return (
     <div className="space-y-2.5">
@@ -930,5 +1076,41 @@ export const SalesAnalysisView = memo(function SalesAnalysisView({
         contextBridge={contextBridge}
       />
     </div>
+  );
+}
+
+export const SalesAnalysisView = memo(SalesAnalysisViewImpl, (prev, next) => {
+  // When kept mounted in background and staying hidden, skip all unnecessary reconciliations
+  if (prev.isActive === false && next.isActive === false) {
+    return true;
+  }
+  return (
+    prev.isActive === next.isActive &&
+    prev.calendarMode === next.calendarMode &&
+    prev.state === next.state &&
+    prev.snapshot === next.snapshot &&
+    prev.skin === next.skin &&
+    prev.canViewCost === next.canViewCost &&
+    prev.canExportRaw === next.canExportRaw &&
+    prev.sliceWindowYears === next.sliceWindowYears &&
+    prev.allYearsDict === next.allYearsDict &&
+    prev.allFiscalYearsDict === next.allFiscalYearsDict &&
+    prev.associativeMap === next.associativeMap &&
+    prev.filteredSales === next.filteredSales &&
+    prev.filteredOpen === next.filteredOpen &&
+    prev.allScopedSales === next.allScopedSales &&
+    prev.globalSearch === next.globalSearch &&
+    prev.leftFilterPanels === next.leftFilterPanels &&
+    prev.persistedLayout === next.persistedLayout &&
+    prev.onPersistLayout === next.onPersistLayout &&
+    prev.onGlobalSearchChange === next.onGlobalSearchChange &&
+    prev.onSelectCompany === next.onSelectCompany &&
+    prev.onSelectValue === next.onSelectValue &&
+    prev.onExcludeFiscalPeriods9to12 === next.onExcludeFiscalPeriods9to12 &&
+    prev.onSelectSubView === next.onSelectSubView &&
+    prev.onCycleDim === next.onCycleDim &&
+    prev.contextBridge === next.contextBridge &&
+    prev.attachAllVersion === next.attachAllVersion &&
+    prev.onReportDetachedChange === next.onReportDetachedChange
   );
 });

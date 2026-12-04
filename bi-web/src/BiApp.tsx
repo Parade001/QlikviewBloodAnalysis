@@ -151,6 +151,18 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
   });
   const stateRef = useRef(state);
   stateRef.current = state;
+  const isSalesSheetActive =
+    state.activeSheet === 'sales' || state.activeSheet === 'fiscal-sales';
+  const hasVisitedSalesRef = useRef(isSalesSheetActive);
+  if (isSalesSheetActive) {
+    hasVisitedSalesRef.current = true;
+  }
+  const lastSalesCalendarModeRef = useRef<'calendar' | 'fiscal'>(
+    state.activeSheet === 'fiscal-sales' ? 'fiscal' : 'calendar',
+  );
+  if (isSalesSheetActive) {
+    lastSalesCalendarModeRef.current = state.activeSheet === 'fiscal-sales' ? 'fiscal' : 'calendar';
+  }
   const [globalSearch, setGlobalSearch] = useState('');
 
   const [personas, setPersonas] = useState<PersonaOption[]>([]);
@@ -831,37 +843,42 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
             />
           )}
 
-          {(state.activeSheet === 'sales' || state.activeSheet === 'fiscal-sales') && (
-            <SalesAnalysisView
-              calendarMode={state.activeSheet === 'fiscal-sales' ? 'fiscal' : 'calendar'}
-              state={state}
-              snapshot={snapshot}
-              skin={skin}
-              canViewCost={user.canViewCost}
-              canExportRaw={user.canExportRaw}
-              sliceWindowYears={bootstrap.sliceWindowYears}
-              allYearsDict={bootstrap.dictionaries.years}
-              allFiscalYearsDict={bootstrap.dictionaries.fiscalYears}
-              associativeMap={associativeMap}
-              filteredSales={filteredSales}
-              filteredOpen={filteredOpen}
-              allScopedSales={salesSlice}
-              globalSearch={globalSearch}
-              leftFilterPanels={leftFilterPanels}
-              persistedLayout={
-                savedLayouts[state.activeSheet === 'fiscal-sales' ? 'fiscal-sales' : 'sales']
-              }
-              onPersistLayout={handlePersistLayout}
-              onGlobalSearchChange={setGlobalSearch}
-              onSelectCompany={handleSelectCompany}
-              onSelectValue={handleSelectValue}
-              onExcludeFiscalPeriods9to12={handleExcludeFiscalPeriods9to12}
-              onSelectSubView={handleSelectSubView}
-              onCycleDim={handleCycleDim}
-              contextBridge={canvasContextBridge}
-              attachAllVersion={attachAllVersion}
-              onReportDetachedChange={handleReportDetachedChange}
-            />
+          {hasVisitedSalesRef.current && (
+            <div className={isSalesSheetActive ? undefined : 'hidden'}>
+              <SalesAnalysisView
+                isActive={isSalesSheetActive}
+                calendarMode={lastSalesCalendarModeRef.current}
+                state={state}
+                snapshot={snapshot}
+                skin={skin}
+                canViewCost={user.canViewCost}
+                canExportRaw={user.canExportRaw}
+                sliceWindowYears={bootstrap.sliceWindowYears}
+                allYearsDict={bootstrap.dictionaries.years}
+                allFiscalYearsDict={bootstrap.dictionaries.fiscalYears}
+                associativeMap={associativeMap}
+                filteredSales={filteredSales}
+                filteredOpen={filteredOpen}
+                allScopedSales={salesSlice}
+                globalSearch={globalSearch}
+                leftFilterPanels={leftFilterPanels}
+                persistedLayout={
+                  savedLayouts[
+                    lastSalesCalendarModeRef.current === 'fiscal' ? 'fiscal-sales' : 'sales'
+                  ]
+                }
+                onPersistLayout={handlePersistLayout}
+                onGlobalSearchChange={setGlobalSearch}
+                onSelectCompany={handleSelectCompany}
+                onSelectValue={handleSelectValue}
+                onExcludeFiscalPeriods9to12={handleExcludeFiscalPeriods9to12}
+                onSelectSubView={handleSelectSubView}
+                onCycleDim={handleCycleDim}
+                contextBridge={canvasContextBridge}
+                attachAllVersion={attachAllVersion}
+                onReportDetachedChange={handleReportDetachedChange}
+              />
+            </div>
           )}
 
           {state.activeSheet === 'open-orders' && (
