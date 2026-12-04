@@ -130,6 +130,20 @@ test('all 6 FineReport .cpt files have balanced XML, row-level auth, and query s
     assert.doesNotMatch(xml, /SELECT\s+\$\{p_/i, `${fileName} must not interpolate raw SELECT columns`);
     assert.doesNotMatch(xml, /GROUP\s+BY\s+\$\{p_/i, `${fileName} must not interpolate raw GROUP BY columns`);
 
+    // Must not use unsupported Excel TEXT() function in FineReport formulas (use FORMAT() instead)
+    assert.doesNotMatch(
+      xml,
+      /<O t="XMLable" class="com\.fr\.base\.Formula"><Attributes><!\[CDATA\[[^\]]*\bTEXT\s*\(/i,
+      `${fileName} must use FORMAT() instead of unsupported Excel TEXT()`,
+    );
+
+    // Must not trigger SAP HANA [279] "group function is nested" via ORDER BY SUM(alias) when alias shadows column
+    assert.doesNotMatch(
+      xml,
+      /ORDER BY[^\]]*\bSUM\((?:SHIP_AMT|OPEN_AMT)\)/i,
+      `${fileName} must order by SELECT alias directly instead of re-wrapping SUM(SHIP_AMT/OPEN_AMT) in SAP HANA`,
+    );
+
     if (fileName === '06_MasterData_Entry.cpt') {
       assert.match(xml, /DS_SM_FFI_HANA_WRITE/, `${fileName} must use dedicated write datasource`);
       assert.match(xml, /schema="ODS"\s+name="EXCEL_FISCAL_CALENDAR"/);

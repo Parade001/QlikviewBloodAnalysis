@@ -581,7 +581,7 @@ SELECT
     SUM(OPEN_AMT) AS OPEN_AMT
 FROM COMBINED
 GROUP BY CUSTOMER_LABEL, STYLE, COVERS
-ORDER BY CUSTOMER_LABEL ASC, STYLE ASC, SUM(SHIP_AMT) DESC
+ORDER BY CUSTOMER_LABEL ASC, STYLE ASC, SHIP_AMT DESC
 LIMIT 5000]]></Query>
       <PageQuery><![CDATA[]]></PageQuery>
     </TableData>
@@ -1027,13 +1027,20 @@ AGG AS (
     FROM COMBINED
     GROUP BY SALES_REP_NAME, STYLE_GROUP, COVERS
 ),
+GRP_SUM AS (
+    SELECT
+        SALES_REP_NAME,
+        STYLE_GROUP,
+        SUM(SHIP_OPEN_QTY) AS GRP_OPEN_QTY
+    FROM AGG
+    GROUP BY SALES_REP_NAME, STYLE_GROUP
+),
 GRP_RANK AS (
     SELECT
         SALES_REP_NAME,
         STYLE_GROUP,
-        DENSE_RANK() OVER (PARTITION BY SALES_REP_NAME ORDER BY SUM(SHIP_OPEN_QTY) DESC) AS GRP_RN
-    FROM AGG
-    GROUP BY SALES_REP_NAME, STYLE_GROUP
+        DENSE_RANK() OVER (PARTITION BY SALES_REP_NAME ORDER BY GRP_OPEN_QTY DESC) AS GRP_RN
+    FROM GRP_SUM
 )
 SELECT
     A.SALES_REP_NAME,
@@ -1110,7 +1117,7 @@ LIMIT 4000]]></Query>
       <C c="4" r="4" cs="2" s="5"><O><![CDATA[Best Sellers - Graph]]></O><PrivilegeControl/><Expand/></C>
       <C c="6" r="4" s="5"><O><![CDATA[Sales by Year/Qtr]]></O><PrivilegeControl/><Expand/></C>
       <C c="0" r="5" cs="7" s="3"><O><![CDATA[Net Sales by Customer (Top 15 + Others)]]></O><PrivilegeControl/><Expand/></C>
-      <C c="0" r="6" cs="7" s="31"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Customer Sales: " + TEXT(ds_sales_stats.select(NET_SALES_SUM), "$#,##0.00")]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="6" cs="7" s="31"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Customer Sales: " + FORMAT(ds_sales_stats.select(NET_SALES_SUM), "$#,##0.00")]]></Attributes></O><PrivilegeControl/><Expand/></C>
       <C c="0" r="7" s="7"><O><![CDATA[Rank]]></O><PrivilegeControl/><Expand/></C>
       <C c="1" r="7" cs="2" s="6"><O><![CDATA[Customer]]></O><PrivilegeControl/><Expand/></C>
       <C c="3" r="7" s="8"><O><![CDATA[Net Sales ($)]]></O><PrivilegeControl/><Expand/></C>
