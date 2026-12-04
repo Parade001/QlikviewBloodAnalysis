@@ -1117,7 +1117,7 @@ LIMIT 4000]]></Query>
       <C c="4" r="4" cs="2" s="5"><O><![CDATA[Best Sellers - Graph]]></O><PrivilegeControl/><Expand/></C>
       <C c="6" r="4" s="5"><O><![CDATA[Sales by Year/Qtr]]></O><PrivilegeControl/><Expand/></C>
       <C c="0" r="5" cs="7" s="3"><O><![CDATA[Net Sales by Customer (Top 15 + Others)]]></O><PrivilegeControl/><Expand/></C>
-      <C c="0" r="6" cs="7" s="31"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Customer Sales: " + FORMAT(ds_sales_stats.select(NET_SALES_SUM), "$#,##0.00")]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="0" r="6" cs="7" s="31"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[="Customer Sales: " + FORMAT(SUM(ds_sales_stats.select(NET_SALES_SUM)), "$#,##0.00")]]></Attributes></O><PrivilegeControl/><Expand/></C>
       <C c="0" r="7" s="7"><O><![CDATA[Rank]]></O><PrivilegeControl/><Expand/></C>
       <C c="1" r="7" cs="2" s="6"><O><![CDATA[Customer]]></O><PrivilegeControl/><Expand/></C>
       <C c="3" r="7" s="8"><O><![CDATA[Net Sales ($)]]></O><PrivilegeControl/><Expand/></C>
@@ -1128,13 +1128,13 @@ LIMIT 4000]]></Query>
       <C c="1" r="8" cs="2" s="9"><O t="DSColumn"><Attributes dsName="ds_top15_customers" columnName="CUSTOMER_LABEL"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
       <C c="3" r="8" s="12"><O t="DSColumn"><Attributes dsName="ds_top15_customers" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
       <C c="4" r="8" s="13"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(D10=0, 0, D9/D10)]]></Attributes></O><PrivilegeControl/><Expand/></C>
-      <C c="5" r="8" s="30"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=REPT("█", MAX(1, ROUND(E9*24, 0)))]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="5" r="8" s="30"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=LEFT("████████████████████████", MAX(1, MIN(24, ROUND(E9*24, 0))))]]></Attributes></O><PrivilegeControl/><Expand/></C>
       <C c="6" r="8" s="14"><O t="DSColumn"><Attributes dsName="ds_top15_customers" columnName="GROSS_MARGIN_PCT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[无成本毛利权限时隐藏]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[ds_user_perm.select(CAN_VIEW_COST) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand/></C>
       <C c="0" r="9" cs="3" s="17"><O><![CDATA[Total Customer Sales]]></O><PrivilegeControl/><Expand/></C>
       <C c="3" r="9" s="19"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(D9)]]></Attributes></O><PrivilegeControl/><Expand/></C>
       <C c="4" r="9" s="20"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(E9)]]></Attributes></O><PrivilegeControl/><Expand/></C>
       <C c="5" r="9" s="17"><O><![CDATA[100% Portfolio]]></O><PrivilegeControl/><Expand/></C>
-      <C c="6" r="9" s="21"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(D10=0, 0, ds_sales_stats.select(TOTAL_GROSS_MARGIN)/D10)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[无成本毛利权限时隐藏]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[ds_user_perm.select(CAN_VIEW_COST) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand/></C>
+      <C c="6" r="9" s="21"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(D10=0, 0, SUM(ds_sales_stats.select(TOTAL_GROSS_MARGIN))/D10)]]></Attributes></O><PrivilegeControl/><HighlightList><Highlight class="com.fr.report.cell.cellattr.highlight.DefaultHighlight"><Name><![CDATA[无成本毛利权限时隐藏]]></Name><Condition class="com.fr.data.condition.FormulaCondition"><Formula><![CDATA[ds_user_perm.select(CAN_VIEW_COST) == 0]]></Formula></Condition><HighlightAction class="com.fr.report.cell.cellattr.highlight.ColWidthHighlightAction"/></Highlight></HighlightList><Expand/></C>
       <C c="0" r="11" cs="7" s="3"><O><![CDATA[Best Sellers — Company / RSM / SFI Group / Product Type]]></O><PrivilegeControl/><Expand/></C>
       <C c="0" r="12" s="7"><O><![CDATA[Co]]></O><PrivilegeControl/><Expand/></C>
       <C c="1" r="12" s="6"><O><![CDATA[RSM / Manager]]></O><PrivilegeControl/><Expand/></C>
@@ -1172,11 +1172,11 @@ LIMIT 4000]]></Query>
       <C c="9" r="12" s="12"><O t="DSColumn"><Attributes dsName="ds_sales_by_year" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><Expand leftParentDefault="false" left="I13"/></C>
       <C c="8" r="14" cs="2" s="3"><O><![CDATA[Header Audit (Zero Fan-Out)]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
       <C c="8" r="15" s="23"><O><![CDATA[InvHdr Net Sales]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="9" r="15" s="24"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=ds_sales_header_kpi.sum(INV_HDR_NET_SALES)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="15" s="24"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(ds_sales_header_kpi.select(INV_HDR_NET_SALES))]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
       <C c="8" r="16" s="23"><O><![CDATA[Fuel+Mat Surcharge]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="9" r="16" s="24"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=ds_sales_header_kpi.sum(FUEL_SURCHARGE) + ds_sales_header_kpi.sum(MATERIAL_SURCHARGE)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="16" s="24"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(ds_sales_header_kpi.select(FUEL_SURCHARGE)) + SUM(ds_sales_header_kpi.select(MATERIAL_SURCHARGE))]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
       <C c="8" r="17" s="23"><O><![CDATA[Header Inv Count]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
-      <C c="9" r="17" s="25"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=ds_sales_header_kpi.sum(HEADER_INVOICE_COUNT)]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
+      <C c="9" r="17" s="25"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=SUM(ds_sales_header_kpi.select(HEADER_INVOICE_COUNT))]]></Attributes></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
     </CellElementList>
     <ReportAttrSet>
       <ReportSettings headerHeight="0" footerHeight="0">
@@ -1574,7 +1574,7 @@ LIMIT 4000]]></Query>
       <C c="1" r="6" s="14"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=IF(C6=0, 0, C7/C6)]]></Attributes></O><PrivilegeControl/><Expand/></C>
       <C c="2" r="6" s="12"><O t="DSColumn"><Attributes dsName="ds_cover_type_pct" columnName="NET_SALE_AMT"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
       <C c="3" r="6" s="11"><O t="DSColumn"><Attributes dsName="ds_cover_type_pct" columnName="QTY_SHIPPED"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.SummaryGrouper"><FN><![CDATA[com.fr.data.util.function.SumFunction]]></FN></RG><Parameters/></O><PrivilegeControl/><Expand/></C>
-      <C c="4" r="6" s="30"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=REPT("█", MAX(1, ROUND(B7*24, 0)))]]></Attributes></O><PrivilegeControl/><Expand/></C>
+      <C c="4" r="6" s="30"><O t="XMLable" class="com.fr.base.Formula"><Attributes><![CDATA[=LEFT("████████████████████████", MAX(1, MIN(24, ROUND(B7*24, 0))))]]></Attributes></O><PrivilegeControl/><Expand/></C>
       <C c="6" r="3" cs="2" s="3"><O><![CDATA[Sales]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
       <C c="6" r="4" s="23"><O><![CDATA[Sum]]></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>
       <C c="7" r="4" s="24"><O t="DSColumn"><Attributes dsName="ds_sales_stats" columnName="NET_SALES_SUM"/><Condition class="com.fr.data.condition.ListCondition"/><Complex/><RG class="com.fr.report.cell.cellattr.core.group.FunctionGrouper"><Attr divideMode="1"/></RG><Parameters/></O><PrivilegeControl/><Expand leftParentDefault="false" upParentDefault="false"/></C>

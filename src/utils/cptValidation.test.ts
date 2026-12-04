@@ -130,12 +130,38 @@ test('all 6 FineReport .cpt files have balanced XML, row-level auth, and query s
     assert.doesNotMatch(xml, /SELECT\s+\$\{p_/i, `${fileName} must not interpolate raw SELECT columns`);
     assert.doesNotMatch(xml, /GROUP\s+BY\s+\$\{p_/i, `${fileName} must not interpolate raw GROUP BY columns`);
 
-    // Must not use unsupported Excel TEXT() function in FineReport formulas (use FORMAT() instead)
+    // Must not use unsupported Excel TEXT() or REPT() functions, nor invalid ds.sum() method
     assert.doesNotMatch(
       xml,
-      /<O t="XMLable" class="com\.fr\.base\.Formula"><Attributes><!\[CDATA\[[^\]]*\bTEXT\s*\(/i,
-      `${fileName} must use FORMAT() instead of unsupported Excel TEXT()`,
+      /<O t="XMLable" class="com\.fr\.base\.Formula"><Attributes><!\[CDATA\[[^\]]*\b(?:TEXT|REPT)\s*\(/i,
+      `${fileName} must not use unsupported Excel TEXT() or REPT() in FineReport formulas`,
     );
+    assert.doesNotMatch(
+      xml,
+      /\bds_[a-z0-9_]+\.sum\s*\(/i,
+      `${fileName} must use SUM(ds.select(...)) instead of unsupported ds.sum(...)`,
+    );
+
+    // Every formula function used across all cells and conditions must be a native FineReport 11.x function
+    const allowedFrFns = new Set([
+      'IF', 'LEN', 'LEFT', 'RIGHT', 'MID', 'FIND', 'REPLACE', 'FORMAT', 'TRIM', 'UPPER', 'LOWER',
+      'SUM', 'COUNT', 'AVG', 'AVERAGE', 'MAX', 'MIN', 'ROUND', 'ABS', 'INT', 'MOD',
+      'TODAY', 'NOW', 'YEAR', 'MONTH', 'DAY', 'DATEINYEAR', 'DATEINMONTH', 'DATEDELTA',
+      'UNIQUEARRAY', 'INARRAY', 'JOINARRAY', 'SPLIT', 'NVL', 'ISNULL', 'VALUE', 'SELECT',
+    ]);
+    for (const m of xml.matchAll(
+      /<O[^>]*class="com\.fr\.base\.Formula"[^>]*>[\s\S]*?<Attributes><!\[CDATA\[([\s\S]*?)\]\]><\/Attributes>|<Formula>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/Formula>/g,
+    )) {
+      const expr = (m[1] ?? m[2] ?? '')
+        .replace(/"[^"]*"/g, '""')
+        .replace(/'[^']*'/g, "''");
+      for (const fm of expr.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/g)) {
+        assert.ok(
+          allowedFrFns.has(fm[1].toUpperCase()),
+          `${fileName} uses non-native FineReport formula function: ${fm[1]}()`,
+        );
+      }
+    }
 
     // Must not trigger SAP HANA [279] "group function is nested" via ORDER BY SUM(alias) when alias shadows column
     assert.doesNotMatch(
