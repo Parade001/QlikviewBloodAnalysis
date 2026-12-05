@@ -5,6 +5,7 @@ import type {
   BiSkin,
   DimensionKey,
   FastChangeVizType,
+  FilterSnapshot,
   OpenOrderSliceRow,
   SalesLineSliceRow,
   SalesSubView,
@@ -13,7 +14,9 @@ import {
   formatCurrency,
   formatNumber,
   formatPercent,
+  type HistoryCubeSummaryBundle,
 } from '../bi-core/associativeEngine';
+import { biApi } from '../bi-core/apiClient';
 import { useBiI18n } from '../bi-core/I18nContext';
 import { EChartPanel } from '../components/EChartPanel';
 import { getSkinPalette } from '../components/skinStyles';
@@ -26,7 +29,11 @@ interface SalesSubViewsProps {
   filteredOpen: OpenOrderSliceRow[];
   allScopedSales: SalesLineSliceRow[];
   cyclicDimIndex: number;
-  modeBSeriesRows: Record<string, unknown>[] | null;
+  isModeB?: boolean;
+  isActive?: boolean;
+  snapshot?: FilterSnapshot;
+  globalSearch?: string;
+  cubeSummary?: HistoryCubeSummaryBundle | null;
   fastChangeType?: FastChangeVizType;
   onCycleDim: (total: number) => void;
   onQuickFilter: (dim: DimensionKey, value: string) => void;
@@ -67,7 +74,11 @@ export const SalesSubViews = memo(function SalesSubViews({
   filteredOpen,
   allScopedSales,
   cyclicDimIndex,
-  modeBSeriesRows,
+  isModeB = false,
+  isActive = true,
+  snapshot,
+  globalSearch = '',
+  cubeSummary = null,
   fastChangeType,
   onCycleDim,
   onQuickFilter,
@@ -83,6 +94,204 @@ export const SalesSubViews = memo(function SalesSubViews({
   const [repGroupLimit, setRepGroupLimit] = useState(INITIAL_REP_GROUPS);
   const [placementRepLimit, setPlacementRepLimit] = useState(INITIAL_PLACEMENT_REPS);
   const [periodRowLimit, setPeriodRowLimit] = useState(INITIAL_PERIOD_ROWS);
+  const [modeBData, setModeBData] = useState<{
+    key: string;
+    rows: Record<string, unknown>[];
+  } | null>(null);
+  const [loadingModeB, setLoadingModeB] = useState(false);
+
+  const selectedPeriodCurrentYear = useMemo(() => {
+    const picked = snapshot?.include.year?.[0];
+    if (picked && /^\d{4}$/.test(picked)) return picked;
+    return '2026';
+  }, [snapshot]);
+  const selectedPeriodPrevYear = String(Number(selectedPeriodCurrentYear) - 1);
+
+  // 贪心按需 Mode B 聚合：仅在当前展示的活跃子视图无法由 0ms 预聚合立方满足时，发 1 条轻量 GROUP BY SQL（带 AbortController 与服务端 30 分钟 LRU+并发去重）
+  useEffect(() => {
+    if (!isActive || !snapshot) {
+      setModeBData(null);
+      setLoadingModeB(false);
+      return;
+    }
+
+    const searchText = globalSearch.trim() || undefined;
+    const baseFilters = {
+      ...snapshot,
+      ...(searchText ? { searchText } : {}),
+    };
+
+    // 1) Sales Over Time：若无非时间筛选且已有 0ms 预聚合立方，0 次网络/HANA 查询；否则发 1 条 ['year','month'] 聚合查全历史
+    if (subView === 'sales-over-time') {
+      if (cubeSummary) {
+        setModeBData(null);
+        setLoadingModeB(false);
+        return;
+      }
+      const controller = new AbortController();
+      setLoadingModeB(true);
+      biApi
+        .queryAggregate(
+          {
+            dimensions: ['year', 'month'],
+            metrics: ['shipDollars', 'shipQty'],
+            filters: baseFilters,
+            limit: 500,
+          },
+          controller.signal,
+        )
+        .then((res) => {
+          if (!controller.signal.aborted) {
+            setModeBData({ key: 'sot', rows: res.rows });
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingModeB(false);
+        });
+      return () => controller.abort();
+    }
+
+    if (!isModeB) {
+      setModeBData(null);
+      setLoadingModeB(false);
+      return;
+    }
+
+    // 2) Sales Analysis -> Year/Qtr：若已有 0ms 预聚合立方，0 次查询
+    if (subView === 'sales-analysis' && innerSalesTab === 'year-qtr' && cubeSummary) {
+      setModeBData(null);
+      setLoadingModeB(false);
+      return;
+    }
+
+    let queryKey = '';
+    let req: Parameters<typeof biApi.queryAggregate>[0] | null = null;
+
+    if (subView === 'sales-analysis' && innerSalesTab === 'pie') {
+      queryKey = 'pie';
+      req = {
+        dimensions: ['customer'],
+        metrics: ['shipDollars'],
+        filters: baseFilters,
+        limit: 100,
+      };
+    } else if (
+      subView === 'sales-analysis' &&
+      (innerSalesTab === 'best-table' || innerSalesTab === 'best-graph')
+    ) {
+      queryKey = 'best';
+      req = {
+        dimensions: ['style', 'productType', 'coverType'],
+        metrics: canViewCost
+          ? ['shipQty', 'shipDollars', 'totalCost', 'grossMarginAmt']
+          : ['shipQty', 'shipDollars'],
+        filters: baseFilters,
+        limit: 50,
+      };
+    } else if (subView === 'sales-analysis' && innerSalesTab === 'year-qtr') {
+      queryKey = 'year-qtr';
+      req = {
+        dimensions: ['year', 'quarter'],
+        metrics: ['shipDollars'],
+        filters: baseFilters,
+        limit: 100,
+      };
+    } else if (subView === 'customer-style-cover') {
+      queryKey = 'csc';
+      req = {
+        dimensions: ['customer', 'style', 'covers'],
+        metrics: ['shipQty', 'shipDollars', 'openQty', 'openDollars'],
+        filters: baseFilters,
+        shipAndOpen: true,
+        limit: 300,
+      };
+    } else if (subView === 'rep-product-mix') {
+      queryKey = 'rep-mix';
+      req = {
+        dimensions: ['salesRep', 'productType'],
+        metrics: canViewCost
+          ? ['shipQty', 'shipDollars', 'grossMarginAmt']
+          : ['shipQty', 'shipDollars'],
+        filters: baseFilters,
+        limit: 300,
+      };
+    } else if (subView === 'cover-type-share') {
+      queryKey = 'cover';
+      req = {
+        dimensions: ['coverType'],
+        metrics: ['shipDollars', 'shipQty'],
+        filters: baseFilters,
+        limit: 50,
+      };
+    } else if (subView === 'top-10-groups') {
+      queryKey = 'top10';
+      req = {
+        dimensions: ['salesRep', 'styleGroup', 'covers'],
+        metrics: ['shipQty', 'openQty'],
+        filters: baseFilters,
+        shipAndOpen: true,
+        limit: 60,
+      };
+    } else if (subView === 'placements') {
+      queryKey = 'placements';
+      req = {
+        dimensions: ['salesRep', 'styleGroup', 'collection'],
+        metrics: ['shipQty'],
+        filters: baseFilters,
+        limit: 300,
+      };
+    } else if (subView === 'period-comparison') {
+      const dimDef = PERIOD_CYCLIC_DIMS[cyclicDimIndex % PERIOD_CYCLIC_DIMS.length];
+      queryKey = `period:${dimDef.key}`;
+      const periodInclude = { ...baseFilters.include, year: [selectedPeriodCurrentYear, selectedPeriodPrevYear] };
+      delete periodInclude.month;
+      delete periodInclude.quarter;
+      req = {
+        dimensions: ['year', 'month', dimDef.key],
+        metrics: ['shipDollars', 'shipQty'],
+        filters: {
+          ...baseFilters,
+          include: periodInclude,
+        },
+        limit: 1000,
+      };
+    }
+
+    if (!req) {
+      setModeBData(null);
+      setLoadingModeB(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoadingModeB(true);
+    biApi
+      .queryAggregate(req, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setModeBData({ key: queryKey, rows: res.rows });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingModeB(false);
+      });
+
+    return () => controller.abort();
+  }, [
+    isActive,
+    isModeB,
+    subView,
+    innerSalesTab,
+    cyclicDimIndex,
+    snapshot,
+    globalSearch,
+    cubeSummary,
+    canViewCost,
+    selectedPeriodCurrentYear,
+    selectedPeriodPrevYear,
+  ]);
 
   useEffect(() => {
     setCoverRowLimit(INITIAL_COVER_ROWS);
@@ -149,9 +358,18 @@ export const SalesSubViews = memo(function SalesSubViews({
     }
     const map = new Map<string, number>();
     let total = 0;
-    for (const r of filteredSales) {
-      map.set(r.customer, (map.get(r.customer) ?? 0) + r.netSaleAmt);
-      total += r.netSaleAmt;
+    if (isModeB && modeBData?.key === 'pie') {
+      for (const r of modeBData.rows) {
+        const cust = String(r.customer ?? 'Unknown');
+        const amt = Number(r.shipDollars ?? 0);
+        map.set(cust, (map.get(cust) ?? 0) + amt);
+        total += amt;
+      }
+    } else {
+      for (const r of filteredSales) {
+        map.set(r.customer, (map.get(r.customer) ?? 0) + r.netSaleAmt);
+        total += r.netSaleAmt;
+      }
     }
     const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
     const top = sorted.slice(0, 15).map(([name, value]) => ({ name, value: Math.round(value * 100) / 100 }));
@@ -160,7 +378,7 @@ export const SalesSubViews = memo(function SalesSubViews({
       top.push({ name: 'Others', value: Math.round(othersSum * 100) / 100 });
     }
     return { items: top, total: Math.round(total * 100) / 100 };
-  }, [subView, innerSalesTab, filteredSales]);
+  }, [subView, innerSalesTab, filteredSales, isModeB, modeBData]);
 
   const bestSellers = useMemo(() => {
     if (
@@ -177,6 +395,20 @@ export const SalesSubViews = memo(function SalesSubViews({
         margin: number;
       }>;
     }
+    if (isModeB && modeBData?.key === 'best') {
+      return modeBData.rows
+        .map((r) => ({
+          style: String(r.style ?? ''),
+          productType: String(r.productType ?? ''),
+          coverType: String(r.coverType ?? ''),
+          qty: Number(r.shipQty ?? 0),
+          sales: Number(r.shipDollars ?? 0),
+          cost: Number(r.totalCost ?? 0),
+          margin: Number(r.grossMarginAmt ?? 0),
+        }))
+        .sort((a, b) => b.sales - a.sales)
+        .slice(0, 15);
+    }
     const map = new Map<string, { style: string; productType: string; coverType: string; qty: number; sales: number; cost: number; margin: number }>();
     for (const r of filteredSales) {
       const key = `${r.style}||${r.coverType}`;
@@ -191,11 +423,33 @@ export const SalesSubViews = memo(function SalesSubViews({
       entry.margin += r.grossMarginAmt ?? 0;
     }
     return Array.from(map.values()).sort((a, b) => b.sales - a.sales).slice(0, 15);
-  }, [subView, innerSalesTab, filteredSales]);
+  }, [subView, innerSalesTab, filteredSales, isModeB, modeBData]);
 
   const salesByYearQtr = useMemo(() => {
     if (subView !== 'sales-analysis' || innerSalesTab !== 'year-qtr') {
       return [] as Array<{ year: string; Q1: number; Q2: number; Q3: number; Q4: number; total: number }>;
+    }
+    if (cubeSummary && cubeSummary.byYearQuarter.length > 0) {
+      return cubeSummary.byYearQuarter;
+    }
+    if (isModeB && modeBData?.key === 'year-qtr') {
+      const map = new Map<string, { year: string; Q1: number; Q2: number; Q3: number; Q4: number; total: number }>();
+      for (const r of modeBData.rows) {
+        const yr = String(r.year ?? '');
+        const q = String(r.quarter ?? '') as 'Q1' | 'Q2' | 'Q3' | 'Q4';
+        const amt = Number(r.shipDollars ?? 0);
+        if (!yr) continue;
+        let row = map.get(yr);
+        if (!row) {
+          row = { year: yr, Q1: 0, Q2: 0, Q3: 0, Q4: 0, total: 0 };
+          map.set(yr, row);
+        }
+        if (q === 'Q1' || q === 'Q2' || q === 'Q3' || q === 'Q4') {
+          row[q] += amt;
+        }
+        row.total += amt;
+      }
+      return Array.from(map.values()).sort((a, b) => b.year.localeCompare(a.year));
     }
     const map = new Map<string, { year: string; Q1: number; Q2: number; Q3: number; Q4: number; total: number }>();
     for (const r of filteredSales) {
@@ -208,7 +462,7 @@ export const SalesSubViews = memo(function SalesSubViews({
       row.total += r.netSaleAmt;
     }
     return Array.from(map.values()).sort((a, b) => b.year.localeCompare(a.year));
-  }, [subView, innerSalesTab, filteredSales]);
+  }, [subView, innerSalesTab, filteredSales, cubeSummary, isModeB, modeBData]);
 
   const pieOption = useMemo<EChartsOption>(() => {
     if (subView !== 'sales-analysis' || innerSalesTab !== 'pie') return EMPTY_OPTION;
@@ -312,23 +566,49 @@ export const SalesSubViews = memo(function SalesSubViews({
       return { cNode, sNode, cvNode };
     };
 
-    for (const r of filteredSales) {
-      const { cNode, sNode, cvNode } = ensurePath(r.customer, r.style, r.covers);
-      cNode.shipQty += r.qtyShipped;
-      cNode.shipDollars += r.netSaleAmt;
-      sNode.shipQty += r.qtyShipped;
-      sNode.shipDollars += r.netSaleAmt;
-      cvNode.shipQty += r.qtyShipped;
-      cvNode.shipDollars += r.netSaleAmt;
-    }
-    for (const o of filteredOpen) {
-      const { cNode, sNode, cvNode } = ensurePath(o.customer, o.style, o.covers);
-      cNode.openQty += o.openQty;
-      cNode.openDollars += o.openDollars;
-      sNode.openQty += o.openQty;
-      sNode.openDollars += o.openDollars;
-      cvNode.openQty += o.openQty;
-      cvNode.openDollars += o.openDollars;
+    if (isModeB && modeBData?.key === 'csc') {
+      for (const r of modeBData.rows) {
+        const { cNode, sNode, cvNode } = ensurePath(
+          String(r.customer ?? 'Unknown'),
+          String(r.style ?? ''),
+          String(r.covers ?? ''),
+        );
+        const sq = Number(r.shipQty ?? 0);
+        const sd = Number(r.shipDollars ?? 0);
+        const oq = Number(r.openQty ?? 0);
+        const od = Number(r.openDollars ?? 0);
+        cNode.shipQty += sq;
+        cNode.shipDollars += sd;
+        cNode.openQty += oq;
+        cNode.openDollars += od;
+        sNode.shipQty += sq;
+        sNode.shipDollars += sd;
+        sNode.openQty += oq;
+        sNode.openDollars += od;
+        cvNode.shipQty += sq;
+        cvNode.shipDollars += sd;
+        cvNode.openQty += oq;
+        cvNode.openDollars += od;
+      }
+    } else {
+      for (const r of filteredSales) {
+        const { cNode, sNode, cvNode } = ensurePath(r.customer, r.style, r.covers);
+        cNode.shipQty += r.qtyShipped;
+        cNode.shipDollars += r.netSaleAmt;
+        sNode.shipQty += r.qtyShipped;
+        sNode.shipDollars += r.netSaleAmt;
+        cvNode.shipQty += r.qtyShipped;
+        cvNode.shipDollars += r.netSaleAmt;
+      }
+      for (const o of filteredOpen) {
+        const { cNode, sNode, cvNode } = ensurePath(o.customer, o.style, o.covers);
+        cNode.openQty += o.openQty;
+        cNode.openDollars += o.openDollars;
+        sNode.openQty += o.openQty;
+        sNode.openDollars += o.openDollars;
+        cvNode.openQty += o.openQty;
+        cvNode.openDollars += o.openDollars;
+      }
     }
 
     return Array.from(custMap.values())
@@ -353,15 +633,21 @@ export const SalesSubViews = memo(function SalesSubViews({
             ),
           })),
       }));
-  }, [subView, filteredSales, filteredOpen]);
+  }, [subView, filteredSales, filteredOpen, isModeB, modeBData]);
 
-  // 3) Sales Over Time (Multi-Year Monthly Line Chart, seamlessly combining Mode B if loaded)
+  // 3) Sales Over Time (Multi-Year Monthly Line Chart: 0ms all-years cube first, Mode B SQL when non-time filters active)
   const salesOverTimeOption = useMemo<EChartsOption>(() => {
     if (subView !== 'sales-over-time') return EMPTY_OPTION;
     const yearMonthMap = new Map<string, Map<string, number>>();
+    const sourceRows =
+      cubeSummary && cubeSummary.byYearMonthRows.length > 0
+        ? cubeSummary.byYearMonthRows
+        : modeBData?.key === 'sot' && modeBData.rows.length > 0
+          ? modeBData.rows
+          : null;
 
-    if (modeBSeriesRows && modeBSeriesRows.length > 0) {
-      for (const r of modeBSeriesRows) {
+    if (sourceRows) {
+      for (const r of sourceRows) {
         const yr = String(r.year ?? '');
         const mo = String(r.month ?? '');
         const val = Number(r.shipDollars ?? 0);
@@ -379,7 +665,7 @@ export const SalesSubViews = memo(function SalesSubViews({
     }
 
     const years = Array.from(yearMonthMap.keys()).sort((a, b) => b.localeCompare(a));
-    const lineColors = ['#2563EB', '#D97706', '#16A34A', '#DC2626', '#7C3AED', '#0891B2', '#475569', '#EA580C'];
+    const lineColors = ['#2563EB', '#D97706', '#16A34A', '#DC2626', '#7C3AED', '#0891B2', '#475569', '#EA580C', '#0F766E', '#BE123C'];
 
     return {
       animationDuration: 180,
@@ -419,7 +705,7 @@ export const SalesSubViews = memo(function SalesSubViews({
         }),
       })),
     };
-  }, [subView, filteredSales, modeBSeriesRows]);
+  }, [subView, filteredSales, cubeSummary, modeBData]);
 
   // 4) Rep Product Mix (with Overall AUP & Gross Margin % when canViewCost=true)
   const repProductMix = useMemo(() => {
@@ -453,22 +739,47 @@ export const SalesSubViews = memo(function SalesSubViews({
     }
 
     const repMap = new Map<string, Map<string, PtRow>>();
-    for (const r of filteredSales) {
-      overallSales += r.netSaleAmt;
-      overallQty += r.qtyShipped;
-      let ptMap = repMap.get(r.salesRep);
-      if (!ptMap) {
-        ptMap = new Map();
-        repMap.set(r.salesRep, ptMap);
+    if (isModeB && modeBData?.key === 'rep-mix') {
+      for (const r of modeBData.rows) {
+        const rep = String(r.salesRep ?? 'Unassigned');
+        const pt = String(r.productType ?? 'Unassigned');
+        const qty = Number(r.shipQty ?? 0);
+        const sales = Number(r.shipDollars ?? 0);
+        const margin = Number(r.grossMarginAmt ?? 0);
+        overallSales += sales;
+        overallQty += qty;
+        let ptMap = repMap.get(rep);
+        if (!ptMap) {
+          ptMap = new Map();
+          repMap.set(rep, ptMap);
+        }
+        let item = ptMap.get(pt);
+        if (!item) {
+          item = { productType: pt, qty: 0, sales: 0, margin: 0 };
+          ptMap.set(pt, item);
+        }
+        item.qty += qty;
+        item.sales += sales;
+        item.margin += margin;
       }
-      let item = ptMap.get(r.productType);
-      if (!item) {
-        item = { productType: r.productType, qty: 0, sales: 0, margin: 0 };
-        ptMap.set(r.productType, item);
+    } else {
+      for (const r of filteredSales) {
+        overallSales += r.netSaleAmt;
+        overallQty += r.qtyShipped;
+        let ptMap = repMap.get(r.salesRep);
+        if (!ptMap) {
+          ptMap = new Map();
+          repMap.set(r.salesRep, ptMap);
+        }
+        let item = ptMap.get(r.productType);
+        if (!item) {
+          item = { productType: r.productType, qty: 0, sales: 0, margin: 0 };
+          ptMap.set(r.productType, item);
+        }
+        item.qty += r.qtyShipped;
+        item.sales += r.netSaleAmt;
+        item.margin += r.grossMarginAmt ?? 0;
       }
-      item.qty += r.qtyShipped;
-      item.sales += r.netSaleAmt;
-      item.margin += r.grossMarginAmt ?? 0;
     }
 
     const overallAup = overallQty !== 0 ? overallSales / overallQty : 0;
@@ -483,7 +794,7 @@ export const SalesSubViews = memo(function SalesSubViews({
       .sort((a, b) => a.rep.localeCompare(b.rep));
 
     return { groups, overallAup };
-  }, [subView, filteredSales]);
+  }, [subView, filteredSales, isModeB, modeBData]);
 
   // 5) Sales % by Cover Type
   const coverTypeShare = useMemo(() => {
@@ -495,12 +806,25 @@ export const SalesSubViews = memo(function SalesSubViews({
     }
     const map = new Map<string, { coverType: string; sales: number; qty: number }>();
     let total = 0;
-    for (const r of filteredSales) {
-      total += r.netSaleAmt;
-      const cur = map.get(r.coverType) ?? { coverType: r.coverType, sales: 0, qty: 0 };
-      cur.sales += r.netSaleAmt;
-      cur.qty += r.qtyShipped;
-      map.set(r.coverType, cur);
+    if (isModeB && modeBData?.key === 'cover') {
+      for (const r of modeBData.rows) {
+        const ct = String(r.coverType ?? 'Unknown');
+        const sales = Number(r.shipDollars ?? 0);
+        const qty = Number(r.shipQty ?? 0);
+        total += sales;
+        const cur = map.get(ct) ?? { coverType: ct, sales: 0, qty: 0 };
+        cur.sales += sales;
+        cur.qty += qty;
+        map.set(ct, cur);
+      }
+    } else {
+      for (const r of filteredSales) {
+        total += r.netSaleAmt;
+        const cur = map.get(r.coverType) ?? { coverType: r.coverType, sales: 0, qty: 0 };
+        cur.sales += r.netSaleAmt;
+        cur.qty += r.qtyShipped;
+        map.set(r.coverType, cur);
+      }
     }
     return {
       total,
@@ -508,7 +832,7 @@ export const SalesSubViews = memo(function SalesSubViews({
         .map((r) => ({ ...r, pct: total !== 0 ? r.sales / total : 0 }))
         .sort((a, b) => b.sales - a.sales),
     };
-  }, [subView, filteredSales]);
+  }, [subView, filteredSales, isModeB, modeBData]);
 
   // 6) Top 10 Groups (Rep Name / Group / Covers / Ship + Open Qty)
   const top10Groups = useMemo(() => {
@@ -519,22 +843,35 @@ export const SalesSubViews = memo(function SalesSubViews({
       };
     }
     const map = new Map<string, { rep: string; group: string; covers: string; qty: number }>();
-    for (const r of filteredSales) {
-      const k = `${r.salesRep}||${r.styleGroup}||${r.covers}`;
-      const cur = map.get(k) ?? { rep: r.salesRep, group: r.styleGroup, covers: r.covers, qty: 0 };
-      cur.qty += r.qtyShipped;
-      map.set(k, cur);
-    }
-    for (const o of filteredOpen) {
-      const k = `${o.salesRep}||${o.styleGroup}||${o.covers}`;
-      const cur = map.get(k) ?? { rep: o.salesRep, group: o.styleGroup, covers: o.covers, qty: 0 };
-      cur.qty += o.openQty;
-      map.set(k, cur);
+    if (isModeB && modeBData?.key === 'top10') {
+      for (const r of modeBData.rows) {
+        const rep = String(r.salesRep ?? '');
+        const group = String(r.styleGroup ?? '');
+        const covers = String(r.covers ?? '');
+        const qty = Number(r.shipQty ?? 0) + Number(r.openQty ?? 0);
+        const k = `${rep}||${group}||${covers}`;
+        const cur = map.get(k) ?? { rep, group, covers, qty: 0 };
+        cur.qty += qty;
+        map.set(k, cur);
+      }
+    } else {
+      for (const r of filteredSales) {
+        const k = `${r.salesRep}||${r.styleGroup}||${r.covers}`;
+        const cur = map.get(k) ?? { rep: r.salesRep, group: r.styleGroup, covers: r.covers, qty: 0 };
+        cur.qty += r.qtyShipped;
+        map.set(k, cur);
+      }
+      for (const o of filteredOpen) {
+        const k = `${o.salesRep}||${o.styleGroup}||${o.covers}`;
+        const cur = map.get(k) ?? { rep: o.salesRep, group: o.styleGroup, covers: o.covers, qty: 0 };
+        cur.qty += o.openQty;
+        map.set(k, cur);
+      }
     }
     const rows = Array.from(map.values()).sort((a, b) => b.qty - a.qty);
     const totalQty = rows.reduce((acc, r) => acc + r.qty, 0);
     return { rows: rows.slice(0, 30), totalQty };
-  }, [subView, filteredSales, filteredOpen]);
+  }, [subView, filteredSales, filteredOpen, isModeB, modeBData]);
 
   // 7) Placements (2D Cross-tab Rep Name x Group with expandable GroupCollection — single-pass O(N))
   const placementsMatrix = useMemo(() => {
@@ -551,34 +888,69 @@ export const SalesSubViews = memo(function SalesSubViews({
     const groupCollectionSets = new Map<string, Set<string>>();
     const cellStats = new Map<string, { qty: number; customers: Set<string> }>();
 
-    for (const r of filteredSales) {
-      groupSet.add(r.styleGroup);
-      repSet.add(r.salesRep);
+    if (isModeB && modeBData?.key === 'placements') {
+      for (const r of modeBData.rows) {
+        const rep = String(r.salesRep ?? '');
+        const group = String(r.styleGroup ?? '');
+        const col = String(r.collection ?? group);
+        const qty = Number(r.shipQty ?? 0);
+        if (!rep || !group) continue;
+        groupSet.add(group);
+        repSet.add(rep);
 
-      let colSet = groupCollectionSets.get(r.styleGroup);
-      if (!colSet) {
-        colSet = new Set();
-        groupCollectionSets.set(r.styleGroup, colSet);
-      }
-      colSet.add(r.collection);
+        let colSet = groupCollectionSets.get(group);
+        if (!colSet) {
+          colSet = new Set();
+          groupCollectionSets.set(group, colSet);
+        }
+        colSet.add(col);
 
-      const kGroup = `${r.salesRep}||${r.styleGroup}`;
-      let curG = cellStats.get(kGroup);
-      if (!curG) {
-        curG = { qty: 0, customers: new Set<string>() };
-        cellStats.set(kGroup, curG);
-      }
-      curG.qty += r.qtyShipped;
-      curG.customers.add(r.customerKey);
+        const kGroup = `${rep}||${group}`;
+        let curG = cellStats.get(kGroup);
+        if (!curG) {
+          curG = { qty: 0, customers: new Set<string>() };
+          cellStats.set(kGroup, curG);
+        }
+        curG.qty += qty;
 
-      const kCol = `${r.salesRep}||${r.styleGroup}||${r.collection}`;
-      let curC = cellStats.get(kCol);
-      if (!curC) {
-        curC = { qty: 0, customers: new Set<string>() };
-        cellStats.set(kCol, curC);
+        const kCol = `${rep}||${group}||${col}`;
+        let curC = cellStats.get(kCol);
+        if (!curC) {
+          curC = { qty: 0, customers: new Set<string>() };
+          cellStats.set(kCol, curC);
+        }
+        curC.qty += qty;
       }
-      curC.qty += r.qtyShipped;
-      curC.customers.add(r.customerKey);
+    } else {
+      for (const r of filteredSales) {
+        groupSet.add(r.styleGroup);
+        repSet.add(r.salesRep);
+
+        let colSet = groupCollectionSets.get(r.styleGroup);
+        if (!colSet) {
+          colSet = new Set();
+          groupCollectionSets.set(r.styleGroup, colSet);
+        }
+        colSet.add(r.collection);
+
+        const kGroup = `${r.salesRep}||${r.styleGroup}`;
+        let curG = cellStats.get(kGroup);
+        if (!curG) {
+          curG = { qty: 0, customers: new Set<string>() };
+          cellStats.set(kGroup, curG);
+        }
+        curG.qty += r.qtyShipped;
+        curG.customers.add(r.customerKey);
+
+        const kCol = `${r.salesRep}||${r.styleGroup}||${r.collection}`;
+        let curC = cellStats.get(kCol);
+        if (!curC) {
+          curC = { qty: 0, customers: new Set<string>() };
+          cellStats.set(kCol, curC);
+        }
+        curC.qty += r.qtyShipped;
+        curC.customers.add(r.customerKey);
+      }
     }
 
     const groups = Array.from(groupSet).sort().slice(0, 6);
@@ -589,13 +961,13 @@ export const SalesSubViews = memo(function SalesSubViews({
     }
 
     return { groups, reps, groupCollections, cellStats };
-  }, [subView, filteredSales]);
+  }, [subView, filteredSales, isModeB, modeBData]);
 
-  // 8) Period Comparison (YTD vs Previous YTD with cyclic dimension switcher)
+  // 8) Period Comparison (YTD vs Previous YTD with cyclic dimension switcher — supports historical years in Mode B)
   const periodComparison = useMemo(() => {
     const dimDef = PERIOD_CYCLIC_DIMS[cyclicDimIndex % PERIOD_CYCLIC_DIMS.length];
-    const currentYear = '2026';
-    const prevYear = '2025';
+    const currentYear = selectedPeriodCurrentYear;
+    const prevYear = selectedPeriodPrevYear;
     const focusMonth = 'Jul';
 
     interface CompRow {
@@ -626,28 +998,60 @@ export const SalesSubViews = memo(function SalesSubViews({
     }
 
     const map = new Map<string, CompRow>();
-    for (const r of allScopedSales) {
-      if (r.year !== currentYear && r.year !== prevYear) continue;
-      const label = String((r as unknown as Record<string, unknown>)[dimDef.key] ?? 'Unknown');
-      let entry = map.get(label);
-      if (!entry) {
-        entry = { label, ...zeroTotals };
-        map.set(label, entry);
-      }
-
-      if (r.year === currentYear && r.monthNum <= 7) {
-        entry.currYtdSales += r.netSaleAmt;
-        entry.currYtdQty += r.qtyShipped;
-        if (r.month === focusMonth) {
-          entry.currMthSales += r.netSaleAmt;
-          entry.currMthQty += r.qtyShipped;
+    if (isModeB && modeBData?.key === `period:${dimDef.key}`) {
+      for (const r of modeBData.rows) {
+        const yr = String(r.year ?? '');
+        const mo = String(r.month ?? '');
+        const moIdx = MONTHS_ORDER.indexOf(mo);
+        if ((yr !== currentYear && yr !== prevYear) || moIdx < 0 || moIdx > 6) continue;
+        const label = String(r[dimDef.key] ?? 'Unknown');
+        const sales = Number(r.shipDollars ?? 0);
+        const qty = Number(r.shipQty ?? 0);
+        let entry = map.get(label);
+        if (!entry) {
+          entry = { label, ...zeroTotals };
+          map.set(label, entry);
         }
-      } else if (r.year === prevYear && r.monthNum <= 7) {
-        entry.prevYtdSales += r.netSaleAmt;
-        entry.prevYtdQty += r.qtyShipped;
-        if (r.month === focusMonth) {
-          entry.prevMthSales += r.netSaleAmt;
-          entry.prevMthQty += r.qtyShipped;
+        if (yr === currentYear) {
+          entry.currYtdSales += sales;
+          entry.currYtdQty += qty;
+          if (mo === focusMonth) {
+            entry.currMthSales += sales;
+            entry.currMthQty += qty;
+          }
+        } else {
+          entry.prevYtdSales += sales;
+          entry.prevYtdQty += qty;
+          if (mo === focusMonth) {
+            entry.prevMthSales += sales;
+            entry.prevMthQty += qty;
+          }
+        }
+      }
+    } else {
+      for (const r of allScopedSales) {
+        if (r.year !== currentYear && r.year !== prevYear) continue;
+        const label = String((r as unknown as Record<string, unknown>)[dimDef.key] ?? 'Unknown');
+        let entry = map.get(label);
+        if (!entry) {
+          entry = { label, ...zeroTotals };
+          map.set(label, entry);
+        }
+
+        if (r.year === currentYear && r.monthNum <= 7) {
+          entry.currYtdSales += r.netSaleAmt;
+          entry.currYtdQty += r.qtyShipped;
+          if (r.month === focusMonth) {
+            entry.currMthSales += r.netSaleAmt;
+            entry.currMthQty += r.qtyShipped;
+          }
+        } else if (r.year === prevYear && r.monthNum <= 7) {
+          entry.prevYtdSales += r.netSaleAmt;
+          entry.prevYtdQty += r.qtyShipped;
+          if (r.month === focusMonth) {
+            entry.prevMthSales += r.netSaleAmt;
+            entry.prevMthQty += r.qtyShipped;
+          }
         }
       }
     }
@@ -668,7 +1072,15 @@ export const SalesSubViews = memo(function SalesSubViews({
     );
 
     return { dimDef, rows, totals, currentYear, prevYear, focusMonth };
-  }, [subView, allScopedSales, cyclicDimIndex]);
+  }, [
+    subView,
+    allScopedSales,
+    cyclicDimIndex,
+    isModeB,
+    modeBData,
+    selectedPeriodCurrentYear,
+    selectedPeriodPrevYear,
+  ]);
 
   if (subView === 'sales-analysis') {
     return (
@@ -1049,13 +1461,20 @@ export const SalesSubViews = memo(function SalesSubViews({
           <div className={`px-2.5 py-1 text-xs flex items-center justify-between ${palette.panelHeader}`}>
             <span>{tx('Sales Over Time（多年度月度销售趋势）', 'Sales Over Time (Multi-Year Monthly Trend)')}</span>
             <span className="text-[11px] opacity-90">
-              {modeBSeriesRows
-                ? tx('Mode B 全历史实时穿透', 'Mode B Full History Live')
-                : tx('Mode A 近 3 年切片', 'Mode A 3-Year Slice')}
+              {cubeSummary
+                ? tx('全历史预聚合立方（0ms）', 'Full-History Cube (0ms)')
+                : modeBData?.key === 'sot'
+                  ? tx('Mode B 全历史实时聚合', 'Mode B Full History Live')
+                  : tx('Mode A 近 3 年切片', 'Mode A 3-Year Slice')}
             </span>
           </div>
         )}
-        <div className="p-3 flex-1 min-h-[280px]">
+        <div className="p-3 flex-1 min-h-[280px] relative">
+          {loadingModeB && (
+            <div className="absolute right-3 top-2 z-10 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">
+              {tx('Mode B 聚合加载中...', 'Loading Mode B aggregate...')}
+            </div>
+          )}
           <EChartPanel
             option={salesOverTimeOption}
             height={embedded ? '100%' : 360}

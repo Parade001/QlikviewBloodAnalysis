@@ -18,6 +18,7 @@ import type {
   DimensionKey,
   FastChangeVizType,
   FilterSnapshot,
+  HistoryCubeRow,
   OpenOrderSliceRow,
   SalesLineSliceRow,
   SalesSubView,
@@ -26,11 +27,13 @@ import type {
 } from '../bi-core/types';
 import {
   buildDimensionStateLookup,
+  computeHistoryCubeSummary,
   computeSalesSummaryBundle,
   determineQueryRoute,
   formatCurrency,
   formatNumber,
   formatPercent,
+  isCubeOnlyFilterSnapshot,
 } from '../bi-core/associativeEngine';
 import type { CanvasLayoutMap, CanvasPanelTemplate } from '../bi-core/canvasLayoutEngine';
 import { extractSnapshot } from '../bi-core/selectionStore';
@@ -58,6 +61,7 @@ interface SalesAnalysisViewProps {
   sliceWindowYears: string[];
   allYearsDict: string[];
   allFiscalYearsDict: string[];
+  historyCube?: HistoryCubeRow[] | null;
   associativeMap: Record<DimensionKey, AssociativeItem[]>;
   filteredSales: SalesLineSliceRow[];
   filteredOpen: OpenOrderSliceRow[];
@@ -168,6 +172,7 @@ function SalesAnalysisViewImpl({
   sliceWindowYears,
   allYearsDict,
   allFiscalYearsDict,
+  historyCube = null,
   associativeMap,
   filteredSales,
   filteredOpen,
@@ -188,14 +193,16 @@ function SalesAnalysisViewImpl({
 }: SalesAnalysisViewProps) {
   const palette = getSkinPalette(skin);
   const { locale, tx } = useBiI18n();
-  const [modeBSeriesRows, setModeBSeriesRows] = useState<Record<string, unknown>[] | null>(null);
+  const [modeBYearSummary, setModeBYearSummary] = useState<{
+    kpi: { sum: number; avg: number; min: number; max: number; marginAmt: number; marginPct: number };
+    byYear: { total: number; rows: Array<{ yr: string; sales: number }> };
+  } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [flashingTileKey, setFlashingTileKey] = useState<string | null>(null);
   const [mainFastChangeType, setMainFastChangeType] = useState<FastChangeVizType>('pie');
   const [detachedMain, setDetachedMain] = useState<{
     filteredSales: SalesLineSliceRow[];
     filteredOpen: OpenOrderSliceRow[];
-    modeBSeriesRows: Record<string, unknown>[] | null;
   } | null>(null);
   const [detachedKpi, setDetachedKpi] = useState<{
     sum: number;
@@ -281,13 +288,36 @@ function SalesAnalysisViewImpl({
     [onSelectValue],
   );
 
-  // Mode B live query for historical years or full multi-year trend
+  const isModeB = routeInfo.mode === 'MODE_B_LIVE_HANA';
+  const yearDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalYear' : 'year';
+  const quarterDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalQuarter' : 'quarter';
+  const periodDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalPeriod' : 'month';
+  const yearList = calendarMode === 'fiscal' ? allFiscalYearsDict : allYearsDict;
+  const periodList = calendarMode === 'fiscal' ? FISCAL_PERIODS : MONTHS;
+
+  // 贪心零压快路径：纯时间/公司筛选时，直接用 ~240 行全历史预聚合立方在 0ms 内算出全历史年度汇总与 KPI（0 次 HANA 查询）
+  const canUseLocalHistoryCube = useMemo(
+    () =>
+      Boolean(
+        historyCube &&
+          historyCube.length > 0 &&
+          isCubeOnlyFilterSnapshot(snapshot, globalSearch),
+      ),
+    [historyCube, snapshot, globalSearch],
+  );
+
+  const cubeSummary = useMemo(
+    () =>
+      canUseLocalHistoryCube && historyCube
+        ? computeHistoryCubeSummary(historyCube, snapshot)
+        : null,
+    [canUseLocalHistoryCube, historyCube, snapshot],
+  );
+
+  // 仅当进入历史年度 Mode B 且叠加了客户/款式/业务员等非时间筛选时，发 1 条聚合 SQL 获取 KPI + Sales by Year
   useEffect(() => {
-    if (!isActive) return;
-    const shouldFetchModeB =
-      routeInfo.mode === 'MODE_B_LIVE_HANA' || state.activeSubView === 'sales-over-time';
-    if (!shouldFetchModeB) {
-      setModeBSeriesRows(null);
+    if (!isActive || !isModeB || canUseLocalHistoryCube) {
+      setModeBYearSummary(null);
       return;
     }
 
@@ -295,35 +325,81 @@ function SalesAnalysisViewImpl({
     biApi
       .queryAggregate(
         {
-          dimensions: ['year', 'month'],
-          metrics: ['shipDollars', 'shipQty'],
-          filters: snapshot,
-          limit: 500,
+          dimensions: [yearDim],
+          metrics: ['shipDollars', 'shipQty', 'totalCost', 'grossMarginAmt'],
+          filters: {
+            ...snapshot,
+            ...(globalSearch.trim() ? { searchText: globalSearch.trim() } : {}),
+          },
+          limit: 50,
         },
         controller.signal,
       )
-      .then((res) => setModeBSeriesRows(res.rows))
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        let sum = 0;
+        let marginAmt = 0;
+        let min = Infinity;
+        let max = -Infinity;
+        const rows: Array<{ yr: string; sales: number }> = [];
+        for (const r of res.rows) {
+          const yr = String(r[yearDim] ?? '');
+          const sales = Number(r.shipDollars ?? 0);
+          const margin = Number(r.grossMarginAmt ?? 0);
+          if (!yr) continue;
+          sum += sales;
+          marginAmt += margin;
+          if (sales < min) min = sales;
+          if (sales > max) max = sales;
+          rows.push({ yr, sales });
+        }
+        rows.sort((a, b) => a.yr.localeCompare(b.yr));
+        setModeBYearSummary({
+          kpi: {
+            sum,
+            avg: rows.length > 0 ? sum / rows.length : 0,
+            min: Number.isFinite(min) ? min : 0,
+            max: Number.isFinite(max) ? max : 0,
+            marginAmt,
+            marginPct: sum !== 0 ? marginAmt / sum : 0,
+          },
+          byYear: { total: sum, rows },
+        });
+      })
       .catch(() => {
         // Ignore aborted requests
       });
 
     return () => controller.abort();
-  }, [isActive, routeInfo.mode, state.activeSubView, snapshot]);
+  }, [isActive, isModeB, canUseLocalHistoryCube, yearDim, snapshot, globalSearch]);
 
-  // Single-pass summary bundle: switching Sales <-> Fiscal Sales performs ZERO row scans
+  // Single-pass summary bundle for Mode A local 3-year slice
   const salesSummary = useMemo(
     () => computeSalesSummaryBundle(filteredSales),
     [filteredSales],
   );
-  const kpiStats = salesSummary.kpi;
-  const salesByYearRows =
-    calendarMode === 'fiscal' ? salesSummary.byFiscalYear : salesSummary.byCalendarYear;
 
-  const yearDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalYear' : 'year';
-  const quarterDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalQuarter' : 'quarter';
-  const periodDim: DimensionKey = calendarMode === 'fiscal' ? 'fiscalPeriod' : 'month';
-  const yearList = calendarMode === 'fiscal' ? allFiscalYearsDict : allYearsDict;
-  const periodList = calendarMode === 'fiscal' ? FISCAL_PERIODS : MONTHS;
+  // 未选定单个近 3 年份且无非时间筛选时，右侧年度表直接展示全历史年度；选了历史年份则优先走 0ms 立方或 Mode B 聚合
+  const hasExplicitYearSelection =
+    (snapshot.include.year?.length ?? 0) > 0 || (snapshot.include.fiscalYear?.length ?? 0) > 0;
+  const useCubeForByYear = Boolean(cubeSummary && (isModeB || !hasExplicitYearSelection));
+  const useCubeForKpi = Boolean(cubeSummary && isModeB);
+
+  const kpiStats = useCubeForKpi
+    ? cubeSummary!.kpi
+    : isModeB && modeBYearSummary
+      ? modeBYearSummary.kpi
+      : salesSummary.kpi;
+
+  const salesByYearRows = useCubeForByYear
+    ? calendarMode === 'fiscal'
+      ? cubeSummary!.byFiscalYear
+      : cubeSummary!.byCalendarYear
+    : isModeB && modeBYearSummary
+      ? modeBYearSummary.byYear
+      : calendarMode === 'fiscal'
+        ? salesSummary.byFiscalYear
+        : salesSummary.byCalendarYear;
 
   // O(1) dimension state lookups (replaces repeated O(N) Array.find inside button loops)
   const yearStateLookup = useMemo(
@@ -377,7 +453,6 @@ function SalesAnalysisViewImpl({
 
   const effectiveMainSales = detachedMain ? detachedMain.filteredSales : filteredSales;
   const effectiveMainOpen = detachedMain ? detachedMain.filteredOpen : filteredOpen;
-  const effectiveMainModeB = detachedMain ? detachedMain.modeBSeriesRows : modeBSeriesRows;
   const effectiveKpi = detachedKpi ?? kpiStats;
   const effectiveByYear = detachedByYear ?? salesByYearRows;
 
@@ -404,10 +479,9 @@ function SalesAnalysisViewImpl({
       return {
         filteredSales: [...filteredSales],
         filteredOpen: [...filteredOpen],
-        modeBSeriesRows: modeBSeriesRows ? [...modeBSeriesRows] : null,
       };
     });
-  }, [filteredSales, filteredOpen, modeBSeriesRows, onReportDetachedChange]);
+  }, [filteredSales, filteredOpen, onReportDetachedChange]);
 
   const toggleDetachKpi = useCallback(() => {
     const curSheet = sheetIdRef.current;
@@ -750,7 +824,9 @@ function SalesAnalysisViewImpl({
       title: SUB_VIEW_TITLES[state.activeSubView][locale],
       headerRight: (
         <span className="text-[10px] opacity-90 tabular-nums whitespace-nowrap">
-          {formatNumber(effectiveMainSales.length)} lines
+          {isModeB
+            ? tx('Mode B 全历史聚合', 'Mode B Full History')
+            : `${formatNumber(effectiveMainSales.length)} lines`}
         </span>
       ),
       contextCapabilities: {
@@ -814,7 +890,11 @@ function SalesAnalysisViewImpl({
           filteredOpen={effectiveMainOpen}
           allScopedSales={allScopedSales}
           cyclicDimIndex={state.cyclicDimIndex}
-          modeBSeriesRows={effectiveMainModeB}
+          isModeB={isModeB}
+          isActive={isActive}
+          snapshot={snapshot}
+          globalSearch={globalSearch}
+          cubeSummary={cubeSummary}
           fastChangeType={mainFastChangeType}
           onCycleDim={onCycleDim}
           onQuickFilter={handleQuickFilter}
@@ -826,10 +906,15 @@ function SalesAnalysisViewImpl({
       state.activeSubView,
       state.cyclicDimIndex,
       locale,
+      tx,
+      isModeB,
+      isActive,
+      snapshot,
+      globalSearch,
+      cubeSummary,
       effectiveMainSales,
       effectiveMainOpen,
       allScopedSales,
-      effectiveMainModeB,
       detachedMain,
       toggleDetachMain,
       canExportRaw,
@@ -1099,6 +1184,7 @@ export const SalesAnalysisView = memo(SalesAnalysisViewImpl, (prev, next) => {
     prev.sliceWindowYears === next.sliceWindowYears &&
     prev.allYearsDict === next.allYearsDict &&
     prev.allFiscalYearsDict === next.allFiscalYearsDict &&
+    prev.historyCube === next.historyCube &&
     prev.associativeMap === next.associativeMap &&
     prev.filteredSales === next.filteredSales &&
     prev.filteredOpen === next.filteredOpen &&

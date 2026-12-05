@@ -2,6 +2,7 @@ import type {
   AssociativeItem,
   DimensionKey,
   FilterSnapshot,
+  HistoryCubeRow,
   OpenOrderSliceRow,
   SalesLineSliceRow,
 } from './types';
@@ -422,7 +423,29 @@ export function computeLocalAssociativeMap(
       ])
     : null;
 
-  const activeRules = compileSalesFilterRules(snapshot);
+  const selectedHistoricalCalYear =
+    Boolean(sliceYearSet) &&
+    (snapshot.include.year ?? []).some((y) => !sliceYearSet!.has(y));
+  const selectedHistoricalFiscalYear =
+    Boolean(sliceFiscalSet) &&
+    (snapshot.include.fiscalYear ?? []).some((fy) => !sliceFiscalSet!.has(fy));
+
+  // 当选中超出近 3 年切片的历史年度（Mode B）时，本地明细切片无该年行；
+  // 忽略超出切片范围的年份约束来计算其余维度，避免 Q1-Q4 / 月份 / 客户 / 业务员误变灰导致无法组合下钻
+  const effectiveSnapForAssoc: FilterSnapshot =
+    selectedHistoricalCalYear || selectedHistoricalFiscalYear
+      ? {
+          company: snapshot.company,
+          include: {
+            ...snapshot.include,
+            ...(selectedHistoricalCalYear ? { year: undefined } : {}),
+            ...(selectedHistoricalFiscalYear ? { fiscalYear: undefined } : {}),
+          },
+          exclude: snapshot.exclude,
+        }
+      : snapshot;
+
+  const activeRules = compileSalesFilterRules(effectiveSnapForAssoc);
   const possibleSets = new Map<DimensionKey, Set<string>>();
 
   if (activeRules.length === 0) {
@@ -970,5 +993,162 @@ export function buildDimensionStateLookup(
     map.set(items[i].value, items[i].state);
   }
   return map;
+}
+
+const CUBE_TIME_DIMS = new Set<DimensionKey>([
+  'company',
+  'year',
+  'quarter',
+  'month',
+  'fiscalYear',
+  'fiscalQuarter',
+  'fiscalPeriod',
+]);
+
+export function isCubeOnlyFilterSnapshot(
+  snapshot: FilterSnapshot,
+  globalSearch?: string,
+): boolean {
+  if (globalSearch && globalSearch.trim().length > 0) return false;
+  for (const [dim, vals] of Object.entries(snapshot.include)) {
+    if (vals && vals.length > 0 && !CUBE_TIME_DIMS.has(dim as DimensionKey)) {
+      return false;
+    }
+  }
+  for (const [dim, vals] of Object.entries(snapshot.exclude)) {
+    if (vals && vals.length > 0 && !CUBE_TIME_DIMS.has(dim as DimensionKey)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export interface HistoryCubeSummaryBundle extends SalesSummaryBundle {
+  totalQty: number;
+  byYearQuarter: Array<{
+    year: string;
+    Q1: number;
+    Q2: number;
+    Q3: number;
+    Q4: number;
+    total: number;
+  }>;
+  byYearMonthRows: Record<string, unknown>[];
+}
+
+export function computeHistoryCubeSummary(
+  cube: HistoryCubeRow[],
+  snapshot: FilterSnapshot,
+): HistoryCubeSummaryBundle {
+  const filterCompany = snapshot.company !== 'ALL' ? snapshot.company : null;
+  const includeRules: Array<[keyof HistoryCubeRow, Set<string>]> = [];
+  for (const [dim, vals] of Object.entries(snapshot.include)) {
+    if (vals && vals.length > 0 && CUBE_TIME_DIMS.has(dim as DimensionKey)) {
+      includeRules.push([dim as keyof HistoryCubeRow, new Set(vals)]);
+    }
+  }
+  const excludeRules: Array<[keyof HistoryCubeRow, Set<string>]> = [];
+  for (const [dim, vals] of Object.entries(snapshot.exclude)) {
+    if (vals && vals.length > 0 && CUBE_TIME_DIMS.has(dim as DimensionKey)) {
+      excludeRules.push([dim as keyof HistoryCubeRow, new Set(vals)]);
+    }
+  }
+
+  let sum = 0;
+  let totalQty = 0;
+  let marginAmt = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  let matchedCount = 0;
+
+  const calMap = new Map<string, number>();
+  const fisMap = new Map<string, number>();
+  const yqMap = new Map<
+    string,
+    { year: string; Q1: number; Q2: number; Q3: number; Q4: number; total: number }
+  >();
+  const ymMap = new Map<string, { year: string; month: string; shipDollars: number; shipQty: number }>();
+
+  for (let i = 0; i < cube.length; i++) {
+    const r = cube[i];
+    if (filterCompany && r.company !== filterCompany) continue;
+
+    let ok = true;
+    for (let j = 0; j < includeRules.length; j++) {
+      const [dim, allowed] = includeRules[j];
+      if (!allowed.has(String(r[dim] ?? ''))) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+
+    for (let j = 0; j < excludeRules.length; j++) {
+      const [dim, blocked] = excludeRules[j];
+      if (blocked.has(String(r[dim] ?? ''))) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+
+    matchedCount += 1;
+    const amt = r.netSaleAmt;
+    sum += amt;
+    totalQty += r.shipQty;
+    marginAmt += r.grossMarginAmt ?? 0;
+    if (amt < min) min = amt;
+    if (amt > max) max = amt;
+
+    calMap.set(r.year, (calMap.get(r.year) ?? 0) + amt);
+    fisMap.set(r.fiscalYear, (fisMap.get(r.fiscalYear) ?? 0) + amt);
+
+    let yq = yqMap.get(r.year);
+    if (!yq) {
+      yq = { year: r.year, Q1: 0, Q2: 0, Q3: 0, Q4: 0, total: 0 };
+      yqMap.set(r.year, yq);
+    }
+    yq[r.quarter] += amt;
+    yq.total += amt;
+
+    const ymKey = `${r.year}|${r.month}`;
+    let ym = ymMap.get(ymKey);
+    if (!ym) {
+      ym = { year: r.year, month: r.month, shipDollars: 0, shipQty: 0 };
+      ymMap.set(ymKey, ym);
+    }
+    ym.shipDollars += amt;
+    ym.shipQty += r.shipQty;
+  }
+
+  const calRows = Array.from(calMap.entries())
+    .map(([yr, sales]) => ({ yr, sales }))
+    .sort((a, b) => a.yr.localeCompare(b.yr));
+  const fisRows = Array.from(fisMap.entries())
+    .map(([yr, sales]) => ({ yr, sales }))
+    .sort((a, b) => a.yr.localeCompare(b.yr));
+  const byYearQuarter = Array.from(yqMap.values()).sort((a, b) => b.year.localeCompare(a.year));
+  const byYearMonthRows = Array.from(ymMap.values()).map((x) => ({
+    year: x.year,
+    month: x.month,
+    shipDollars: Math.round(x.shipDollars * 100) / 100,
+    shipQty: x.shipQty,
+  }));
+
+  return {
+    kpi: {
+      sum,
+      avg: matchedCount > 0 ? sum / matchedCount : 0,
+      min: Number.isFinite(min) ? min : 0,
+      max: Number.isFinite(max) ? max : 0,
+      marginAmt,
+      marginPct: sum !== 0 ? marginAmt / sum : 0,
+    },
+    totalQty,
+    byCalendarYear: { total: sum, rows: calRows },
+    byFiscalYear: { total: sum, rows: fisRows },
+    byYearQuarter,
+    byYearMonthRows,
+  };
 }
 

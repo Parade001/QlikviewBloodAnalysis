@@ -55,6 +55,17 @@ export async function createBiGatewayApp(): Promise<FastifyInstance> {
     void hanaSnapshotService.syncFromHana('initial-boot-sync').then((res) => {
       if (res.ok) queryLruCache.clear();
     });
+  } else if (
+    hanaPool.isLiveHanaReady() &&
+    hanaStatus.verified &&
+    env.HANA_SNAPSHOT_ENABLED_BOOL &&
+    hanaSnapshotService.hasDiskSnapshot() &&
+    !hanaSnapshotService.hasDiskHistoryCube()
+  ) {
+    // 已有旧版 3 年落盘快照但缺全历史月度汇总立方：仅补拉 1 条轻量 GROUP BY（~240 行），即刻解锁全历史年份
+    void hanaSnapshotService.syncHistoryCubeOnlyIfMissing().then((res) => {
+      if (res.ok) queryLruCache.clear();
+    });
   }
 
   // 4) 启动每日凌晨低峰单次拉取定时任务（默认 03:00）与低频 ETL 水位检测

@@ -6,6 +6,7 @@ import { hanaPool, type HanaDualPoolManager } from '../plugins/hanaPool';
 import {
   biDataEngine,
   computeFiscalFromDate,
+  type HistoryMonthlyCubeRow,
   type InvoiceHeaderRecord,
   type OpenOrderRecord,
   type SalesLineRecord,
@@ -17,11 +18,13 @@ export interface HanaSnapshotMeta {
   syncedAt: string;
   reason: string;
   windowYears: string[];
+  historyYears?: string[];
   durationMs: number;
   rowCounts: {
     salesLines: number;
     invoiceHeaders: number;
     openOrders: number;
+    historyCubeRows?: number;
   };
 }
 
@@ -264,6 +267,31 @@ function mapHanaOpenOrder(r: Record<string, unknown>): OpenOrderRecord {
   };
 }
 
+function mapHanaHistoryCubeRow(r: Record<string, unknown>): HistoryMonthlyCubeRow {
+  const company = asCompany(r.COMPANY_CODE);
+  const yearNum = asNum(r.CALENDAR_YEAR) || new Date().getFullYear();
+  const monthNum = Math.max(1, Math.min(12, asNum(r.CALENDAR_MONTH) || 1));
+  const monthShort = asStr(r.MONTH_SHORT_NAME) || MONTHS[monthNum - 1];
+  const fallbackFiscal = computeFiscalFromDate(yearNum, monthNum);
+
+  return {
+    company,
+    year: String(yearNum),
+    quarter: asQuarter(r.CALENDAR_QUARTER, monthNum),
+    month: monthShort,
+    monthNum,
+    fiscalYear: asStr(r.FISCAL_YEAR, fallbackFiscal.fiscalYear),
+    fiscalQuarter: asQuarter(r.FISCAL_QUARTER, monthNum),
+    fiscalPeriod: asStr(r.FISCAL_PERIOD, fallbackFiscal.fiscalPeriod).padStart(2, '0'),
+    shipQty: asNum(r.SHIP_QTY),
+    grossSales: asNum(r.GROSS_SALES),
+    netSaleAmt: asNum(r.NET_SALE_AMT),
+    shippedSeats: asNum(r.SHIP_SEATS),
+    totalCost: asNum(r.TOTAL_COST),
+    grossMarginAmt: asNum(r.GROSS_MARGIN_AMT),
+  };
+}
+
 export class HanaSnapshotService {
   private readonly baseDir: string;
   private readonly pool: HanaDualPoolManager;
@@ -277,6 +305,7 @@ export class HanaSnapshotService {
     error?: string;
   }> | null = null;
   private currentMeta: HanaSnapshotMeta | null = null;
+  private hasHistoryCubeOnDisk = false;
   private lastSyncError: string | null = null;
 
   constructor(options?: {
@@ -312,6 +341,59 @@ export class HanaSnapshotService {
 
   hasDiskSnapshot(): boolean {
     return this.currentMeta !== null;
+  }
+
+  hasDiskHistoryCube(): boolean {
+    return this.hasHistoryCubeOnDisk;
+  }
+
+  private async fetchHistoryCubeFromHana(timeoutMs: number): Promise<HistoryMonthlyCubeRow[]> {
+    const cubeSql = `
+SELECT "COMPANY_CODE", "CALENDAR_YEAR", "CALENDAR_QUARTER", "CALENDAR_MONTH",
+       "MONTH_SHORT_NAME", "FISCAL_YEAR", "FISCAL_QUARTER", "FISCAL_PERIOD",
+       SUM("QTY_SHIPPED") AS "SHIP_QTY",
+       SUM("GROSS_SALES") AS "GROSS_SALES",
+       SUM("NET_SALE_AMT") AS "NET_SALE_AMT",
+       SUM("SHIPPED_ITEM_VOLUME") AS "SHIP_SEATS",
+       SUM("TOTAL_COST") AS "TOTAL_COST",
+       SUM("GROSS_MARGIN_AMT") AS "GROSS_MARGIN_AMT"
+FROM "ADS"."V_FR_SALES_LINE_DETAIL"
+WHERE "CALENDAR_YEAR" IS NOT NULL
+GROUP BY "COMPANY_CODE", "CALENDAR_YEAR", "CALENDAR_QUARTER", "CALENDAR_MONTH",
+         "MONTH_SHORT_NAME", "FISCAL_YEAR", "FISCAL_QUARTER", "FISCAL_PERIOD"`;
+    const raw = await this.pool.querySnapshot<Record<string, unknown>>(cubeSql, [], {
+      timeoutMs,
+    });
+    const out: HistoryMonthlyCubeRow[] = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      out.push(mapHanaHistoryCubeRow(raw[i]));
+    }
+    return out;
+  }
+
+  // 若旧版磁盘快照尚未包含全历史月度预聚合立方，仅执行 1 条轻量 GROUP BY 补齐（返回 ~240 行，不重拉 20 万行明细）
+  async syncHistoryCubeOnlyIfMissing(): Promise<{ ok: boolean; rowCount: number }> {
+    if (!env.HANA_SNAPSHOT_ENABLED_BOOL || !this.pool.isLiveHanaReady() || this.hasHistoryCubeOnDisk) {
+      return { ok: false, rowCount: 0 };
+    }
+    try {
+      const pullTimeoutMs = Math.max(env.HANA_QUERY_TIMEOUT_MS, env.HANA_SNAPSHOT_TIMEOUT_MS);
+      const cube = await this.fetchHistoryCubeFromHana(pullTimeoutMs);
+      if (cube.length === 0) return { ok: false, rowCount: 0 };
+
+      const masterDir = path.resolve(this.baseDir, 'master');
+      await fs.mkdir(masterDir, { recursive: true });
+      const finalPath = this.resolveMasterFile('history_monthly_cube.json.gz');
+      const tmpPath = `${finalPath}.tmp`;
+      await fs.writeFile(tmpPath, gzipSync(Buffer.from(JSON.stringify(cube))));
+      await fs.rename(tmpPath, finalPath);
+
+      biDataEngine.loadHistoryMonthlyCube(cube);
+      this.hasHistoryCubeOnDisk = true;
+      return { ok: true, rowCount: cube.length };
+    } catch {
+      return { ok: false, rowCount: 0 };
+    }
   }
 
   getScheduleLabel(): string {
@@ -355,10 +437,11 @@ export class HanaSnapshotService {
       const rawMeta = await fs.readFile(metaPath, 'utf8');
       const meta = JSON.parse(rawMeta) as HanaSnapshotMeta;
 
-      const [salesGz, headersGz, openGz] = await Promise.all([
+      const [salesGz, headersGz, openGz, cubeGz] = await Promise.all([
         fs.readFile(this.resolveMasterFile('sales_lines.json.gz')),
         fs.readFile(this.resolveMasterFile('invoice_headers.json.gz')),
         fs.readFile(this.resolveMasterFile('open_orders.json.gz')),
+        fs.readFile(this.resolveMasterFile('history_monthly_cube.json.gz')).catch(() => null),
       ]);
 
       const salesLines = JSON.parse(gunzipSync(salesGz).toString('utf8')) as SalesLineRecord[];
@@ -366,17 +449,22 @@ export class HanaSnapshotService {
         gunzipSync(headersGz).toString('utf8'),
       ) as InvoiceHeaderRecord[];
       const openOrders = JSON.parse(gunzipSync(openGz).toString('utf8')) as OpenOrderRecord[];
+      const historyMonthlyCube = cubeGz
+        ? (JSON.parse(gunzipSync(cubeGz).toString('utf8')) as HistoryMonthlyCubeRow[])
+        : undefined;
 
       biDataEngine.loadExternalSnapshot({
         salesLines,
         invoiceHeaders,
         openOrders,
+        historyMonthlyCube,
         batchId: meta.batchId,
         etlDate: `${meta.syncedAt.replace('T', ' ').slice(0, 19)} UTC`,
         windowYears: meta.windowYears,
       });
 
       this.currentMeta = meta;
+      this.hasHistoryCubeOnDisk = Boolean(historyMonthlyCube && historyMonthlyCube.length > 0);
       this.lastSyncError = null;
       this.onSnapshotSwapped?.();
       return { loaded: true, meta };
@@ -510,22 +598,41 @@ LIMIT ?`;
           openOrders.push(mapHanaOpenOrder(rawOpen[i]));
         }
 
+        // 4/4 轻量拉取全历史月度汇总立方（单条 GROUP BY 仅 ~240 行，赋予前端全历史年份字典与 0ms 趋势/年度汇总，不增加明细体积）
+        let historyMonthlyCube: HistoryMonthlyCubeRow[] = [];
+        try {
+          await breatheBetweenChunks();
+          historyMonthlyCube = await this.fetchHistoryCubeFromHana(pullTimeoutMs);
+        } catch {
+          // 软降级：若汇总查询异常不阻断主快照，由 loadExternalSnapshot 自动从 3 年明细派生
+          historyMonthlyCube = [];
+        }
+
+        const historyYears = Array.from(
+          new Set([
+            ...windowYears,
+            ...historyMonthlyCube.map((r) => r.year).filter(Boolean),
+          ]),
+        ).sort();
+
         const syncedAt = new Date().toISOString();
         const stamp = syncedAt.replace(/[-:TZ.]/g, '').slice(0, 14);
         const batchId = `${stamp}_HANA_SNAP`;
         const durationMs = Date.now() - started;
 
         const meta: HanaSnapshotMeta = {
-          schemaVersion: 1,
+          schemaVersion: 2,
           batchId,
           syncedAt,
           reason,
           windowYears,
+          historyYears,
           durationMs,
           rowCounts: {
             salesLines: salesLines.length,
             invoiceHeaders: invoiceHeaders.length,
             openOrders: openOrders.length,
+            historyCubeRows: historyMonthlyCube.length,
           },
         };
 
@@ -546,6 +653,12 @@ LIMIT ?`;
           gzipSync(Buffer.from(JSON.stringify(invoiceHeaders))),
         );
         await writeAtomic('open_orders.json.gz', gzipSync(Buffer.from(JSON.stringify(openOrders))));
+        if (historyMonthlyCube.length > 0) {
+          await writeAtomic(
+            'history_monthly_cube.json.gz',
+            gzipSync(Buffer.from(JSON.stringify(historyMonthlyCube))),
+          );
+        }
         await writeAtomic('snapshot-meta.json', JSON.stringify(meta, null, 2));
 
         // 全部落盘成功后才原子切换内存数据引擎
@@ -553,12 +666,14 @@ LIMIT ?`;
           salesLines,
           invoiceHeaders,
           openOrders,
+          historyMonthlyCube,
           batchId,
           etlDate: `${syncedAt.replace('T', ' ').slice(0, 19)} UTC`,
           windowYears,
         });
 
         this.currentMeta = meta;
+        this.hasHistoryCubeOnDisk = historyMonthlyCube.length > 0;
         this.lastSyncError = null;
         this.onSnapshotSwapped?.();
 

@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-04 09:07:56",
+  "capturedAt": "2026-12-04 12:58:16",
   "fileCount": 177,
   "files": {
     ".githooks/pre-commit": {
@@ -592,9 +592,9 @@
       ]
     },
     "bi-gateway-fastify/src/app.ts": {
-      "hash": "3b8a0022604bb44e32ce92caf077094e761f76e39e43b8752b659238d2a138f5",
-      "lineCount": 90,
-      "sizeBytes": 3161,
+      "hash": "4600c20f202989e75dbc03f9285316926348912bd1ff7505427850f1412b6150",
+      "lineCount": 101,
+      "sizeBytes": 3644,
       "previewHead": [
         "import Fastify, { type FastifyInstance } from 'fastify';",
         "import cors from '@fastify/cors';",
@@ -706,9 +706,9 @@
       ]
     },
     "bi-gateway-fastify/src/routes/bootstrap.ts": {
-      "hash": "47d60f06b0d31e2837bc7f3939456a5d10857108ce7ff2cfe01c543dd408336c",
-      "lineCount": 58,
-      "sizeBytes": 2273,
+      "hash": "70ec4cd7c47c3c3da123b4bbb3af26c3797708f2ddbbdd478e63133e396c1c3e",
+      "lineCount": 59,
+      "sizeBytes": 2357,
       "previewHead": [
         "import type { FastifyInstance } from 'fastify';",
         "import { authGuardHook } from '../plugins/authGuard';",
@@ -801,9 +801,9 @@
       ]
     },
     "bi-gateway-fastify/src/routes/query.ts": {
-      "hash": "4750fcd07a12b26a6ee75772a007c269b280490826f79f75a7df01940f8d92b8",
-      "lineCount": 115,
-      "sizeBytes": 3417,
+      "hash": "7b7d7e6cff64fd3618cb6c423f0f1eead57c14a50dbda23151ee0054f5742d0b",
+      "lineCount": 132,
+      "sizeBytes": 4188,
       "previewHead": [
         "import crypto from 'node:crypto';",
         "import type { FastifyInstance } from 'fastify';",
@@ -877,9 +877,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/biDataEngine.ts": {
-      "hash": "6ceab86b4189bfc173ce9df27e37e5203191ecea602bcad10996543d93506491",
-      "lineCount": 1231,
-      "sizeBytes": 52150,
+      "hash": "6d62e136fd0d4b6538473485cab8c57534d1f789849e692b32897d5e42945bda",
+      "lineCount": 1531,
+      "sizeBytes": 62123,
       "previewHead": [
         "import { env } from '../config/env';",
         "import type { BiUserContext } from '../plugins/authGuard';",
@@ -915,9 +915,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/hanaSnapshotService.test.ts": {
-      "hash": "6aeeaaf82ff2d6351e0c10a0839a15f45b18a912f9985c081e8867e310e75f80",
-      "lineCount": 344,
-      "sizeBytes": 12810,
+      "hash": "5a26a624530a3af90aed5c5d95384d1920d7e44da5fe3ca97da93f31728a7f44",
+      "lineCount": 410,
+      "sizeBytes": 15412,
       "previewHead": [
         "import assert from 'node:assert/strict';",
         "import fs from 'node:fs/promises';",
@@ -934,9 +934,9 @@
       ]
     },
     "bi-gateway-fastify/src/services/hanaSnapshotService.ts": {
-      "hash": "834ed9a27541bf7e2e019d8628a48d2da493c5af29a97377d79cc0ff54770815",
-      "lineCount": 622,
-      "sizeBytes": 24872,
+      "hash": "b976117e5c8211f6d546c162bd08ef06699c43502720707db2334f06a140439e",
+      "lineCount": 737,
+      "sizeBytes": 29856,
       "previewHead": [
         "import fs from 'node:fs/promises';",
         "import path from 'node:path';",
@@ -946,10 +946,10 @@
         "import {",
         "  biDataEngine,",
         "  computeFiscalFromDate,",
+        "  type HistoryMonthlyCubeRow,",
         "  type InvoiceHeaderRecord,",
         "  type OpenOrderRecord,",
-        "  type SalesLineRecord,",
-        "} from './biDataEngine';"
+        "  type SalesLineRecord,"
       ]
     },
     "bi-gateway-fastify/src/services/lazySliceService.ts": {
@@ -1105,9 +1105,9 @@
       ]
     },
     "bi-web/src/BiApp.tsx": {
-      "hash": "681c690122a7a842a13768db7031a2c74506385e4a008925da9e4d883c46559c",
-      "lineCount": 1130,
-      "sizeBytes": 38781,
+      "hash": "eadd4695a3f8ca85011c1e844ae2ffa6bae52570a99590d291d0dbed1f790ef3",
+      "lineCount": 1131,
+      "sizeBytes": 38843,
       "previewHead": [
         "import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';",
         "import { Info, Loader2, X } from 'lucide-react';",
@@ -1162,22 +1162,22 @@
       ]
     },
     "bi-web/src/bi-core/associativeEngine.ts": {
-      "hash": "a9f95db90b79ec4ea6df50172f8ff384da0d798f9389415e46bacef3e34d628e",
-      "lineCount": 975,
-      "sizeBytes": 31863,
+      "hash": "93a335ae121357007b2c2bf52c9897da2fd469ab022e3bb16bc244d989b5868a",
+      "lineCount": 1155,
+      "sizeBytes": 37410,
       "previewHead": [
         "import type {",
         "  AssociativeItem,",
         "  DimensionKey,",
         "  FilterSnapshot,",
+        "  HistoryCubeRow,",
         "  OpenOrderSliceRow,",
         "  SalesLineSliceRow,",
         "} from './types';",
         "",
         "import type { BiLocale } from './i18n';",
         "",
-        "export type QueryRoutingMode = 'MODE_A_SLICE' | 'MODE_B_LIVE_HANA';",
-        ""
+        "export type QueryRoutingMode = 'MODE_A_SLICE' | 'MODE_B_LIVE_HANA';"
       ]
     },
     "bi-web/src/bi-core/canvasLayoutEngine.test.ts": {
@@ -1333,9 +1333,9 @@
       ]
     },
     "bi-web/src/bi-core/selectionStore.test.ts": {
-      "hash": "f2ef5883fbd7a8cdf8b98669ce527c0a97b965b29496ec36bc4578b5184c5498",
-      "lineCount": 443,
-      "sizeBytes": 15985,
+      "hash": "9f636c038dfd7970d91b9dd2bfaaf214b1e957b88c5eb87a4ced5abd1c31dfa3",
+      "lineCount": 567,
+      "sizeBytes": 19665,
       "previewHead": [
         "import test from 'node:test';",
         "import assert from 'node:assert/strict';",
@@ -1371,9 +1371,9 @@
       ]
     },
     "bi-web/src/bi-core/types.ts": {
-      "hash": "bd3ed567c395464898b0f1f684cf9e83f69428609c39f66665b01901fa3896b4",
-      "lineCount": 420,
-      "sizeBytes": 9587,
+      "hash": "c4a19db1152e8c26e2be14f7f003509be80393504354e0edcf7108c774104848",
+      "lineCount": 438,
+      "sizeBytes": 10008,
       "previewHead": [
         "export type BiTabId =",
         "  | 'how-to'",
@@ -1750,9 +1750,9 @@
       ]
     },
     "bi-web/src/views/SalesAnalysisView.tsx": {
-      "hash": "72a7f93186151569682954803520d458d5eb2bad115456d9b767010b3d58d055",
-      "lineCount": 1121,
-      "sizeBytes": 40857,
+      "hash": "bc37ee14c706462e0d056344916c46bd29984f27642d6c98f2a98b4ce035e6de",
+      "lineCount": 1207,
+      "sizeBytes": 43787,
       "previewHead": [
         "import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';",
         "import {",
@@ -1769,9 +1769,9 @@
       ]
     },
     "bi-web/src/views/SalesSubViews.tsx": {
-      "hash": "df154821dffb9786a73e939ea1c2002f10479ce859e8ad21df8f4de6ca32c6fa",
-      "lineCount": 1563,
-      "sizeBytes": 67287,
+      "hash": "efaa8bff3851e36dccb5adabceb0af41a8c15f15c0cfbc894168565b032186d5",
+      "lineCount": 1982,
+      "sizeBytes": 81198,
       "previewHead": [
         "import { memo, useCallback, useEffect, useMemo, useState } from 'react';",
         "import type { EChartsOption } from 'echarts';",
@@ -1780,11 +1780,11 @@
         "  BiSkin,",
         "  DimensionKey,",
         "  FastChangeVizType,",
+        "  FilterSnapshot,",
         "  OpenOrderSliceRow,",
         "  SalesLineSliceRow,",
         "  SalesSubView,",
-        "} from '../bi-core/types';",
-        "import {"
+        "} from '../bi-core/types';"
       ]
     },
     "bi-web/src/views/SelectionsView.tsx": {

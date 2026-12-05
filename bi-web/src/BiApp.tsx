@@ -894,6 +894,7 @@ function BiAppContent({ onOpenDocsPortal }: BiAppProps) {
                   sliceWindowYears={bootstrap.sliceWindowYears}
                   allYearsDict={bootstrap.dictionaries.years}
                   allFiscalYearsDict={bootstrap.dictionaries.fiscalYears}
+                  historyCube={bootstrap.historyCube ?? null}
                   associativeMap={associativeMap}
                   filteredSales={filteredSales}
                   filteredOpen={filteredOpen}

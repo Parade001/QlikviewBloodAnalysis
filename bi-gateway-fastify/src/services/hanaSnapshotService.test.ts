@@ -41,6 +41,43 @@ function createMockHanaPool(opts?: {
             execCb(null, [{ OK: 1, HANA_NOW: '2026-12-02 03:00:05' } as unknown as T]);
             return;
           }
+          if (/GROUP BY/i.test(sql) && /V_FR_SALES_LINE_DETAIL/i.test(sql)) {
+            execCb(null, [
+              {
+                COMPANY_CODE: 'FFI',
+                CALENDAR_YEAR: 2021,
+                CALENDAR_QUARTER: 'Q2',
+                CALENDAR_MONTH: 5,
+                MONTH_SHORT_NAME: 'May',
+                FISCAL_YEAR: '2022',
+                FISCAL_QUARTER: 'Q1',
+                FISCAL_PERIOD: '02',
+                SHIP_QTY: 20,
+                GROSS_SALES: 8500,
+                NET_SALE_AMT: 8000,
+                SHIP_SEATS: 60,
+                TOTAL_COST: 5200,
+                GROSS_MARGIN_AMT: 2800,
+              } as unknown as T,
+              {
+                COMPANY_CODE: 'FFI',
+                CALENDAR_YEAR: 2026,
+                CALENDAR_QUARTER: 'Q4',
+                CALENDAR_MONTH: 11,
+                MONTH_SHORT_NAME: 'Nov',
+                FISCAL_YEAR: '2027',
+                FISCAL_QUARTER: 'Q3',
+                FISCAL_PERIOD: '08',
+                SHIP_QTY: 10,
+                GROSS_SALES: 3200,
+                NET_SALE_AMT: 3000,
+                SHIP_SEATS: 30,
+                TOTAL_COST: 2000,
+                GROSS_MARGIN_AMT: 1000,
+              } as unknown as T,
+            ]);
+            return;
+          }
           if (/V_FR_SALES_LINE_DETAIL/i.test(sql)) {
             const queriedYear = Number(params[0]);
             opts?.queriedSalesYears?.push(queriedYear);
@@ -170,6 +207,7 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
   const origSales = biDataEngine.salesLines;
   const origHeaders = biDataEngine.invoiceHeaders;
   const origOpen = biDataEngine.openOrders;
+  const origCube = biDataEngine.historyMonthlyCube;
   const origBatch = biDataEngine.batchId;
   const origEtlDate = biDataEngine.etlDate;
   const origOrigin = biDataEngine.dataOrigin;
@@ -191,21 +229,28 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
     assert.equal(biDataEngine.dataOrigin, 'hana-snapshot');
     assert.equal(biDataEngine.salesLines[0]?.invoiceNo, 'INV-90001');
 
-    // Verify files exist on disk under master/
+    // Verify files exist on disk under master/ (including all-history cube)
     const metaRaw = await fs.readFile(path.join(tmpDir, 'master', 'snapshot-meta.json'), 'utf8');
     const meta = JSON.parse(metaRaw) as { rowCounts: { salesLines: number } };
     assert.equal(meta.rowCounts.salesLines, 1);
+    const cubeFileStat = await fs.stat(path.join(tmpDir, 'master', 'history_monthly_cube.json.gz'));
+    assert.ok(cubeFileStat.size > 0);
+    assert.deepEqual(biDataEngine.getAllCalendarYears(ADMIN_USER), ['2021', '2026']);
 
     // Simulate server restart hydrating purely from disk with NO live HANA pool
     biDataEngine.salesLines = [];
+    biDataEngine.historyMonthlyCube = [];
     biDataEngine.dataOrigin = 'preview-mirror';
     const coldPool = new HanaDualPoolManager();
     const coldSvc = new HanaSnapshotService({ sliceDir: tmpDir, pool: coldPool });
     const hydrated = await coldSvc.hydrateFromDisk();
     assert.equal(hydrated.loaded, true);
+    assert.equal(coldSvc.hasDiskHistoryCube(), true);
     assert.equal(biDataEngine.dataOrigin, 'hana-snapshot');
     assert.equal(biDataEngine.salesLines.length, 1);
     assert.equal(biDataEngine.salesLines[0]?.netSaleAmt, 3000);
+    assert.equal(biDataEngine.historyMonthlyCube.length, 2);
+    assert.deepEqual(biDataEngine.getAllCalendarYears(ADMIN_USER), ['2021', '2026']);
 
     // Simulate HANA crashing mid-pull (fails on 3rd SQL call): old snapshot stays intact!
     const crashPool = new HanaDualPoolManager();
@@ -218,7 +263,8 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
     assert.equal(biDataEngine.salesLines.length, 1);
     assert.equal(biDataEngine.salesLines[0]?.invoiceNo, 'INV-90001');
 
-    // Simulate daytime HANA crash during Mode B query -> seamless fallback to local HANA snapshot!
+    // Simulate daytime HANA crash:
+    // (a) Pure company/time historical rollup hits zero-HANA history-cube-cache directly (0 HANA calls!)
     hanaPool.attachMockPoolsForTest({
       getConnection(cb) {
         cb(new Error('HANA socket closed unexpectedly'));
@@ -227,9 +273,26 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
         // noop
       },
     });
-    const fallbackRes = await biDataEngine.runAggregateQuery(
+    const cubeFastRes = await biDataEngine.runAggregateQuery(
       {
         dimensions: ['year'],
+        metrics: ['shipDollars', 'shipQty'],
+        filters: { company: 'FFI' },
+      },
+      ADMIN_USER,
+    );
+    assert.equal(cubeFastRes.engine, 'history-cube-cache');
+    assert.equal(Boolean(cubeFastRes.degraded), false);
+    assert.equal(cubeFastRes.rows.length, 2);
+    assert.equal(
+      cubeFastRes.rows.find((r) => r.year === '2021')?.shipDollars,
+      8000,
+    );
+
+    // (b) Non-cube dimension (customer) attempts HANA and seamlessly falls back to local HANA snapshot!
+    const fallbackRes = await biDataEngine.runAggregateQuery(
+      {
+        dimensions: ['customer'],
         metrics: ['shipDollars', 'shipQty'],
         filters: { company: 'FFI' },
       },
@@ -245,6 +308,7 @@ test('syncFromHana persists gzipped snapshot atomically, hydrates from disk, and
     biDataEngine.salesLines = origSales;
     biDataEngine.invoiceHeaders = origHeaders;
     biDataEngine.openOrders = origOpen;
+    biDataEngine.historyMonthlyCube = origCube;
     biDataEngine.batchId = origBatch;
     biDataEngine.etlDate = origEtlDate;
     biDataEngine.dataOrigin = origOrigin;
@@ -257,6 +321,7 @@ test('syncFromHana handles >150,000 rows in a single year chunk without V8 call 
   const origSales = biDataEngine.salesLines;
   const origHeaders = biDataEngine.invoiceHeaders;
   const origOpen = biDataEngine.openOrders;
+  const origCube = biDataEngine.historyMonthlyCube;
   const origBatch = biDataEngine.batchId;
   const origEtlDate = biDataEngine.etlDate;
   const origOrigin = biDataEngine.dataOrigin;
@@ -335,6 +400,7 @@ test('syncFromHana handles >150,000 rows in a single year chunk without V8 call 
     biDataEngine.salesLines = origSales;
     biDataEngine.invoiceHeaders = origHeaders;
     biDataEngine.openOrders = origOpen;
+    biDataEngine.historyMonthlyCube = origCube;
     biDataEngine.batchId = origBatch;
     biDataEngine.etlDate = origEtlDate;
     biDataEngine.dataOrigin = origOrigin;

@@ -161,6 +161,23 @@ export interface OpenOrderRecord {
   orderLineTag2: string;
 }
 
+export interface HistoryMonthlyCubeRow {
+  company: 'SMI' | 'FFI';
+  year: string;
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  month: string;
+  monthNum: number;
+  fiscalYear: string;
+  fiscalQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  fiscalPeriod: string;
+  shipQty: number;
+  grossSales: number;
+  netSaleAmt: number;
+  shippedSeats: number;
+  totalCost: number;
+  grossMarginAmt: number;
+}
+
 export interface BookmarkItem {
   bookmarkId: string;
   username: string;
@@ -335,6 +352,7 @@ class BiDataEngine {
   salesLines: SalesLineRecord[] = [];
   invoiceHeaders: InvoiceHeaderRecord[] = [];
   openOrders: OpenOrderRecord[] = [];
+  historyMonthlyCube: HistoryMonthlyCubeRow[] = [];
   bookmarks: BookmarkItem[] = [];
   notes: ObjectNoteItem[] = [];
   layouts: Map<string, Record<string, unknown>> = new Map();
@@ -350,7 +368,43 @@ class BiDataEngine {
 
   constructor() {
     this.seedDeterministicDataset();
+    this.historyMonthlyCube = this.buildHistoryCubeFromLines(this.salesLines);
     this.seedWorkspacesAndMasterData();
+  }
+
+  private buildHistoryCubeFromLines(lines: SalesLineRecord[]): HistoryMonthlyCubeRow[] {
+    const map = new Map<string, HistoryMonthlyCubeRow>();
+    for (let i = 0; i < lines.length; i += 1) {
+      const r = lines[i];
+      const key = `${r.company}|${r.year}|${r.monthNum}|${r.fiscalYear}|${r.fiscalPeriod}`;
+      let entry = map.get(key);
+      if (!entry) {
+        entry = {
+          company: r.company,
+          year: r.year,
+          quarter: r.quarter,
+          month: r.month,
+          monthNum: r.monthNum,
+          fiscalYear: r.fiscalYear,
+          fiscalQuarter: r.fiscalQuarter,
+          fiscalPeriod: r.fiscalPeriod,
+          shipQty: 0,
+          grossSales: 0,
+          netSaleAmt: 0,
+          shippedSeats: 0,
+          totalCost: 0,
+          grossMarginAmt: 0,
+        };
+        map.set(key, entry);
+      }
+      entry.shipQty += r.qtyShipped;
+      entry.grossSales += r.grossSales;
+      entry.netSaleAmt += r.netSaleAmt;
+      entry.shippedSeats += r.shippedSeats;
+      entry.totalCost += r.totalCost;
+      entry.grossMarginAmt += r.grossMarginAmt;
+    }
+    return Array.from(map.values());
   }
 
   // 原子切换为凌晨/手动从 SAP HANA 拉取并落盘的真实快照数据（保留书签/布局/主数据配置）
@@ -358,6 +412,7 @@ class BiDataEngine {
     salesLines: SalesLineRecord[];
     invoiceHeaders: InvoiceHeaderRecord[];
     openOrders: OpenOrderRecord[];
+    historyMonthlyCube?: HistoryMonthlyCubeRow[];
     batchId: string;
     etlDate: string;
     windowYears: string[];
@@ -365,10 +420,80 @@ class BiDataEngine {
     this.salesLines = input.salesLines;
     this.invoiceHeaders = input.invoiceHeaders;
     this.openOrders = input.openOrders;
+    this.historyMonthlyCube =
+      input.historyMonthlyCube && input.historyMonthlyCube.length > 0
+        ? input.historyMonthlyCube
+        : this.buildHistoryCubeFromLines(input.salesLines);
     this.batchId = input.batchId;
     this.etlDate = input.etlDate;
     this.sliceWindowYears = input.windowYears;
     this.dataOrigin = 'hana-snapshot';
+  }
+
+  loadHistoryMonthlyCube(rows: HistoryMonthlyCubeRow[]): void {
+    if (rows.length > 0) {
+      this.historyMonthlyCube = rows;
+    }
+  }
+
+  getAllCalendarYears(user?: BiUserContext): string[] {
+    const years = new Set<string>();
+    const allowedCompanies = user ? new Set(user.allowedCompanies) : null;
+    for (let i = 0; i < this.historyMonthlyCube.length; i += 1) {
+      const r = this.historyMonthlyCube[i];
+      if (allowedCompanies && !allowedCompanies.has(r.company)) continue;
+      if (r.year) years.add(r.year);
+    }
+    const lines = user ? this.getScopedSalesLines(user) : this.salesLines;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i].year) years.add(lines[i].year);
+    }
+    return Array.from(years).sort();
+  }
+
+  getAllFiscalYears(user?: BiUserContext): string[] {
+    const years = new Set<string>();
+    const allowedCompanies = user ? new Set(user.allowedCompanies) : null;
+    for (let i = 0; i < this.historyMonthlyCube.length; i += 1) {
+      const r = this.historyMonthlyCube[i];
+      if (allowedCompanies && !allowedCompanies.has(r.company)) continue;
+      if (r.fiscalYear) years.add(r.fiscalYear);
+    }
+    const lines = user ? this.getScopedSalesLines(user) : this.salesLines;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i].fiscalYear) years.add(lines[i].fiscalYear);
+    }
+    return Array.from(years).sort();
+  }
+
+  // 返回按公司权限与成本权限脱敏后的全历史月度汇总立方（仅 ~240 行，供前端 0ms 渲染全历史年度趋势与汇总；销售代表级角色返回 null 走受控 Mode B SQL）
+  getScopedHistoryCube(
+    user: BiUserContext,
+  ): Array<
+    Omit<HistoryMonthlyCubeRow, 'totalCost' | 'grossMarginAmt'> & {
+      totalCost?: number;
+      grossMarginAmt?: number;
+    }
+  > | null {
+    if (user.allowedSalesReps !== null) return null;
+    const allowedCompanies = new Set(user.allowedCompanies);
+    const out: Array<
+      Omit<HistoryMonthlyCubeRow, 'totalCost' | 'grossMarginAmt'> & {
+        totalCost?: number;
+        grossMarginAmt?: number;
+      }
+    > = [];
+    for (let i = 0; i < this.historyMonthlyCube.length; i += 1) {
+      const row = this.historyMonthlyCube[i];
+      if (!allowedCompanies.has(row.company)) continue;
+      if (user.canViewCost) {
+        out.push({ ...row });
+      } else {
+        const { totalCost: _tc, grossMarginAmt: _gm, ...safe } = row;
+        out.push(safe);
+      }
+    }
+    return out;
   }
 
   recordFallbackServe(): void {
@@ -887,6 +1012,170 @@ class BiDataEngine {
     return out;
   }
 
+  private static readonly CUBE_DIMS = new Set([
+    'company',
+    'year',
+    'quarter',
+    'month',
+    'fiscalYear',
+    'fiscalQuarter',
+    'fiscalPeriod',
+  ]);
+
+  private canServeFromHistoryCube(
+    input: {
+      dimensions: string[];
+      filters: FilterSpec;
+      shipAndOpen?: boolean;
+    },
+    user: BiUserContext,
+  ): boolean {
+    if (this.historyMonthlyCube.length === 0) return false;
+    if (user.allowedSalesReps !== null) return false;
+    if (input.shipAndOpen) return false;
+    if (input.filters.searchText && input.filters.searchText.trim().length > 0) return false;
+    for (let i = 0; i < input.dimensions.length; i += 1) {
+      if (!BiDataEngine.CUBE_DIMS.has(input.dimensions[i])) return false;
+    }
+    for (const [dim, vals] of Object.entries(input.filters.include ?? {})) {
+      if (vals && vals.length > 0 && !BiDataEngine.CUBE_DIMS.has(dim)) return false;
+    }
+    for (const [dim, vals] of Object.entries(input.filters.exclude ?? {})) {
+      if (vals && vals.length > 0 && !BiDataEngine.CUBE_DIMS.has(dim)) return false;
+    }
+    return true;
+  }
+
+  private runHistoryCubeAggregate(
+    input: {
+      dimensions: string[];
+      filters: FilterSpec;
+      limit?: number;
+    },
+    user: BiUserContext,
+    strippedCostColumns: string[],
+    sqlPreview: string,
+  ): {
+    engine: 'history-cube-cache';
+    rows: Record<string, unknown>[];
+    strippedCostColumns: string[];
+    sqlPreview: string;
+    totalRows: number;
+  } {
+    const allowedCompanies = new Set(user.allowedCompanies);
+    const filterCompany =
+      input.filters.company && input.filters.company !== 'ALL' ? input.filters.company : null;
+
+    const includeRules: Array<[keyof HistoryMonthlyCubeRow, Set<string>]> = [];
+    for (const [dim, vals] of Object.entries(input.filters.include ?? {})) {
+      if (vals && vals.length > 0) {
+        includeRules.push([dim as keyof HistoryMonthlyCubeRow, new Set(vals)]);
+      }
+    }
+    const excludeRules: Array<[keyof HistoryMonthlyCubeRow, Set<string>]> = [];
+    for (const [dim, vals] of Object.entries(input.filters.exclude ?? {})) {
+      if (vals && vals.length > 0) {
+        excludeRules.push([dim as keyof HistoryMonthlyCubeRow, new Set(vals)]);
+      }
+    }
+
+    type CubeBucket = {
+      dims: Record<string, string>;
+      shipQty: number;
+      shipDollars: number;
+      grossSales: number;
+      shipSeats: number;
+      totalCost: number;
+      grossMarginAmt: number;
+    };
+    const buckets = new Map<string, CubeBucket>();
+
+    for (let i = 0; i < this.historyMonthlyCube.length; i += 1) {
+      const row = this.historyMonthlyCube[i];
+      if (!allowedCompanies.has(row.company)) continue;
+      if (filterCompany && row.company !== filterCompany) continue;
+
+      let ok = true;
+      for (let j = 0; j < includeRules.length; j += 1) {
+        const [dim, allowed] = includeRules[j];
+        if (!allowed.has(String(row[dim] ?? ''))) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+
+      for (let j = 0; j < excludeRules.length; j += 1) {
+        const [dim, blocked] = excludeRules[j];
+        if (blocked.has(String(row[dim] ?? ''))) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+
+      const dimObj: Record<string, string> = {};
+      let key = '';
+      for (let d = 0; d < input.dimensions.length; d += 1) {
+        const dimKey = input.dimensions[d];
+        const val = String(row[dimKey as keyof HistoryMonthlyCubeRow] ?? '');
+        dimObj[dimKey] = val;
+        key += (d > 0 ? '\u0001' : '') + val;
+      }
+
+      let b = buckets.get(key);
+      if (!b) {
+        b = {
+          dims: dimObj,
+          shipQty: 0,
+          shipDollars: 0,
+          grossSales: 0,
+          shipSeats: 0,
+          totalCost: 0,
+          grossMarginAmt: 0,
+        };
+        buckets.set(key, b);
+      }
+      b.shipQty += row.shipQty;
+      b.shipDollars += row.netSaleAmt;
+      b.grossSales += row.grossSales;
+      b.shipSeats += row.shippedSeats;
+      b.totalCost += row.totalCost;
+      b.grossMarginAmt += row.grossMarginAmt;
+    }
+
+    const resultRows: Record<string, unknown>[] = [];
+    for (const b of buckets.values()) {
+      const out: Record<string, unknown> = {
+        ...b.dims,
+        shipQty: b.shipQty,
+        shipDollars: Math.round(b.shipDollars * 100) / 100,
+        grossSales: Math.round(b.grossSales * 100) / 100,
+        shipSeats: Math.round(b.shipSeats * 100) / 100,
+        aup: b.shipQty !== 0 ? Math.round((b.shipDollars / b.shipQty) * 100) / 100 : 0,
+      };
+      if (user.canViewCost) {
+        out.totalCost = Math.round(b.totalCost * 100) / 100;
+        out.grossMarginAmt = Math.round(b.grossMarginAmt * 100) / 100;
+        out.grossMarginPct =
+          b.shipDollars !== 0
+            ? Math.round((b.grossMarginAmt / b.shipDollars) * 10000) / 100
+            : 0;
+      }
+      resultRows.push(out);
+    }
+
+    resultRows.sort((a, b) => Number(b.shipDollars ?? 0) - Number(a.shipDollars ?? 0));
+    const limit = Math.min(Math.max(input.limit ?? 500, 1), 10000);
+    return {
+      engine: 'history-cube-cache',
+      rows: resultRows.slice(0, limit),
+      strippedCostColumns,
+      sqlPreview,
+      totalRows: resultRows.length,
+    };
+  }
+
   async runAggregateQuery(
     input: {
       dimensions: string[];
@@ -897,7 +1186,12 @@ class BiDataEngine {
     },
     user: BiUserContext,
   ): Promise<{
-    engine: 'hana' | 'hana-snapshot-fallback' | 'preview-mirror' | 'preview-mirror-fallback';
+    engine:
+      | 'hana'
+      | 'history-cube-cache'
+      | 'hana-snapshot-fallback'
+      | 'preview-mirror'
+      | 'preview-mirror-fallback';
     degraded?: boolean;
     fallbackReason?: string;
     rows: Record<string, unknown>[];
@@ -906,6 +1200,12 @@ class BiDataEngine {
     totalRows: number;
   }> {
     const built = buildParameterizedAggregateSql(input, user);
+
+    // 贪心零压快路径：纯公司/时间维度全历史汇总直接命中 ~240 行预聚合立方，0ms 响应且 0 次 HANA 查询
+    if (this.canServeFromHistoryCube(input, user)) {
+      return this.runHistoryCubeAggregate(input, user, built.strippedCostColumns, built.sql);
+    }
+
     let fallbackReason: string | undefined;
 
     if (hanaPool.isLiveHanaReady()) {

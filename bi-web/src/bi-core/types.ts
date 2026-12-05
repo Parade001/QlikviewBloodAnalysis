@@ -391,6 +391,23 @@ export interface InvoiceHeaderRow {
   detailGrossMarginAmt?: number;
 }
 
+export interface HistoryCubeRow {
+  company: 'SMI' | 'FFI';
+  year: string;
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  month: string;
+  monthNum: number;
+  fiscalYear: string;
+  fiscalQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  fiscalPeriod: string;
+  shipQty: number;
+  grossSales: number;
+  netSaleAmt: number;
+  shippedSeats: number;
+  totalCost?: number;
+  grossMarginAmt?: number;
+}
+
 export interface BootstrapPayload {
   user: BiUserProfile;
   hanaStatus: HanaStatusInfo;
@@ -398,6 +415,7 @@ export interface BootstrapPayload {
   batchId: string;
   etlDate: string;
   sliceWindowYears: string[];
+  historyCube?: HistoryCubeRow[] | null;
   bookmarks: BookmarkDto[];
   layouts: Record<string, unknown>;
   dictionaries: {

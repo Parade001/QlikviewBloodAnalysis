@@ -27,9 +27,12 @@ const associativeBodySchema = z.object({
 });
 
 export const queryLruCache = new LRUCache<string, Record<string, unknown>>({
-  max: 300,
-  ttl: 1000 * 60 * 10,
+  max: 600,
+  ttl: 1000 * 60 * 30,
 });
+
+// 并发去重（Single-Flight）：多用户同时点选同一历史年份与维度组合时，仅向 HANA 发起 1 条 SQL，其余共享结果
+const inFlightAggregateQueries = new Map<string, Promise<Record<string, unknown>>>();
 
 export async function queryRoutes(app: FastifyInstance): Promise<void> {
   app.post(
@@ -63,14 +66,28 @@ export async function queryRoutes(app: FastifyInstance): Promise<void> {
       }
 
       try {
-        const result = await biDataEngine.runAggregateQuery(parsed.data, user);
-        const payload = {
-          ...result,
-          batchId: biDataEngine.batchId,
-          cacheHit: false,
-        };
-        queryLruCache.set(cacheKey, payload);
-        return payload;
+        let pending = inFlightAggregateQueries.get(cacheKey);
+        const joinedInFlight = Boolean(pending);
+        if (!pending) {
+          pending = biDataEngine
+            .runAggregateQuery(parsed.data, user)
+            .then((result) => {
+              const payload: Record<string, unknown> = {
+                ...result,
+                batchId: biDataEngine.batchId,
+                cacheHit: false,
+              };
+              queryLruCache.set(cacheKey, payload);
+              return payload;
+            })
+            .finally(() => {
+              inFlightAggregateQueries.delete(cacheKey);
+            });
+          inFlightAggregateQueries.set(cacheKey, pending);
+        }
+
+        const payload = await pending;
+        return joinedInFlight ? { ...payload, cacheHit: true } : payload;
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Query execution failed';
         const isValidationErr = msg.startsWith('Disallowed ');

@@ -16,13 +16,15 @@ import {
 } from './selectionStore';
 import {
   buildAssociativeList,
+  computeHistoryCubeSummary,
   computeLocalAssociativeMap,
   determineQueryRoute,
   getDescendantDimensions,
+  isCubeOnlyFilterSnapshot,
   reconcileSelectionHierarchy,
 } from './associativeEngine';
 import { buildCsvString } from './exportHelpers';
-import type { SalesLineSliceRow } from './types';
+import type { HistoryCubeRow, SalesLineSliceRow } from './types';
 
 function makeMockRow(overrides: Partial<SalesLineSliceRow>): SalesLineSliceRow {
   return {
@@ -438,5 +440,127 @@ test('single-pass computeLocalAssociativeMap handles multi-dim include, exclude,
   assert.equal(map.year.find((i) => i.value === '2022')?.state, 'possible');
   assert.equal(map.year.find((i) => i.value === '2025')?.state, 'excluded');
 });
+
+test('Mode B historical year selection does not falsely gray out quarter, month, or customer filters', () => {
+  const rows: SalesLineSliceRow[] = [
+    makeMockRow({
+      company: 'FFI',
+      year: '2026',
+      quarter: 'Q1',
+      month: 'Jan',
+      customer: 'Raymour (3190)',
+      salesRep: 'Brad Pyne',
+    }),
+    makeMockRow({
+      company: 'SMI',
+      year: '2025',
+      quarter: 'Q3',
+      month: 'Jul',
+      customer: 'AFW (1954)',
+      salesRep: 'Hank Butler',
+    }),
+  ];
+
+  // Selecting historical year 2021 (outside 2024-2026 slice window) with company=FFI
+  const map = computeLocalAssociativeMap(
+    rows,
+    {
+      company: 'FFI',
+      include: { year: ['2021'] },
+      exclude: {},
+    },
+    ['year', 'quarter', 'month', 'customer', 'salesRep'],
+    { year: ['2021', '2024', '2025', '2026'] },
+    ['2024', '2025', '2026'],
+  );
+
+  assert.equal(map.year.find((i) => i.value === '2021')?.state, 'selected');
+  assert.equal(map.quarter.find((i) => i.value === 'Q1')?.state, 'possible');
+  assert.equal(map.month.find((i) => i.value === 'Jan')?.state, 'possible');
+  assert.equal(map.customer.find((i) => i.value === 'Raymour (3190)')?.state, 'possible');
+  // SMI-only customer stays excluded because company=FFI still applies
+  assert.equal(map.customer.find((i) => i.value === 'AFW (1954)')?.state, 'excluded');
+});
+
+test('computeHistoryCubeSummary and isCubeOnlyFilterSnapshot aggregate all historical years accurately', () => {
+  const cube: HistoryCubeRow[] = [
+    {
+      company: 'FFI',
+      year: '2020',
+      quarter: 'Q1',
+      month: 'Feb',
+      monthNum: 2,
+      fiscalYear: '2020',
+      fiscalQuarter: 'Q4',
+      fiscalPeriod: '11',
+      shipQty: 100,
+      grossSales: 52000,
+      netSaleAmt: 50000,
+      shippedSeats: 300,
+      totalCost: 30000,
+      grossMarginAmt: 20000,
+    },
+    {
+      company: 'SMI',
+      year: '2020',
+      quarter: 'Q2',
+      month: 'May',
+      monthNum: 5,
+      fiscalYear: '2021',
+      fiscalQuarter: 'Q1',
+      fiscalPeriod: '02',
+      shipQty: 40,
+      grossSales: 21000,
+      netSaleAmt: 20000,
+      shippedSeats: 120,
+      totalCost: 14000,
+      grossMarginAmt: 6000,
+    },
+    {
+      company: 'FFI',
+      year: '2026',
+      quarter: 'Q4',
+      month: 'Nov',
+      monthNum: 11,
+      fiscalYear: '2027',
+      fiscalQuarter: 'Q3',
+      fiscalPeriod: '08',
+      shipQty: 50,
+      grossSales: 31000,
+      netSaleAmt: 30000,
+      shippedSeats: 150,
+      totalCost: 18000,
+      grossMarginAmt: 12000,
+    },
+  ];
+
+  assert.equal(isCubeOnlyFilterSnapshot({ company: 'FFI', include: { year: ['2020'] }, exclude: {} }, ''), true);
+  assert.equal(
+    isCubeOnlyFilterSnapshot({ company: 'FFI', include: { year: ['2020'], customer: ['Raymour (3190)'] }, exclude: {} }, ''),
+    false,
+  );
+  assert.equal(isCubeOnlyFilterSnapshot({ company: 'ALL', include: {}, exclude: {} }, 'Raymour'), false);
+
+  // All companies, all years
+  const allSummary = computeHistoryCubeSummary(cube, { company: 'ALL', include: {}, exclude: {} });
+  assert.equal(allSummary.kpi.sum, 100000);
+  assert.equal(allSummary.totalQty, 190);
+  assert.deepEqual(allSummary.byCalendarYear.rows, [
+    { yr: '2020', sales: 70000 },
+    { yr: '2026', sales: 30000 },
+  ]);
+
+  // Filter FFI + exclude 2026
+  const ffi2020 = computeHistoryCubeSummary(cube, {
+    company: 'FFI',
+    include: {},
+    exclude: { year: ['2026'] },
+  });
+  assert.equal(ffi2020.kpi.sum, 50000);
+  assert.equal(ffi2020.kpi.marginAmt, 20000);
+  assert.equal(ffi2020.byYearQuarter.length, 1);
+  assert.equal(ffi2020.byYearQuarter[0]?.Q1, 50000);
+});
+
 
 
